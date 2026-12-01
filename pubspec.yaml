@@ -39,7 +39,7 @@ dependencies:
   objectbox: 4.0.3
   objectbox_flutter_libs: 4.0.3
   path: ^1.9.0
-  path_provider: 2.1.4
+  path_provider: 2.1.5
   # Llaves y tokens en Keychain/Keystore (OWASP MASVS)
   flutter_secure_storage: 9.2.2
   dio: ^5.7.0
