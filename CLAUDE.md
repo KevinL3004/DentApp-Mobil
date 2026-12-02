@@ -19,7 +19,7 @@ Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. 
 ## Versión fija (obligatoria)
 **Flutter 3.22.3 / Dart 3.4.4** (`pubspec.yaml`, `.fvmrc`, CI). La Mac de Kevin no puede instalar una versión más nueva:
 - No uses APIs de Flutter/Dart posteriores a 3.22.3 / 3.4.4.
-- No subas paquetes a versiones que exijan Dart 3.5+. Fijados: `objectbox`, `objectbox_flutter_libs` y `objectbox_generator` 4.0.3 (misma versión los tres), `build_runner` 2.4.11, `flutter_secure_storage` 9.2.2, `path_provider` 2.1.5.
+- No subas paquetes a versiones que exijan Dart 3.5+. Fijados: `objectbox`, `objectbox_flutter_libs` y `objectbox_generator` 4.0.3 (misma versión los tres), `build_runner` 2.4.11, `flutter_secure_storage` 9.2.2, `path_provider` 2.1.5, `flutter_riverpod` 2.6.1 (SDK mínimo 2.17; trae `riverpod` 2.6.1).
 - Android: AGP 8.3.2, Gradle 8.7, Kotlin 1.9.24, `minSdk 23`.
 
 ## Comandos
@@ -28,7 +28,7 @@ flutter pub get
 dart run build_runner build --delete-conflicting-outputs   # regenera lib/objectbox.g.dart
 flutter analyze
 flutter test
-flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1   # emulador Android
+flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1   # emulador Android (puerto local real: 3001)
 # simulador iOS: --dart-define=API_URL=http://localhost:3000/api/v1
 ```
 CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y `flutter test` con Flutter 3.22.3. Deja todo eso en verde antes de abrir un PR.
@@ -44,7 +44,11 @@ CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y 
 - **OWASP Top 10 / MASVS** e ISO 27001/27799 aplicables (son datos de salud): tokens y llaves solo en `flutter_secure_storage`, nunca en ObjectBox; `allowBackup=false`; sin datos de pacientes en logs.
 - Las entidades locales reflejan las del backend: `id` UUID, `clinicaId`, `version` (sincronización) y `borradoEn` (borrado lógico).
 - **Estilo minimalista, paleta dental**: primario `#0B7480`, tinta `#10303A`, fondo `#F4F8F8`, alerta `#B4530A`, Roboto, radio 12. Usa `core/theme/`; no colores sueltos.
-- Gestor de estado: **Riverpod**, en versión compatible con Dart 3.4.4 (decidido 2026-12-02).
+- Gestor de estado: **Riverpod** adoptado: `flutter_riverpod` 2.6.1 con `Notifier`/`NotifierProvider` a mano (sin codegen). Es la versión fijada (decidido 2026-12-02).
+- **Auth** (`lib/features/auth/`): `data/` (repositorio de `/auth/*`, `TokenStore` sobre `flutter_secure_storage`, `SesionManager` con refresh single-flight), `auth_controller.dart` (estado de sesión), `mfa_flow.dart` (login en dos pasos, solo en memoria), `presentation/`. El interceptor dio (`core/network/auth_interceptor.dart`) pone el Bearer y renueva **solo** ante 401 `SESION_INVALIDA`. `lib/features/cuenta/`: Mi cuenta y Mis sesiones. El router (`core/router/app_router.dart`) decide con `decidirRedireccion`.
+- **UX-2**: con sesión guardada y sin red se abre la agenda local; solo `SESION_INVALIDA` lleva a login. **UX-3**: sesión expirada o revocada borra tokens, nunca los datos locales; estos se borran al cerrar sesión (tras el aviso de cambios sin enviar, P9) o si entra otra persona distinta (`dueno_datos_id`). El `dispositivoId` (UUID) sobrevive al cierre de sesión.
+- Puntos de extensión pendientes de la agenda: `Sincronizacion` (cambios pendientes y sincronizar, hoy sin pendientes) y `LocalDb.borrarTodo()` (añadir ahí `removeAll()` de cada entidad nueva).
+- Bloqueo de capturas (QR y códigos de recuperación): **no implementado**; no se añadió plugin nativo porque no se puede verificar su build aquí (Xcode incompleto). Solo hay aviso de texto.
 - Datos sensibles en ObjectBox: **cifrar los campos** con AES-GCM y la llave en `flutter_secure_storage`; no se licencia el cifrado de ObjectBox (decidido 2026-12-02).
 - Pendiente de decidir con Kevin (no elegir por tu cuenta): bloqueo con biometría/PIN.
 
