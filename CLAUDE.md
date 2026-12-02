@@ -43,7 +43,9 @@ CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y 
 - **OWASP Top 10 / MASVS** e ISO 27001/27799 aplicables (son datos de salud): tokens y llaves solo en `flutter_secure_storage`, nunca en ObjectBox; `allowBackup=false`; sin datos de pacientes en logs.
 - Las entidades locales reflejan las del backend: `id` UUID, `clinicaId`, `version` (sincronización) y `borradoEn` (borrado lógico).
 - **Estilo minimalista, paleta dental**: primario `#0B7480`, tinta `#10303A`, fondo `#F4F8F8`, alerta `#B4530A`, Roboto, radio 12. Usa `core/theme/`; no colores sueltos.
-- Pendientes de decidir con Kevin (no elegir por tu cuenta): gestor de estado (Bloc o Riverpod), cifrado de ObjectBox vs cifrar campos, bloqueo con biometría/PIN.
+- Gestor de estado: **Riverpod**, en versión compatible con Dart 3.4.4 (decidido 2026-12-02).
+- Datos sensibles en ObjectBox: **cifrar los campos** con AES-GCM y la llave en `flutter_secure_storage`; no se licencia el cifrado de ObjectBox (decidido 2026-12-02).
+- Pendiente de decidir con Kevin (no elegir por tu cuenta): bloqueo con biometría/PIN.
 
 ## Mantener el contexto
 Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o a la web, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.
