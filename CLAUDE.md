@@ -1,0 +1,49 @@
+# DentApp — Móvil (Flutter)
+
+Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. Kevin escribe en español: responde, comenta el código, escribe textos de interfaz y commits en español.
+
+## Producto
+- Sistema para consultorios dentales (asistentes, doctores y, más adelante, pacientes): agenda, pacientes, historia clínica, plan de tratamiento y presupuestos, consentimientos, laboratorios, archivos, pagos, mensajería por WhatsApp y reportes.
+- El móvil prioriza la **agenda**: es la pantalla inicial, con calendario mes / 2 semanas / semana como protagonista (el resumen del día va en notificaciones). Funciona sin red (offline primero con ObjectBox).
+- Clínica en Totonicapán, Guatemala: moneda quetzal (Q), DPI, número de colegiado, zona `America/Guatemala`, idioma `es-GT`.
+- Proyecto desde cero, independiente de SIPAE y Ventas Intelecto (no copiar código ni convenciones de ellos).
+- Prototipo visual aprobado por el cliente el 2026-11-26. **Solo se programa lo que tiene requisitos aprobados**; si algo no está definido, pregunta antes de inventarlo.
+
+## Repositorios
+- `DentApp-Mobil` (este): app Flutter para doctores y asistentes.
+- `DentApp-BackEnd`: API REST NestJS 11 + Prisma 7 + PostgreSQL 16, prefijo `/api/v1`, puerto local 3000.
+- `DentApp-FrontEnd`: web en Angular 22 + Angular Material (labs, archivos, administración).
+- Portal de pacientes (web + móvil): fase posterior.
+
+## Versión fija (obligatoria)
+**Flutter 3.22.3 / Dart 3.4.4** (`pubspec.yaml`, `.fvmrc`, CI). La Mac de Kevin no puede instalar una versión más nueva:
+- No uses APIs de Flutter/Dart posteriores a 3.22.3 / 3.4.4.
+- No subas paquetes a versiones que exijan Dart 3.5+. Fijados: `objectbox`, `objectbox_flutter_libs` y `objectbox_generator` 4.0.3 (misma versión los tres), `build_runner` 2.4.11, `flutter_secure_storage` 9.2.2, `path_provider` 2.1.5.
+- Android: AGP 8.3.2, Gradle 8.7, Kotlin 1.9.24, `minSdk 23`.
+
+## Comandos
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs   # regenera lib/objectbox.g.dart
+flutter analyze
+flutter test
+flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1   # emulador Android
+# simulador iOS: --dart-define=API_URL=http://localhost:3000/api/v1
+```
+CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y `flutter test` con Flutter 3.22.3. Deja todo eso en verde antes de abrir un PR.
+
+## Estructura
+- `lib/main.dart`: abre ObjectBox y arranca la app. `lib/app.dart`: MaterialApp, tema, `es-GT`.
+- `lib/core/`: `config/env.dart` (`API_URL` por `--dart-define`), `theme/` (paleta), `router/` (go_router), `network/api_client.dart` (dio, exige https en producción), `db/` (ObjectBox y estado de sincronización), `storage/` (tokens en Keychain/Keystore).
+- `lib/features/<area>/`: un módulo por área (agenda, pacientes, historia_clinica, plan_tratamiento, presupuestos, consentimientos, archivos, laboratorio, pagos, mensajeria, reportes).
+- `lib/objectbox-model.json` se sube a git (guarda los ids del esquema). Tras cambiar una clase `@Entity()`, corre `build_runner`.
+
+## Reglas
+- **KISS**: la solución más simple que cumpla el requisito.
+- **OWASP Top 10 / MASVS** e ISO 27001/27799 aplicables (son datos de salud): tokens y llaves solo en `flutter_secure_storage`, nunca en ObjectBox; `allowBackup=false`; sin datos de pacientes en logs.
+- Las entidades locales reflejan las del backend: `id` UUID, `clinicaId`, `version` (sincronización) y `borradoEn` (borrado lógico).
+- **Estilo minimalista, paleta dental**: primario `#0B7480`, tinta `#10303A`, fondo `#F4F8F8`, alerta `#B4530A`, Roboto, radio 12. Usa `core/theme/`; no colores sueltos.
+- Pendientes de decidir con Kevin (no elegir por tu cuenta): gestor de estado (Bloc o Riverpod), cifrado de ObjectBox vs cifrar campos, bloqueo con biometría/PIN.
+
+## Mantener el contexto
+Cuando se tome una decisión de producto o arquitectura (nueva pantalla o módulo, cambio de stack, regla de negocio, versión fijada), actualiza este `CLAUDE.md` en el mismo commit que la implementa. Si la decisión afecta al backend o a la web, actualiza también el `CLAUDE.md` de ese repo. Mantenlo corto: lo que se deduce del código no va aquí.
