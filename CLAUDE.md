@@ -8,6 +8,7 @@ Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. 
 - Clínica en Totonicapán, Guatemala: moneda quetzal (Q), DPI, número de colegiado, zona `America/Guatemala`, idioma `es-GT`.
 - Proyecto desde cero, independiente de SIPAE y Ventas Intelecto (no copiar código ni convenciones de ellos).
 - Prototipo visual aprobado por el cliente el 2026-11-26. **Solo se programa lo que tiene requisitos aprobados**; si algo no está definido, pregunta antes de inventarlo.
+- Requisitos aprobados en [`docs/requisitos.md`](docs/requisitos.md) (idéntico en los tres repos). **Antes de programar cada módulo, propón sus criterios de aceptación y espera la aprobación de Kevin.**
 
 ## Repositorios
 - `DentApp-Mobil` (este): app Flutter para doctores y asistentes.
