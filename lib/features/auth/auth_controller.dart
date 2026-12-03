@@ -149,9 +149,12 @@ class AuthController extends Notifier<AuthState> {
   /// otro fallo muestra un aviso genérico (y también va a login).
   Future<void> _cerrarPorTope(ApiFallo? fallo) async {
     if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
-    try {
-      await ref.read(sesionManagerProvider).borrarLocal();
-    } catch (_) {}
+    // REFRESH_CONCURRENTE no es sesión perdida: se va a login sin borrar los tokens.
+    if (fallo?.tipo != FalloTipo.refreshConcurrente) {
+      try {
+        await ref.read(sesionManagerProvider).borrarLocal();
+      } catch (_) {}
+    }
     final porRed = fallo == null || fallo.tipo == FalloTipo.sinRed || fallo.tipo == FalloTipo.servidor;
     ref.read(avisoLoginProvider.notifier).state =
         porRed ? AvisoLogin.sinRedVencido : AvisoLogin.sesionNoRestaurada;

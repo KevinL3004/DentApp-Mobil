@@ -763,6 +763,79 @@ void main() {
     });
   });
 
+  group('REFRESH_CONCURRENTE', () {
+    test('se clasifica como tipo propio', () {
+      final e = DioException(
+        requestOptions: RequestOptions(path: '/auth/refresh'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/auth/refresh'),
+          statusCode: 401,
+          data: errorJson(401, 'REFRESH_CONCURRENTE'),
+        ),
+      );
+      expect(ApiFallo.desde(e).tipo, FalloTipo.refreshConcurrente);
+    });
+
+    test('concurrente una vez: reintenta releyendo el refresh guardado y renueva', () async {
+      env.sesionGuardada();
+      var n = 0;
+      env.adapter.rutas['POST /auth/refresh'] = (_) async {
+        n++;
+        if (n == 1) {
+          // La otra renovación ganó la carrera y dejó su refresh guardado.
+          env.almacen.datos['refresh_token'] = 'refresh-del-ganador';
+          return json(401, errorJson(401, 'REFRESH_CONCURRENTE'));
+        }
+        return json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      };
+      final s = await c.read(sesionManagerProvider).renovar();
+      expect(s.refreshToken, 'r2');
+      expect(env.adapter.contar('POST /auth/refresh'), 2);
+      final envios = env.adapter.peticiones.where((p) => p.path == '/auth/refresh').toList();
+      expect(envios[0].data, {'refreshToken': 'refresh-viejo'});
+      expect(envios[1].data, {'refreshToken': 'refresh-del-ganador'}); // releído, no el mismo
+      expect(env.almacen.datos['refresh_token'], 'r2');
+    });
+
+    test('concurrente dos veces: fallo no fatal, tokens intactos y sin cerrar sesión', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'REFRESH_CONCURRENTE'));
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar(); // tope vigente: agenda y renovación en segundo plano
+      expect(env.adapter.contar('POST /auth/refresh'), 2); // un único reintento
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+      expect(env.almacen.datos['refresh_token'], 'refresh-viejo');
+      expect(env.almacen.datos['access_token'], 'viejo');
+      expect(env.datos.borrados, 0);
+      await expectLater(
+        c.read(sesionManagerProvider).renovar(),
+        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.refreshConcurrente)),
+      );
+    });
+
+    test('concurrente dos veces con el tope vencido: a login pero sin borrar tokens', () async {
+      env.sesionGuardada(hace: const Duration(hours: 49));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'REFRESH_CONCURRENTE'));
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(env.almacen.datos['refresh_token'], 'refresh-viejo');
+      expect(env.datos.borrados, 0);
+    });
+
+    test('un 401 de una petición con REFRESH_CONCURRENTE al renovar no cierra la sesión', () async {
+      env.sesionGuardada();
+      await c.read(authControllerProvider.notifier).iniciar().catchError((_) {});
+      env.adapter.rutas['GET /auth/sesiones'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'REFRESH_CONCURRENTE'));
+      await expectLater(
+        c.read(authRepositoryProvider).listarSesiones(),
+        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.refreshConcurrente)),
+      );
+      expect(env.almacen.datos['refresh_token'], 'refresh-viejo');
+      expect(c.read(authControllerProvider).estado, isNot(EstadoSesion.sinSesion));
+    });
+  });
+
   group('N1/N2/M-N4/M-N5', () {
     test('N1: si el almacén seguro falla en la primera ejecución, no lanza', () async {
       env.almacen.leerFalla = true;

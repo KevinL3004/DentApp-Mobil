@@ -65,28 +65,37 @@ class SesionManager {
 
   Future<SesionIniciada> _renovar() async {
     final gen = _generacion;
-    final refresh = await store.refreshToken();
-    if (refresh == null) {
-      if (gen == _generacion) onSesionPerdida?.call();
-      throw const ApiFallo(FalloTipo.sesionInvalida);
-    }
 
-    final SesionIniciada sesion;
-    try {
-      final r = await _dio.post<Map<String, dynamic>>(
-        '/auth/refresh',
-        data: {'refreshToken': refresh},
-      );
-      sesion = SesionIniciada.fromJson(r.data!);
-    } catch (e) {
-      final fallo = ApiFallo.desde(e);
-      if (fallo.tipo == FalloTipo.sesionInvalida && gen == _generacion) {
-        // UX-3: se borran los tokens, no los datos locales.
-        await borrarLocal();
-        onSesionPerdida?.call();
+    // `REFRESH_CONCURRENTE` (perdió una carrera con otra renovación de la misma sesión):
+    // se reintenta una sola vez releyendo el refresh guardado. Nunca cierra la sesión.
+    SesionIniciada? recibida;
+    for (var intento = 0; recibida == null; intento++) {
+      final refresh = await store.refreshToken();
+      if (refresh == null) {
+        if (gen == _generacion) onSesionPerdida?.call();
+        throw const ApiFallo(FalloTipo.sesionInvalida);
       }
-      throw fallo;
+      try {
+        final r = await _dio.post<Map<String, dynamic>>(
+          '/auth/refresh',
+          data: {'refreshToken': refresh},
+        );
+        recibida = SesionIniciada.fromJson(r.data!);
+      } catch (e) {
+        final fallo = ApiFallo.desde(e);
+        if (fallo.tipo == FalloTipo.refreshConcurrente) {
+          if (intento == 0 && gen == _generacion) continue;
+          throw fallo; // fallo no fatal: tokens intactos
+        }
+        if (fallo.tipo == FalloTipo.sesionInvalida && gen == _generacion) {
+          // UX-3: se borran los tokens, no los datos locales.
+          await borrarLocal();
+          onSesionPerdida?.call();
+        }
+        throw fallo;
+      }
     }
+    final sesion = recibida;
 
     // Respuesta de una generación anterior (hubo logout o login mientras tanto): se descarta.
     if (gen != _generacion) throw const ApiFallo(FalloTipo.sesionInvalida);

@@ -12,7 +12,7 @@ Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. 
 
 ## Repositorios
 - `DentApp-Mobil` (este): app Flutter para doctores y asistentes.
-- `DentApp-BackEnd`: API REST NestJS 11 + Prisma 7 + PostgreSQL 16, prefijo `/api/v1`, puerto local 3000.
+- `DentApp-BackEnd`: API REST NestJS 11 + Prisma 7 + PostgreSQL 16, prefijo `/api/v1`, puerto local 3001.
 - `DentApp-FrontEnd`: web en Angular 22 + Angular Material (labs, archivos, administración).
 - Portal de pacientes (web + móvil): fase posterior.
 
@@ -28,8 +28,8 @@ flutter pub get
 dart run build_runner build --delete-conflicting-outputs   # regenera lib/objectbox.g.dart
 flutter analyze
 flutter test
-flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1   # emulador Android (puerto local real: 3001)
-# simulador iOS: --dart-define=API_URL=http://localhost:3000/api/v1
+flutter run --dart-define=API_URL=http://10.0.2.2:3001/api/v1   # emulador Android (puerto local: 3001, también es el valor por defecto)
+# simulador iOS: --dart-define=API_URL=http://localhost:3001/api/v1
 ```
 CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y `flutter test` con Flutter 3.22.3. Deja todo eso en verde antes de abrir un PR.
 

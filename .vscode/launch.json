@@ -6,7 +6,7 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "args": ["--dart-define=API_URL=http://10.0.2.2:3000/api/v1"]
+      "args": ["--dart-define=API_URL=http://10.0.2.2:3001/api/v1"]
     }
   ]
 }

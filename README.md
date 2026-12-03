@@ -15,7 +15,7 @@ En VS Code basta con F5 (`.vscode/launch.json` ya trae la configuración).
 - Emulador de Android: `--dart-define=API_URL=http://10.0.2.2:3001/api/v1` (`10.0.2.2` es tu Mac visto desde el emulador).
 - Simulador de iOS: `--dart-define=API_URL=http://localhost:3001/api/v1`.
 - `http` solo funciona en builds de **debug** (en Android, por `src/debug/res/xml/network_security_config.xml`, que solo permite `10.0.2.2` y `localhost`). Profile y release exigen `https://`.
-- Sin `--dart-define`, la app usa `http://localhost:3000/api/v1` (valor por defecto de `lib/core/config/env.dart`).
+- Sin `--dart-define`, la app usa `http://10.0.2.2:3001/api/v1` (emulador Android; valor por defecto de `lib/core/config/env.dart`). En el simulador de iOS pasa `http://localhost:3001/api/v1`.
 
 Cada vez que agregues o cambies una clase `@Entity()`, vuelve a correr `build_runner`.
 `lib/objectbox-model.json` se sube al repositorio: guarda los ids del esquema.
