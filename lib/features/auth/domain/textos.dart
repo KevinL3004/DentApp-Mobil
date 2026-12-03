@@ -58,6 +58,8 @@ abstract final class Textos {
       case AvisoLogin.sinRedVencido:
         return 'Han pasado más de $maxDiasSinRed días sin conexión. '
             'Conéctate e inicia sesión para sincronizar.';
+      case AvisoLogin.sesionNoRestaurada:
+        return 'No pudimos restaurar tu sesión. Inicia sesión de nuevo.';
       case AvisoLogin.datosAnterioresBorrados:
         return 'Entró otra persona en este teléfono, así que se borraron los datos de la anterior.';
     }

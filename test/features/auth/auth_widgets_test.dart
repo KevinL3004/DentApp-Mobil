@@ -418,6 +418,36 @@ void main() {
       expect(env.datos.borrados, 0);
     });
 
+    testWidgets('M5: con el tope vencido no se pinta la agenda mientras se decide', (tester) async {
+      env.sesionGuardada(hace: const Duration(hours: 49));
+      env.adapter.rutas['POST /auth/refresh'] = (_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        return json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      };
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(ProviderScope(overrides: env.overrides, child: const DentApp()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      // Mientras se decide: spinner y texto de estado, nada de agenda ni de login.
+      expect(find.text('Comprobando la conexión…'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text('Aquí verás tus citas.'), findsNothing);
+      expect(find.text('Agenda'), findsNothing);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+    });
+
+    testWidgets('M5: con el tope vigente la agenda se abre sin pantalla de comprobación', (tester) async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.text('Comprobando la conexión…'), findsNothing);
+      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+    });
+
     testWidgets('tope: 49 h sin red muestra login con el aviso; 47 h abre la agenda', (tester) async {
       env.sesionGuardada(hace: const Duration(hours: 49));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);

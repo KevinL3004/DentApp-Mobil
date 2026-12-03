@@ -17,6 +17,7 @@ class TokenStore {
   static const _kDispositivo = 'dispositivo_id';
   static const _kDueno = 'dueno_datos_id';
   static const _kUltimaRenovacion = 'ultima_renovacion';
+  static const _kRelojVisto = 'ultimo_reloj_visto';
 
   String? _accessEnMemoria;
 
@@ -41,7 +42,10 @@ class TokenStore {
     await _almacen.write(_kAccess, s.accessToken);
     await _almacen.write(_kUsuario, jsonEncode(s.usuario.toJson()));
     // Última vez que el servidor respondió con una sesión vigente (tope sin red).
-    await _almacen.write(_kUltimaRenovacion, _ahora().toUtc().toIso8601String());
+    final ahora = _ahora().toUtc().toIso8601String();
+    await _almacen.write(_kUltimaRenovacion, ahora);
+    // El servidor confirmó la sesión: el reloj visto se reinicia a la hora actual.
+    await _almacen.write(_kRelojVisto, ahora);
     _accessEnMemoria = s.accessToken;
   }
 
@@ -49,6 +53,19 @@ class TokenStore {
   Future<DateTime?> ultimaRenovacion() async {
     final raw = await _almacen.read(_kUltimaRenovacion);
     return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  /// Mayor hora del reloj del teléfono que la app ha visto (detecta relojes atrasados).
+  Future<DateTime?> ultimoRelojVisto() async {
+    final raw = await _almacen.read(_kRelojVisto);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  /// Guarda `max(visto, ahora)`; nunca retrocede salvo una renovación exitosa.
+  Future<void> registrarReloj(DateTime ahora) async {
+    final visto = await ultimoRelojVisto();
+    if (visto != null && !ahora.isAfter(visto)) return;
+    await _almacen.write(_kRelojVisto, ahora.toUtc().toIso8601String());
   }
 
   Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
@@ -60,6 +77,7 @@ class TokenStore {
     await _almacen.delete(_kAccess);
     await _almacen.delete(_kUsuario);
     await _almacen.delete(_kUltimaRenovacion);
+    await _almacen.delete(_kRelojVisto);
   }
 
   /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).

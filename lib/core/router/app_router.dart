@@ -77,17 +77,27 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class _Cargando extends StatelessWidget {
+class _Cargando extends ConsumerWidget {
   const _Cargando();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final comprobando = ref.watch(authControllerProvider.select((s) => s.comprobandoConexion));
     return Scaffold(
       body: Center(
         child: Semantics(
           liveRegion: true,
-          label: 'Cargando…',
-          child: const CircularProgressIndicator(),
+          label: comprobando ? 'Comprobando la conexión…' : 'Cargando…',
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              if (comprobando) ...[
+                const SizedBox(height: 16),
+                const Text('Comprobando la conexión…'),
+              ],
+            ],
+          ),
         ),
       ),
     );

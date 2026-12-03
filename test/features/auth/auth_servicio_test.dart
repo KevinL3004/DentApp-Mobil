@@ -377,7 +377,7 @@ void main() {
   group('I2: guardado de la rotación', () {
     test('se guarda primero el refresh, luego access y usuario', () async {
       await TokenStore(env.almacen).guardarSesion(SesionIniciada.fromJson(sesionJson()));
-      expect(env.almacen.escrituras, ['refresh_token', 'access_token', 'usuario', 'ultima_renovacion']);
+      expect(env.almacen.escrituras, ['refresh_token', 'access_token', 'usuario', 'ultima_renovacion', 'ultimo_reloj_visto']);
     });
 
     test('el access en memoria no cambia si no se pudo persistir', () async {
@@ -628,6 +628,138 @@ void main() {
       await auth.renovarEnSegundoPlano();
       expect(c.read(authControllerProvider).autenticada, isTrue);
       expect(c.read(authControllerProvider).sinConexion, isTrue);
+    });
+  });
+
+  group('I-1 reloj atrasado, M1 y migración', () {
+    void sinRedAlRenovar() => env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+
+    test('iniciar registra el reloj visto y no lo hace retroceder', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      sinRedAlRenovar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(DateTime.parse(env.almacen.datos['ultimo_reloj_visto']!), env.ahora);
+    });
+
+    test('reloj atrás > 5 min en iniciar(): tope vencido aunque la fecha parezca reciente', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.almacen.datos['ultimo_reloj_visto'] = env.ahora.add(const Duration(minutes: 6)).toIso8601String();
+      sinRedAlRenovar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sinRedVencido);
+      expect(env.datos.borrados, 0);
+    });
+
+    test('reloj atrás de 4 min (ajuste de hora) no vence el tope', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.almacen.datos['ultimo_reloj_visto'] = env.ahora.add(const Duration(minutes: 4)).toIso8601String();
+      sinRedAlRenovar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+    });
+
+    test('reloj atrás > 5 min al volver a primer plano: login', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      sinRedAlRenovar();
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      env.ahora = env.ahora.subtract(const Duration(minutes: 30));
+      await auth.renovarEnSegundoPlano();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sinRedVencido);
+      expect(env.datos.borrados, 0);
+    });
+
+    test('truco: abrir a las 47 h y atrasar el reloj a 1 h para estirar el tope -> login', () async {
+      env.sesionGuardada(hace: const Duration(hours: 47));
+      sinRedAlRenovar();
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+      env.ahora = env.ahora.subtract(const Duration(hours: 46)); // ahora parece que pasó 1 h
+      await auth.renovarEnSegundoPlano();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+    });
+
+    test('una renovación exitosa reinicia el reloj visto a la hora actual', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.almacen.datos['ultimo_reloj_visto'] = env.ahora.add(const Duration(days: 3)).toIso8601String();
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+      expect(DateTime.parse(env.almacen.datos['ultimo_reloj_visto']!), env.ahora);
+    });
+
+    test('M1: con el tope vencido, un error desconocido va a login con aviso genérico', () async {
+      env.sesionGuardada(hace: const Duration(hours: 49));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(418, {'statusCode': 418});
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sesionNoRestaurada);
+      expect(env.datos.borrados, 0);
+    });
+
+    test('M1: con el tope vencido, un fallo de almacenamiento al renovar va a login con aviso genérico', () async {
+      env.sesionGuardada(hace: const Duration(hours: 49));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      env.almacen.claveQueFalla = 'ultima_renovacion';
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sesionNoRestaurada);
+    });
+
+    test('M1: en primer plano con el tope vencido, error desconocido también va a login', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      env.ahora = env.ahora.add(const Duration(hours: 50));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(418, {'statusCode': 418});
+      await auth.renovarEnSegundoPlano();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sesionNoRestaurada);
+    });
+
+    test('fallo de escritura de ultima_renovacion: la renovación da error de almacenamiento', () async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      env.almacen.claveQueFalla = 'ultima_renovacion';
+      await expectLater(
+        c.read(sesionManagerProvider).renovar(),
+        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.almacenamiento)),
+      );
+    });
+
+    test('otra persona entra tras un cierre por tope: se borran los datos y se avisa', () async {
+      env.sesionGuardada(hace: const Duration(hours: 49), id: 'u1');
+      sinRedAlRenovar();
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      expect(c.read(avisoLoginProvider), AvisoLogin.sinRedVencido);
+      expect(env.datos.borrados, 0);
+
+      await auth.establecerSesion(SesionIniciada.fromJson(sesionJson(id: 'u2')));
+      expect(env.datos.borrados, 1);
+      expect(c.read(avisoLoginProvider), AvisoLogin.datosAnterioresBorrados);
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+    });
+
+    test('la misma persona entra tras un cierre por tope: conserva sus datos', () async {
+      env.sesionGuardada(hace: const Duration(hours: 49), id: 'u1');
+      sinRedAlRenovar();
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      await auth.establecerSesion(SesionIniciada.fromJson(sesionJson(id: 'u1')));
+      expect(env.datos.borrados, 0);
+    });
+
+    test('migración: sesión antigua sin fecha ni reloj, sin red, pide login una vez', () async {
+      env.sesionGuardada(hace: null); // como una instalación anterior a este cambio
+      sinRedAlRenovar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.sinRedVencido);
     });
   });
 
