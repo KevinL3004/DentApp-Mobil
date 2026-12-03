@@ -418,6 +418,37 @@ void main() {
       expect(env.datos.borrados, 0);
     });
 
+    testWidgets('tope: 49 h sin red muestra login con el aviso; 47 h abre la agenda', (tester) async {
+      env.sesionGuardada(hace: const Duration(hours: 49));
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.text(Textos.avisoLogin(AvisoLogin.sinRedVencido)), findsOneWidget);
+      expect(find.textContaining('Han pasado más de 2 días sin conexión'), findsOneWidget);
+      expect(env.datos.borrados, 0);
+    });
+
+    testWidgets('tope: 47 h sin red abre la agenda con aviso', (tester) async {
+      env.sesionGuardada(hace: const Duration(hours: 47));
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.textContaining('Sin conexión'), findsOneWidget);
+    });
+
+    testWidgets('tope: al volver a primer plano tras >48 h sin red va a login', (tester) async {
+      env.sesionGuardada(hace: const Duration(hours: 1));
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      env.ahora = env.ahora.add(const Duration(hours: 49));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Han pasado más de 2 días sin conexión'), findsOneWidget);
+    });
+
     testWidgets('I5: al volver a primer plano renueva y quita el aviso sin conexión', (tester) async {
       env.sesionGuardada();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
@@ -439,6 +470,7 @@ void main() {
           '{"id":"u1","nombre":"Ana","correo":"a@b.co","rol":"ASISTENTE","clinicaId":"c1","debeCambiarPassword":true}';
       env.almacen.datos['refresh_token'] = 'r';
       env.almacen.datos['access_token'] = 'a';
+      env.almacen.datos['ultima_renovacion'] = env.ahora.toIso8601String();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
       expect(find.text('Crea tu contraseña'), findsOneWidget);

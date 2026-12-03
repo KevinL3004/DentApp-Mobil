@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_error.dart';
 import 'auth_providers.dart';
 import 'domain/modelos.dart';
+import 'domain/tope_sin_red.dart';
 
 enum EstadoSesion { iniciando, sinSesion, autenticada }
 
@@ -14,6 +15,7 @@ enum AvisoLogin {
   pasoDemasiadoTiempo,
   noPudimosVerificar,
   datosAnterioresBorrados, // UX-3: entró otra persona
+  sinRedVencido, // pasó el tope de días sin red (maxDiasSinRed)
 }
 
 class AuthState {
@@ -44,17 +46,21 @@ class AuthController extends Notifier<AuthState> {
     return const AuthState(estado: EstadoSesion.iniciando);
   }
 
-  /// Arranque (UX-2): con sesión guardada se abre ya la agenda local y la
-  /// renovación va en segundo plano. Solo `SESION_INVALIDA` lleva a login.
-  /// Si el almacén seguro falla, se descarta lo ilegible y se va a login
-  /// (nunca se queda en /cargando).
+  /// Arranque (UX-2 con tope de [maxDiasSinRed] días): con sesión guardada y última
+  /// renovación dentro del tope se abre ya la agenda local y se renueva en segundo
+  /// plano. Si el tope ya pasó (o la fecha falta), no se abre la agenda hasta renovar:
+  /// sin red se va a login con aviso. Solo `SESION_INVALIDA` o el tope llevan a login;
+  /// los datos locales nunca se borran por esto (UX-3). Si el almacén seguro falla,
+  /// se descarta lo ilegible y se va a login (nunca se queda en /cargando).
   Future<void> iniciar() async {
     final store = ref.read(tokenStoreProvider);
     Usuario? usuario;
     String? refresh;
+    DateTime? ultima;
     try {
       usuario = await store.usuario();
       refresh = await store.refreshToken();
+      ultima = await store.ultimaRenovacion();
     } catch (_) {
       try {
         await ref.read(sesionManagerProvider).borrarLocal();
@@ -66,8 +72,19 @@ class AuthController extends Notifier<AuthState> {
       state = const AuthState(estado: EstadoSesion.sinSesion);
       return;
     }
-    state = AuthState(estado: EstadoSesion.autenticada, usuario: usuario);
-    await renovarEnSegundoPlano();
+    if (!vencidaSinRed(ultima, ref.read(relojProvider)())) {
+      state = AuthState(estado: EstadoSesion.autenticada, usuario: usuario);
+      await renovarEnSegundoPlano();
+      return;
+    }
+    // Tope vencido: la agenda local no se abre sin una renovación exitosa.
+    try {
+      await ref.read(sesionManagerProvider).renovar(); // _renovada abre la sesión
+    } on ApiFallo catch (f) {
+      if (f.tipo == FalloTipo.sesionInvalida) return; // ya la atendió _sesionPerdida
+      await _cerrarPorTope();
+    }
+    if (state.estado == EstadoSesion.iniciando) await _cerrarPorTope();
   }
 
   /// Intenta renovar sin bloquear la UI (arranque y vuelta a primer plano).
@@ -77,23 +94,39 @@ class AuthController extends Notifier<AuthState> {
       await ref.read(sesionManagerProvider).renovar(); // _renovada actualiza el estado
     } on ApiFallo catch (f) {
       if (f.tipo == FalloTipo.sesionInvalida) return; // ya la atendió _sesionPerdida
+      if (!state.autenticada || _cerrando) return;
       // Solo la falta de red o un fallo del servidor son "sin conexión"; un fallo al
       // guardar la rotación (almacenamiento) no lo es y no se presenta como tal.
       final sinRed = f.tipo == FalloTipo.sinRed || f.tipo == FalloTipo.servidor;
-      if (sinRed && state.autenticada) {
-        state = AuthState(estado: EstadoSesion.autenticada, usuario: state.usuario, sinConexion: true);
+      if (!sinRed) return;
+      final ultima = await ref.read(tokenStoreProvider).ultimaRenovacion();
+      if (vencidaSinRed(ultima, ref.read(relojProvider)())) {
+        await _cerrarPorTope();
+        return;
       }
+      state = AuthState(estado: EstadoSesion.autenticada, usuario: state.usuario, sinConexion: true);
     }
   }
 
+  /// Pasó el tope sin red: se borran los tokens (hay que volver a entrar) pero NO los
+  /// datos locales, para sincronizar los cambios pendientes tras iniciar sesión.
+  Future<void> _cerrarPorTope() async {
+    if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
+    try {
+      await ref.read(sesionManagerProvider).borrarLocal();
+    } catch (_) {}
+    ref.read(avisoLoginProvider.notifier).state = AvisoLogin.sinRedVencido;
+    state = const AuthState(estado: EstadoSesion.sinSesion);
+  }
+
   void _renovada(SesionIniciada s) {
-    if (!state.autenticada || _cerrando) return;
+    if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
     state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
   }
 
   /// UX-3: expirada o revocada borra los tokens, NO los datos locales.
   void _sesionPerdida() {
-    if (!state.autenticada || _cerrando) return;
+    if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
     ref.read(avisoLoginProvider.notifier).state = AvisoLogin.sesionExpirada;
     state = const AuthState(estado: EstadoSesion.sinSesion);
   }

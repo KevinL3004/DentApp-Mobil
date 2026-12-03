@@ -6,15 +6,17 @@ import '../domain/modelos.dart';
 
 /// Sesión guardada en el almacenamiento seguro (Keychain/Keystore). Nunca en ObjectBox.
 class TokenStore {
-  TokenStore(this._almacen);
+  TokenStore(this._almacen, {DateTime Function()? ahora}) : _ahora = ahora ?? DateTime.now;
 
   final AlmacenSeguro _almacen;
+  final DateTime Function() _ahora;
 
   static const _kAccess = 'access_token';
   static const _kRefresh = 'refresh_token';
   static const _kUsuario = 'usuario';
   static const _kDispositivo = 'dispositivo_id';
   static const _kDueno = 'dueno_datos_id';
+  static const _kUltimaRenovacion = 'ultima_renovacion';
 
   String? _accessEnMemoria;
 
@@ -38,7 +40,15 @@ class TokenStore {
     await _almacen.write(_kRefresh, s.refreshToken);
     await _almacen.write(_kAccess, s.accessToken);
     await _almacen.write(_kUsuario, jsonEncode(s.usuario.toJson()));
+    // Última vez que el servidor respondió con una sesión vigente (tope sin red).
+    await _almacen.write(_kUltimaRenovacion, _ahora().toUtc().toIso8601String());
     _accessEnMemoria = s.accessToken;
+  }
+
+  /// Fecha de la última renovación exitosa con el servidor; `null` si falta o es ilegible.
+  Future<DateTime?> ultimaRenovacion() async {
+    final raw = await _almacen.read(_kUltimaRenovacion);
+    return raw == null ? null : DateTime.tryParse(raw);
   }
 
   Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
@@ -49,6 +59,7 @@ class TokenStore {
     await _almacen.delete(_kRefresh);
     await _almacen.delete(_kAccess);
     await _almacen.delete(_kUsuario);
+    await _almacen.delete(_kUltimaRenovacion);
   }
 
   /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).
