@@ -1,5 +1,9 @@
 
+import 'dart:io';
+
+import 'package:dentapp_mobile/core/network/api_client.dart';
 import 'package:dentapp_mobile/core/network/api_error.dart';
+import 'package:dentapp_mobile/core/storage/primera_ejecucion.dart';
 import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:dentapp_mobile/features/auth/auth_providers.dart';
 import 'package:dentapp_mobile/features/auth/data/token_store.dart';
@@ -169,8 +173,9 @@ void main() {
     });
 
     test('refresh reutilizado (SESION_INVALIDA) cierra la sesión sin borrar datos locales (UX-3)', () async {
-      preparar(refresh: () async => json(401, errorJson(401, 'SESION_INVALIDA')));
-      c.read(authControllerProvider); // registra onSesionPerdida
+      preparar(refresh: () async => sinRed(RequestOptions(path: '/auth/refresh')));
+      await c.read(authControllerProvider.notifier).iniciar(); // queda autenticada sin conexión
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
       await expectLater(c.read(authRepositoryProvider).listarSesiones(), throwsA(isA<ApiFallo>()));
 
       expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
@@ -254,35 +259,99 @@ void main() {
   });
 
   group('cerrar sesión', () {
+    ResponseBody logoutConToken(RequestOptions o, {String bueno = 'Bearer viejo'}) =>
+        o.headers['Authorization'] == bueno ? sinCuerpo(204) : json(401, errorJson(401, 'SESION_INVALIDA'));
+
+    void quedoCerrada() {
+      expect(env.datos.borrados, 1);
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+      expect(env.almacen.datos.containsKey('access_token'), isFalse);
+      expect(env.almacen.datos.containsKey('dueno_datos_id'), isFalse);
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+    }
+
     test('con red: revoca en el servidor, borra tokens y datos locales', () async {
       env.sesionGuardada();
       env.adapter.rutas['POST /auth/logout'] = (_) => sinCuerpo(204);
-      final sinRedFlag = await c.read(authControllerProvider.notifier).cerrarSesion();
-      expect(sinRedFlag, isFalse);
+      expect(await c.read(authControllerProvider.notifier).cerrarSesion(), isTrue);
       expect(env.adapter.contar('POST /auth/logout'), 1);
-      expect(env.datos.borrados, 1);
-      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
-      expect(env.almacen.datos.containsKey('dueno_datos_id'), isFalse);
+      quedoCerrada();
       expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesion);
     });
 
-    test('sin red (UX-4): cierra en el teléfono y avisa que sigue abierta en el servidor', () async {
+    test('B1: access vencido -> 401, refresh y logout reintentado (2 logout, 1 refresh)', () async {
       env.sesionGuardada();
-      env.adapter.rutas['POST /auth/logout'] = (o) => sinRed(o);
-      final sinRedFlag = await c.read(authControllerProvider.notifier).cerrarSesion();
-      expect(sinRedFlag, isTrue);
-      expect(env.datos.borrados, 1);
-      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
-      expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesionSoloAqui);
-      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      env.adapter.rutas['POST /auth/logout'] = (o) => logoutConToken(o, bueno: 'Bearer nuevo');
+      env.adapter.rutas['POST /auth/refresh'] =
+          (_) => json(200, sesionJson(access: 'nuevo', refresh: 'refresh-nuevo'));
+      expect(await c.read(authControllerProvider.notifier).cerrarSesion(), isTrue);
+      expect(env.adapter.contar('POST /auth/logout'), 2);
+      expect(env.adapter.contar('POST /auth/refresh'), 1);
+      quedoCerrada();
+      expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesion);
     });
 
-    test('con la sesión ya revocada no intenta refresh y cierra igual', () async {
+    test('B1: si el refresh responde SESION_INVALIDA el servidor ya no tiene la sesión: cierre local', () async {
       env.sesionGuardada();
-      env.adapter.rutas['POST /auth/logout'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
+      env.adapter.rutas['POST /auth/logout'] = (o) => logoutConToken(o, bueno: 'Bearer nuevo');
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
       await c.read(authControllerProvider.notifier).cerrarSesion();
-      expect(env.adapter.contar('POST /auth/refresh'), 0);
+      expect(env.adapter.contar('POST /auth/refresh'), 1);
+      quedoCerrada();
+      // No se confunde con "tu sesión terminó por inactividad".
       expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesion);
+    });
+
+    for (final caso in <String, Manejador>{
+      'sin red': (o) => sinRed(o),
+      '5xx': (_) => json(503, {'statusCode': 503}),
+      'timeout': (o) => throw DioException(requestOptions: o, type: DioExceptionType.receiveTimeout),
+    }.entries) {
+      test('B1: ${caso.key} al cerrar -> cierre local con aviso "solo aquí"', () async {
+        env.sesionGuardada();
+        env.adapter.rutas['POST /auth/logout'] = caso.value;
+        expect(await c.read(authControllerProvider.notifier).cerrarSesion(), isFalse);
+        quedoCerrada();
+        expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesionSoloAqui);
+      });
+    }
+
+    test('B1: 401 y luego sin red al renovar -> cierre local con aviso "solo aquí"', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/logout'] = (o) => logoutConToken(o, bueno: 'Bearer nuevo');
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      expect(await c.read(authControllerProvider.notifier).cerrarSesion(), isFalse);
+      quedoCerrada();
+      expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesionSoloAqui);
+    });
+
+    test('M3: si falla el borrado de datos, igual pasa a sinSesion con aviso', () async {
+      env.sesionGuardada();
+      env.datos.falla = true;
+      env.adapter.rutas['POST /auth/logout'] = (_) => sinCuerpo(204);
+      await c.read(authControllerProvider.notifier).cerrarSesion();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesion);
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+    });
+
+    test('I4: un refresh en curso que termina después del cierre se descarta', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (_) async {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        return json(200, sesionJson(access: 'tarde', refresh: 'refresh-tarde'));
+      };
+      env.adapter.rutas['POST /auth/logout'] = (_) => sinCuerpo(204);
+      final auth = c.read(authControllerProvider.notifier);
+      final arranque = auth.iniciar(); // el refresh queda en vuelo
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await auth.cerrarSesion();
+      await arranque;
+
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(c.read(avisoLoginProvider), AvisoLogin.cerroSesion);
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+      expect(env.almacen.datos.containsKey('access_token'), isFalse);
     });
 
     test('conserva el dispositivoId tras cerrar sesión', () async {
@@ -292,6 +361,151 @@ void main() {
       await c.read(authControllerProvider.notifier).cerrarSesion();
       expect(await TokenStore(env.almacen).dispositivoId(), id);
     });
+  });
+
+  group('I1: almacén seguro roto al arrancar', () {
+    test('no se queda cargando: va a sinSesion', () async {
+      env.almacen.leerFalla = true;
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+    });
+  });
+
+  group('I2: guardado de la rotación', () {
+    test('se guarda primero el refresh, luego access y usuario', () async {
+      await TokenStore(env.almacen).guardarSesion(SesionIniciada.fromJson(sesionJson()));
+      expect(env.almacen.escrituras, ['refresh_token', 'access_token', 'usuario']);
+    });
+
+    test('el access en memoria no cambia si no se pudo persistir', () async {
+      final store = TokenStore(env.almacen);
+      await store.guardarSesion(SesionIniciada.fromJson(sesionJson(access: 'a1')));
+      env.almacen.escriturasQueFallan = -1;
+      await expectLater(
+          store.guardarSesion(SesionIniciada.fromJson(sesionJson(access: 'a2', refresh: 'r2'))), throwsStateError);
+      expect(await store.accessToken(), 'a1');
+    });
+
+    test('si el guardado falla una vez, se reintenta y la renovación sale bien', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      env.almacen.escriturasQueFallan = 1;
+      final s = await c.read(sesionManagerProvider).renovar();
+      expect(s.refreshToken, 'r2');
+      expect(env.almacen.datos['refresh_token'], 'r2');
+      expect(env.adapter.contar('POST /auth/refresh'), 1);
+    });
+
+    test('si el guardado falla siempre, error genérico y sin cerrar la sesión', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      env.almacen.escriturasQueFallan = -1;
+      c.read(authControllerProvider);
+      await expectLater(
+        c.read(sesionManagerProvider).renovar(),
+        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.desconocido)),
+      );
+      expect(c.read(authControllerProvider).estado, isNot(EstadoSesion.sinSesion));
+    });
+  });
+
+  group('I3: 401 tardío', () {
+    test('si el access ya cambió, reintenta con el actual sin renovar', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['GET /auth/sesiones'] = (o) async {
+        if (o.headers['Authorization'] == 'Bearer nuevo') return json(200, <dynamic>[]);
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        return json(401, errorJson(401, 'SESION_INVALIDA'));
+      };
+      final repo = c.read(authRepositoryProvider);
+      final f = repo.listarSesiones(); // sale con "Bearer viejo"
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      // Mientras vuela, otra llamada ya renovó y guardó el access nuevo.
+      await c.read(tokenStoreProvider).guardarSesion(SesionIniciada.fromJson(sesionJson(access: 'nuevo', refresh: 'r2')));
+      expect(await f, isEmpty);
+      expect(env.adapter.contar('POST /auth/refresh'), 0);
+      expect(env.adapter.contar('GET /auth/sesiones'), 2);
+    });
+  });
+
+  group('I5: renovación exitosa', () {
+    test('apaga sinConexion y actualiza el usuario', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      expect(c.read(authControllerProvider).sinConexion, isTrue);
+
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      await auth.renovarEnSegundoPlano();
+      expect(c.read(authControllerProvider).sinConexion, isFalse);
+      expect(c.read(authControllerProvider).usuario!.nombre, 'Ana Pérez');
+    });
+
+    test('una renovación hecha por el interceptor también apaga sinConexion', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).sinConexion, isTrue);
+
+      env.adapter.rutas['GET /auth/sesiones'] =
+          (o) => o.headers['Authorization'] == 'Bearer nuevo' ? json(200, <dynamic>[]) : json(401, errorJson(401, 'SESION_INVALIDA'));
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'nuevo', refresh: 'r2'));
+      await c.read(authRepositoryProvider).listarSesiones();
+      expect(c.read(authControllerProvider).sinConexion, isFalse);
+    });
+  });
+
+  group('establecerSesion falla cerrado', () {
+    test('seg-M3: sin dueño conocido y con datos locales, los borra', () async {
+      env.datos.hay = true;
+      await c.read(authControllerProvider.notifier).establecerSesion(SesionIniciada.fromJson(sesionJson()));
+      expect(env.datos.borrados, 1);
+      expect(env.almacen.datos['dueno_datos_id'], 'u1');
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+    });
+
+    test('sin dueño y sin datos, no borra nada', () async {
+      await c.read(authControllerProvider.notifier).establecerSesion(SesionIniciada.fromJson(sesionJson()));
+      expect(env.datos.borrados, 0);
+    });
+
+    test('M2/M1: si no se pueden borrar los datos, no queda sesión abierta y sale error genérico', () async {
+      env.almacen.datos['dueno_datos_id'] = 'otra';
+      env.datos.falla = true;
+      await expectLater(
+        c.read(authControllerProvider.notifier).establecerSesion(SesionIniciada.fromJson(sesionJson())),
+        throwsA(isA<ApiFallo>()),
+      );
+      expect(c.read(authControllerProvider).autenticada, isFalse);
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+    });
+  });
+
+  group('seg-B2: primera ejecución', () {
+    test('sin marcador y con tokens heredados (reinstalación iOS): borra la sesión y crea el marcador', () async {
+      env.sesionGuardada();
+      final dir = Directory.systemTemp.createTempSync('dentapp_pe');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final store = TokenStore(env.almacen);
+      expect(await verificarPrimeraEjecucion(dir, store), isTrue);
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+      expect(env.almacen.datos.containsKey('dueno_datos_id'), isFalse);
+      expect(File('${dir.path}/.primera_ejecucion').existsSync(), isTrue);
+    });
+
+    test('con marcador no toca la sesión', () async {
+      env.sesionGuardada();
+      final dir = Directory.systemTemp.createTempSync('dentapp_pe');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      File('${dir.path}/.primera_ejecucion').writeAsStringSync('1');
+      expect(await verificarPrimeraEjecucion(dir, TokenStore(env.almacen)), isFalse);
+      expect(env.almacen.datos['refresh_token'], 'refresh-viejo');
+    });
+  });
+
+  test('seg-B3: dio no sigue redirecciones', () {
+    expect(ApiClient.opciones().followRedirects, isFalse);
   });
 
   test('la contraseña temporal cambiada limpia la bandera guardada', () async {

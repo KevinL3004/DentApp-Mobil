@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,12 +15,27 @@ class DentApp extends ConsumerStatefulWidget {
   ConsumerState<DentApp> createState() => _DentAppState();
 }
 
-class _DentAppState extends ConsumerState<DentApp> {
+class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Arranque: decide entre login y agenda (UX-2).
     Future.microtask(() => ref.read(authControllerProvider.notifier).iniciar());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Al volver a primer plano se intenta renovar sin bloquear la UI (UX-2).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
+    }
   }
 
   @override

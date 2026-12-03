@@ -1,5 +1,6 @@
+import 'dart:io';
+
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../objectbox.g.dart' hide SyncState; // SyncState choca con el de ObjectBox Sync
 import 'sync_state.dart';
@@ -10,17 +11,20 @@ class LocalDb {
 
   final Store store;
 
-  static Future<LocalDb> open() async {
-    final dir = await getApplicationDocumentsDirectory();
-    final store = await openStore(directory: p.join(dir.path, 'dentapp-db'));
+  /// [base] debe ser el directorio de Application Support (no el de Documentos,
+  /// que es visible y respaldable).
+  static Future<LocalDb> open(Directory base) async {
+    final store = await openStore(directory: p.join(base.path, 'dentapp-db'));
     return LocalDb._(store);
   }
 
   /// Borra todos los datos locales (cierre de sesión o cambio de persona, UX-3).
-  /// Al agregar una entidad nueva, añade aquí su `removeAll()`.
+  /// Al agregar una entidad nueva, añade aquí su `removeAll()` y su `count()` en [hayDatos].
   void borrarTodo() {
     store.box<SyncState>().removeAll();
   }
+
+  bool hayDatos() => !store.box<SyncState>().isEmpty();
 
   void close() => store.close();
 }

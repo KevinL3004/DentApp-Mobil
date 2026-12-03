@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_error.dart';
-import '../../../core/network/auth_interceptor.dart';
 import '../domain/modelos.dart';
 import 'sesion_manager.dart';
 import 'token_store.dart';
@@ -68,7 +67,7 @@ class AuthRepository {
         return SesionIniciada.fromJson(r.data!);
       });
 
-  Future<void> guardarSesion(SesionIniciada s) => store.guardarSesion(s);
+  Future<void> guardarSesion(SesionIniciada s) => sesiones.establecer(s);
 
   Future<void> cambiarPassword({required String actual, required String nueva}) =>
       _llamar(() async {
@@ -83,9 +82,8 @@ class AuthRepository {
   Future<void> cerrarSesionRemota(String id) =>
       _llamar(() async => dio.delete<void>('/auth/sesiones/$id'));
 
-  /// Revoca en el servidor. Sin refresh automático: si la sesión ya no sirve, da igual.
-  Future<void> logout({bool todas = false}) => _llamar(() async {
-        await dio.post<void>('/auth/logout',
-            data: {'todas': todas}, options: Options(extra: {AuthInterceptor.extraSinRefresh: true}));
-      });
+  /// Revoca en el servidor. Un 401 por access vencido renueva y reintenta una vez
+  /// (lo hace el interceptor); si la renovación falla, el error llega aquí.
+  Future<void> logout({bool todas = false}) =>
+      _llamar(() async => dio.post<void>('/auth/logout', data: {'todas': todas}));
 }

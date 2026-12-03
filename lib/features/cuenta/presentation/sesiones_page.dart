@@ -28,11 +28,17 @@ String haceCuanto(DateTime fecha, DateTime ahora) {
   return 'hace ${d.inDays} ${d.inDays == 1 ? 'día' : 'días'}';
 }
 
-class SesionesPage extends ConsumerWidget {
+class SesionesPage extends ConsumerStatefulWidget {
   const SesionesPage({super.key});
 
-  Future<void> _cerrarUna(BuildContext context, WidgetRef ref, SesionInfo s) async {
+  @override
+  ConsumerState<SesionesPage> createState() => _SesionesPageState();
+}
+
+class _SesionesPageState extends ConsumerState<SesionesPage> {
+  Future<void> _cerrarUna(SesionInfo s) async {
     final messenger = ScaffoldMessenger.of(context);
+    final repo = ref.read(authRepositoryProvider);
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -47,16 +53,16 @@ class SesionesPage extends ConsumerWidget {
     );
     if (ok != true) return;
     try {
-      await ref.read(authRepositoryProvider).cerrarSesionRemota(s.id);
+      await repo.cerrarSesionRemota(s.id);
       messenger.showSnackBar(const SnackBar(content: Text('Sesión cerrada.')));
     } on ApiFallo catch (f) {
       messenger.showSnackBar(SnackBar(content: Text(Textos.fallo(f.tipo))));
     }
-    ref.invalidate(sesionesProvider);
+    if (mounted) ref.invalidate(sesionesProvider);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final sesiones = ref.watch(sesionesProvider);
     return Scaffold(
       appBar: AppBar(title: const Text('Mis sesiones')),
@@ -82,7 +88,7 @@ class SesionesPage extends ConsumerWidget {
           children: [
             const Text('Estos son los lugares donde tu cuenta está abierta. Cierra los que no reconozcas.'),
             const SizedBox(height: 12),
-            for (final s in lista) _TarjetaSesion(sesion: s, onCerrar: () => _cerrarUna(context, ref, s)),
+            for (final s in lista) _TarjetaSesion(sesion: s, onCerrar: () => _cerrarUna(s)),
             const SizedBox(height: 12),
             OutlinedButton(
               style: OutlinedButton.styleFrom(

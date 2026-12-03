@@ -47,18 +47,46 @@ class FakeAdapter implements HttpClientAdapter {
 class FakeAlmacen implements AlmacenSeguro {
   final Map<String, String> datos = {};
 
+  /// Orden de las escrituras (para comprobar que el refresh se guarda primero).
+  final List<String> escrituras = [];
+  bool leerFalla = false;
+
+  /// Cuántas escrituras seguidas deben fallar antes de funcionar (-1 = siempre).
+  int escriturasQueFallan = 0;
+
   @override
-  Future<String?> read(String key) async => datos[key];
+  Future<String?> read(String key) async {
+    if (leerFalla) throw StateError('almacén ilegible');
+    return datos[key];
+  }
+
   @override
-  Future<void> write(String key, String value) async => datos[key] = value;
+  Future<void> write(String key, String value) async {
+    if (escriturasQueFallan != 0) {
+      if (escriturasQueFallan > 0) escriturasQueFallan--;
+      throw StateError('no se pudo escribir');
+    }
+    escrituras.add(key);
+    datos[key] = value;
+  }
+
   @override
   Future<void> delete(String key) async => datos.remove(key);
 }
 
 class FakeDatosLocales implements DatosLocales {
   int borrados = 0;
+  bool hay = false;
+  bool falla = false;
   @override
-  Future<void> borrarTodo() async => borrados++;
+  Future<void> borrarTodo() async {
+    if (falla) throw StateError('no se pudo borrar');
+    borrados++;
+    hay = false;
+  }
+
+  @override
+  Future<bool> hayDatos() async => hay;
 }
 
 class FakeSincronizacion implements Sincronizacion {

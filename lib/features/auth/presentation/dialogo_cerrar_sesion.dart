@@ -8,13 +8,16 @@ import '../auth_providers.dart';
 /// Pide confirmación (P9) y, si se confirma, cierra la sesión. Tras cerrar, el
 /// router lleva a login con el aviso que corresponda.
 Future<void> confirmarYCerrarSesion(BuildContext context, WidgetRef ref, {bool todas = false}) async {
+  // Se toman antes del await: el widget que llama puede desmontarse mientras tanto.
+  final auth = ref.read(authControllerProvider.notifier);
+  final sincronizacion = ref.read(sincronizacionProvider);
   final confirmado = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => DialogoCerrarSesion(sincronizacion: ref.read(sincronizacionProvider), todas: todas),
+    builder: (_) => DialogoCerrarSesion(sincronizacion: sincronizacion, todas: todas),
   );
   if (confirmado == true) {
-    await ref.read(authControllerProvider.notifier).cerrarSesion(todas: todas);
+    await auth.cerrarSesion(todas: todas);
   }
 }
 

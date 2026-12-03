@@ -3,6 +3,9 @@ import 'local_db.dart';
 /// Borrado de los datos de trabajo guardados en el teléfono.
 abstract class DatosLocales {
   Future<void> borrarTodo();
+
+  /// `true` si hay algún dato local (para fallar cerrado cuando no se sabe de quién es).
+  Future<bool> hayDatos();
 }
 
 class DatosLocalesObjectBox implements DatosLocales {
@@ -12,6 +15,9 @@ class DatosLocalesObjectBox implements DatosLocales {
 
   @override
   Future<void> borrarTodo() async => _db.borrarTodo();
+
+  @override
+  Future<bool> hayDatos() async => _db.hayDatos();
 }
 
 /// Punto de extensión con la sincronización (aún no existe: llegará con la Agenda).

@@ -25,23 +25,23 @@ final sincronizacionProvider = Provider<Sincronizacion>((_) => const Sincronizac
 
 final tokenStoreProvider = Provider((ref) => TokenStore(ref.watch(almacenSeguroProvider)));
 
-Dio _nuevoDio(HttpClientAdapter? adapter) {
-  final dio = ApiClient().dio;
-  if (adapter != null) dio.httpClientAdapter = adapter;
-  return dio;
-}
-
-final sesionManagerProvider = Provider((ref) {
+/// Un solo [ApiClient] por contenedor; se cierra al desechar el contenedor.
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final cliente = ApiClient();
   final adapter = ref.watch(httpAdapterProvider);
-  return SesionManager(
-    store: ref.watch(tokenStoreProvider),
-    dioSinInterceptores: _nuevoDio(adapter),
-  );
+  if (adapter != null) cliente.usarAdaptador(adapter);
+  ref.onDispose(cliente.close);
+  return cliente;
 });
+
+final sesionManagerProvider = Provider((ref) => SesionManager(
+      store: ref.watch(tokenStoreProvider),
+      dioSinInterceptores: ref.watch(apiClientProvider).dioRefresh,
+    ));
 
 /// Cliente dio con Bearer y refresh single-flight.
 final dioProvider = Provider<Dio>((ref) {
-  final dio = _nuevoDio(ref.watch(httpAdapterProvider));
+  final dio = ref.watch(apiClientProvider).dio;
   dio.interceptors.add(AuthInterceptor(
     dio: dio,
     store: ref.watch(tokenStoreProvider),

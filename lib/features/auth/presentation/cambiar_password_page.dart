@@ -124,6 +124,12 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
         _errorGeneral = errGeneral;
       });
       anunciar(context, errActual ?? errGeneral ?? '');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _enviando = false;
+        _errorGeneral = Textos.generico;
+      });
     }
   }
 

@@ -32,11 +32,13 @@ class TokenStore {
     }
   }
 
+  /// Orden de escritura: primero el refresh (el que rota en el servidor), luego
+  /// access y usuario. El access en memoria se actualiza solo cuando ya se persistió.
   Future<void> guardarSesion(SesionIniciada s) async {
-    _accessEnMemoria = s.accessToken;
-    await _almacen.write(_kAccess, s.accessToken);
     await _almacen.write(_kRefresh, s.refreshToken);
+    await _almacen.write(_kAccess, s.accessToken);
     await _almacen.write(_kUsuario, jsonEncode(s.usuario.toJson()));
+    _accessEnMemoria = s.accessToken;
   }
 
   Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
@@ -44,8 +46,8 @@ class TokenStore {
   /// Borra la sesión pero conserva el `dispositivoId` (identifica al teléfono).
   Future<void> borrarSesion() async {
     _accessEnMemoria = null;
-    await _almacen.delete(_kAccess);
     await _almacen.delete(_kRefresh);
+    await _almacen.delete(_kAccess);
     await _almacen.delete(_kUsuario);
   }
 

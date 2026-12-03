@@ -15,7 +15,6 @@ class AuthInterceptor extends Interceptor {
   final SesionManager sesiones;
 
   static const _rutasPublicas = ['/auth/login', '/auth/mfa/', '/auth/refresh'];
-  static const extraSinRefresh = 'sinRefresh';
   static const _extraReintentado = 'reintentado';
 
   bool _esPublica(String path) => _rutasPublicas.any(path.startsWith);
@@ -36,14 +35,22 @@ class AuthInterceptor extends Interceptor {
         ApiFallo.desde(err).tipo == FalloTipo.sesionInvalida;
     if (!esSesionInvalida ||
         _esPublica(req.path) ||
-        req.extra[extraSinRefresh] == true ||
         req.extra[_extraReintentado] == true) {
       return handler.next(err);
     }
     try {
-      final nueva = await sesiones.renovar();
+      // 401 tardío: si el access ya cambió mientras la petición volaba, se reintenta
+      // con el actual sin renovar (un refresh de más rotaría el token para nada).
+      final actual = await store.accessToken();
+      final enviado = req.headers['Authorization'];
+      final String vigente;
+      if (actual != null && enviado != 'Bearer $actual') {
+        vigente = actual;
+      } else {
+        vigente = (await sesiones.renovar()).accessToken;
+      }
       req.extra[_extraReintentado] = true;
-      req.headers['Authorization'] = 'Bearer ${nueva.accessToken}';
+      req.headers['Authorization'] = 'Bearer $vigente';
       final respuesta = await dio.fetch<dynamic>(req);
       return handler.resolve(respuesta);
     } on ApiFallo catch (fallo) {
