@@ -17,6 +17,7 @@ enum FalloTipo {
   demasiadosIntentos,
   sinRed,
   servidor,
+  refreshConcurrente, // la renovación perdió una carrera con otra de la misma sesión (no es sesión perdida)
   almacenamiento, // no se pudo guardar la sesión en el teléfono
   desconocido,
 }
@@ -52,6 +53,8 @@ class ApiFallo implements Exception {
         return FalloTipo.codigoInvalido;
       case 'SESION_INVALIDA':
         return FalloTipo.sesionInvalida;
+      case 'REFRESH_CONCURRENTE':
+        return FalloTipo.refreshConcurrente;
       case 'MFA_TOKEN_INVALIDO':
         return FalloTipo.mfaTokenInvalido;
       case 'PASSWORD_ACTUAL_INCORRECTA':
