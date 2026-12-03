@@ -1,7 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- La app habla con la API por HTTPS (en release hace falta este permiso). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="DentApp"
         android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:fullBackupContent="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

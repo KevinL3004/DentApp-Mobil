@@ -1,10 +1,95 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/agenda/presentation/agenda_page.dart';
+import '../../features/auth/auth_controller.dart';
+import '../../features/auth/mfa_flow.dart';
+import '../../features/auth/presentation/cambiar_password_page.dart';
+import '../../features/auth/presentation/codigos_recuperacion_page.dart';
+import '../../features/auth/presentation/login_page.dart';
+import '../../features/auth/presentation/mfa_configurar_page.dart';
+import '../../features/auth/presentation/mfa_verificar_page.dart';
+import '../../features/cuenta/presentation/cuenta_page.dart';
+import '../../features/cuenta/presentation/sesiones_page.dart';
 
-final appRouter = GoRouter(
-  initialLocation: '/agenda',
-  routes: [
-    GoRoute(path: '/agenda', builder: (_, __) => const AgendaPage()),
-  ],
-);
+const rutaCambiarPassword = '/cambiar-password-temporal';
+
+/// Decide a dónde ir según la sesión y el paso de MFA (UX-2: con sesión guardada
+/// se abre la agenda aunque no haya red; solo `SESION_INVALIDA` lleva a login).
+String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo) {
+  if (auth.estado == EstadoSesion.iniciando) return ruta == '/cargando' ? null : '/cargando';
+  if (!auth.autenticada) {
+    switch (ruta) {
+      case '/login':
+        return null;
+      case '/mfa/configurar':
+        // También vale con códigos listos: la pantalla pasa a /mfa/codigos al activar.
+        return flujo.puedeConfigurar || flujo.puedeVerCodigos ? null : '/login';
+      case '/mfa/codigos':
+        return flujo.puedeVerCodigos ? null : '/login';
+      case '/mfa/verificar':
+        return flujo.puedeVerificar ? null : '/login';
+      default:
+        return '/login';
+    }
+  }
+  if (auth.debeCambiarPassword) return ruta == rutaCambiarPassword ? null : rutaCambiarPassword;
+  const soloSinSesion = ['/login', '/cargando', rutaCambiarPassword];
+  if (soloSinSesion.contains(ruta) || ruta.startsWith('/mfa/')) return '/agenda';
+  return null;
+}
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final cambios = ValueNotifier<int>(0);
+  ref.listen(authControllerProvider, (_, __) => cambios.value++);
+  ref.listen(mfaFlowProvider, (_, __) => cambios.value++);
+  ref.onDispose(cambios.dispose);
+
+  final router = GoRouter(
+    initialLocation: '/cargando',
+    refreshListenable: cambios,
+    redirect: (context, state) => decidirRedireccion(
+      state.matchedLocation,
+      ref.read(authControllerProvider),
+      ref.read(mfaFlowProvider),
+    ),
+    routes: [
+      GoRoute(path: '/cargando', builder: (_, __) => const _Cargando()),
+      GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
+      GoRoute(path: '/mfa/configurar', builder: (_, __) => const MfaConfigurarPage()),
+      GoRoute(path: '/mfa/codigos', builder: (_, __) => const CodigosRecuperacionPage()),
+      GoRoute(path: '/mfa/verificar', builder: (_, __) => const MfaVerificarPage()),
+      GoRoute(
+        path: rutaCambiarPassword,
+        builder: (_, __) => const CambiarPasswordPage(obligatorio: true),
+      ),
+      GoRoute(path: '/agenda', builder: (_, __) => const AgendaPage()),
+      GoRoute(path: '/cuenta', builder: (_, __) => const CuentaPage()),
+      GoRoute(
+        path: '/cuenta/password',
+        builder: (_, __) => const CambiarPasswordPage(obligatorio: false),
+      ),
+      GoRoute(path: '/cuenta/sesiones', builder: (_, __) => const SesionesPage()),
+    ],
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+class _Cargando extends StatelessWidget {
+  const _Cargando();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Semantics(
+          liveRegion: true,
+          label: 'Cargando…',
+          child: const CircularProgressIndicator(),
+        ),
+      ),
+    );
+  }
+}

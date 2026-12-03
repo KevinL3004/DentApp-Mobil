@@ -1,0 +1,78 @@
+import 'dart:convert';
+import 'dart:math';
+
+import '../../../core/storage/secure_storage.dart';
+import '../domain/modelos.dart';
+
+/// Sesión guardada en el almacenamiento seguro (Keychain/Keystore). Nunca en ObjectBox.
+class TokenStore {
+  TokenStore(this._almacen);
+
+  final AlmacenSeguro _almacen;
+
+  static const _kAccess = 'access_token';
+  static const _kRefresh = 'refresh_token';
+  static const _kUsuario = 'usuario';
+  static const _kDispositivo = 'dispositivo_id';
+  static const _kDueno = 'dueno_datos_id';
+
+  String? _accessEnMemoria;
+
+  Future<String?> accessToken() async => _accessEnMemoria ??= await _almacen.read(_kAccess);
+
+  Future<String?> refreshToken() => _almacen.read(_kRefresh);
+
+  Future<Usuario?> usuario() async {
+    final raw = await _almacen.read(_kUsuario);
+    if (raw == null) return null;
+    try {
+      return Usuario.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Orden de escritura: primero el refresh (el que rota en el servidor), luego
+  /// access y usuario. El access en memoria se actualiza solo cuando ya se persistió.
+  Future<void> guardarSesion(SesionIniciada s) async {
+    await _almacen.write(_kRefresh, s.refreshToken);
+    await _almacen.write(_kAccess, s.accessToken);
+    await _almacen.write(_kUsuario, jsonEncode(s.usuario.toJson()));
+    _accessEnMemoria = s.accessToken;
+  }
+
+  Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
+
+  /// Borra la sesión pero conserva el `dispositivoId` (identifica al teléfono).
+  Future<void> borrarSesion() async {
+    _accessEnMemoria = null;
+    await _almacen.delete(_kRefresh);
+    await _almacen.delete(_kAccess);
+    await _almacen.delete(_kUsuario);
+  }
+
+  /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).
+  Future<String?> duenoDatos() => _almacen.read(_kDueno);
+
+  Future<void> marcarDuenoDatos(String? usuarioId) =>
+      usuarioId == null ? _almacen.delete(_kDueno) : _almacen.write(_kDueno, usuarioId);
+
+  /// UUID v4 generado una sola vez para este teléfono.
+  Future<String> dispositivoId() async {
+    final existente = await _almacen.read(_kDispositivo);
+    if (existente != null) return existente;
+    final nuevo = generarUuidV4();
+    await _almacen.write(_kDispositivo, nuevo);
+    return nuevo;
+  }
+}
+
+String generarUuidV4([Random? random]) {
+  final r = random ?? Random.secure();
+  final b = List<int>.generate(16, (_) => r.nextInt(256));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  String h(int from, int to) =>
+      b.sublist(from, to).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  return '${h(0, 4)}-${h(4, 6)}-${h(6, 8)}-${h(8, 10)}-${h(10, 16)}';
+}
