@@ -23,7 +23,12 @@ final datosLocalesProvider =
 
 final sincronizacionProvider = Provider<Sincronizacion>((_) => const SincronizacionSinPendientes());
 
-final tokenStoreProvider = Provider((ref) => TokenStore(ref.watch(almacenSeguroProvider)));
+/// Reloj inyectable (pruebas del tope sin red).
+final relojProvider = Provider<DateTime Function()>((_) => DateTime.now);
+
+final tokenStoreProvider = Provider(
+  (ref) => TokenStore(ref.watch(almacenSeguroProvider), ahora: ref.watch(relojProvider)),
+);
 
 /// Un solo [ApiClient] por contenedor; se cierra al desechar el contenedor.
 final apiClientProvider = Provider<ApiClient>((ref) {

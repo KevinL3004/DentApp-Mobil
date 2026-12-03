@@ -140,6 +140,9 @@ class Entorno {
   Entorno({FakeSincronizacion? sync})
       : sync = sync ?? FakeSincronizacion();
 
+  /// Hora simulada; las pruebas del tope sin red la adelantan.
+  DateTime ahora = DateTime.utc(2026, 12, 2, 12);
+
   final adapter = FakeAdapter();
   final almacen = FakeAlmacen();
   final datos = FakeDatosLocales();
@@ -150,6 +153,7 @@ class Entorno {
         almacenSeguroProvider.overrideWithValue(almacen),
         datosLocalesProvider.overrideWithValue(datos),
         sincronizacionProvider.overrideWithValue(sync),
+        relojProvider.overrideWithValue(() => ahora),
       ];
 
   ProviderContainer contenedor() {
@@ -158,7 +162,15 @@ class Entorno {
   }
 
   /// Deja una sesión guardada como si la persona ya hubiera iniciado antes.
-  void sesionGuardada({String access = 'viejo', String refresh = 'refresh-viejo', String id = 'u1'}) {
+  void sesionGuardada({
+    String access = 'viejo',
+    String refresh = 'refresh-viejo',
+    String id = 'u1',
+    Duration? hace = const Duration(hours: 1),
+  }) {
+    if (hace != null) {
+      almacen.datos['ultima_renovacion'] = ahora.subtract(hace).toIso8601String();
+    }
     almacen.datos['access_token'] = access;
     almacen.datos['refresh_token'] = refresh;
     almacen.datos['usuario'] = jsonEncode(usuarioJson(id: id));

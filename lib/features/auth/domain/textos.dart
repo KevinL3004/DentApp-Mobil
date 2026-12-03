@@ -1,5 +1,6 @@
 import '../../../core/network/api_error.dart';
 import '../auth_controller.dart';
+import 'tope_sin_red.dart';
 
 /// Textos de interfaz (spec UI §7). Nunca se muestra el `mensaje` crudo de la API.
 abstract final class Textos {
@@ -54,6 +55,11 @@ abstract final class Textos {
         return 'Pasó demasiado tiempo. Inicia sesión de nuevo.';
       case AvisoLogin.noPudimosVerificar:
         return 'No pudimos verificar tu acceso. Inicia sesión de nuevo.';
+      case AvisoLogin.sinRedVencido:
+        return 'Han pasado más de $maxDiasSinRed días sin conexión. '
+            'Conéctate e inicia sesión para sincronizar.';
+      case AvisoLogin.sesionNoRestaurada:
+        return 'No pudimos restaurar tu sesión. Inicia sesión de nuevo.';
       case AvisoLogin.datosAnterioresBorrados:
         return 'Entró otra persona en este teléfono, así que se borraron los datos de la anterior.';
     }

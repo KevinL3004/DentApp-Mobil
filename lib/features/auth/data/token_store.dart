@@ -6,15 +6,18 @@ import '../domain/modelos.dart';
 
 /// Sesión guardada en el almacenamiento seguro (Keychain/Keystore). Nunca en ObjectBox.
 class TokenStore {
-  TokenStore(this._almacen);
+  TokenStore(this._almacen, {DateTime Function()? ahora}) : _ahora = ahora ?? DateTime.now;
 
   final AlmacenSeguro _almacen;
+  final DateTime Function() _ahora;
 
   static const _kAccess = 'access_token';
   static const _kRefresh = 'refresh_token';
   static const _kUsuario = 'usuario';
   static const _kDispositivo = 'dispositivo_id';
   static const _kDueno = 'dueno_datos_id';
+  static const _kUltimaRenovacion = 'ultima_renovacion';
+  static const _kRelojVisto = 'ultimo_reloj_visto';
 
   String? _accessEnMemoria;
 
@@ -38,7 +41,31 @@ class TokenStore {
     await _almacen.write(_kRefresh, s.refreshToken);
     await _almacen.write(_kAccess, s.accessToken);
     await _almacen.write(_kUsuario, jsonEncode(s.usuario.toJson()));
+    // Última vez que el servidor respondió con una sesión vigente (tope sin red).
+    final ahora = _ahora().toUtc().toIso8601String();
+    await _almacen.write(_kUltimaRenovacion, ahora);
+    // El servidor confirmó la sesión: el reloj visto se reinicia a la hora actual.
+    await _almacen.write(_kRelojVisto, ahora);
     _accessEnMemoria = s.accessToken;
+  }
+
+  /// Fecha de la última renovación exitosa con el servidor; `null` si falta o es ilegible.
+  Future<DateTime?> ultimaRenovacion() async {
+    final raw = await _almacen.read(_kUltimaRenovacion);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  /// Mayor hora del reloj del teléfono que la app ha visto (detecta relojes atrasados).
+  Future<DateTime?> ultimoRelojVisto() async {
+    final raw = await _almacen.read(_kRelojVisto);
+    return raw == null ? null : DateTime.tryParse(raw);
+  }
+
+  /// Guarda `max(visto, ahora)`; nunca retrocede salvo una renovación exitosa.
+  Future<void> registrarReloj(DateTime ahora) async {
+    final visto = await ultimoRelojVisto();
+    if (visto != null && !ahora.isAfter(visto)) return;
+    await _almacen.write(_kRelojVisto, ahora.toUtc().toIso8601String());
   }
 
   Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
@@ -49,6 +76,8 @@ class TokenStore {
     await _almacen.delete(_kRefresh);
     await _almacen.delete(_kAccess);
     await _almacen.delete(_kUsuario);
+    await _almacen.delete(_kUltimaRenovacion);
+    await _almacen.delete(_kRelojVisto);
   }
 
   /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).
