@@ -77,7 +77,10 @@ class AuthController extends Notifier<AuthState> {
       await ref.read(sesionManagerProvider).renovar(); // _renovada actualiza el estado
     } on ApiFallo catch (f) {
       if (f.tipo == FalloTipo.sesionInvalida) return; // ya la atendió _sesionPerdida
-      if (state.autenticada) {
+      // Solo la falta de red o un fallo del servidor son "sin conexión"; un fallo al
+      // guardar la rotación (almacenamiento) no lo es y no se presenta como tal.
+      final sinRed = f.tipo == FalloTipo.sinRed || f.tipo == FalloTipo.servidor;
+      if (sinRed && state.autenticada) {
         state = AuthState(estado: EstadoSesion.autenticada, usuario: state.usuario, sinConexion: true);
       }
     }

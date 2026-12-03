@@ -1,19 +1,14 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
 
 import '../config/env.dart';
 
 /// Clientes HTTP hacia la API de DentApp: [dio] (con interceptores de sesión) y
 /// [dioRefresh] (sin interceptores, solo para `/auth/refresh`).
+/// La exigencia de https (OWASP A02) se valida en `main()` con `Env.validar`.
 class ApiClient {
   ApiClient()
       : dio = Dio(opciones()),
-        dioRefresh = Dio(opciones()) {
-    // OWASP A02: fuera de depuración (también en profile) solo se habla con la API por HTTPS.
-    if (!kDebugMode && !Env.apiUrl.startsWith('https://')) {
-      throw StateError('API_URL debe usar https:// fuera de depuración');
-    }
-  }
+        dioRefresh = Dio(opciones());
 
   final Dio dio;
   final Dio dioRefresh;

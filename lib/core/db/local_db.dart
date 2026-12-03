@@ -12,7 +12,8 @@ class LocalDb {
   final Store store;
 
   /// [base] debe ser el directorio de Application Support (no el de Documentos,
-  /// que es visible y respaldable).
+  /// que es visible para el usuario). En iOS Application Support SÍ entra en los
+  /// respaldos salvo `isExcludedFromBackup` (pendiente, código nativo).
   static Future<LocalDb> open(Directory base) async {
     final store = await openStore(directory: p.join(base.path, 'dentapp-db'));
     return LocalDb._(store);

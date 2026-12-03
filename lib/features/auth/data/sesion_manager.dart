@@ -29,13 +29,31 @@ class SesionManager {
 
   int get generacion => _generacion;
 
-  Future<SesionIniciada> renovar() => _enCurso ??= _renovar().whenComplete(() => _enCurso = null);
+  Future<SesionIniciada> renovar() {
+    final actual = _enCurso;
+    if (actual != null) return actual;
+    final f = _renovar();
+    _enCurso = f;
+    // Un refresh viejo no puede borrar el registro de uno más nuevo (tras establecer/borrarLocal).
+    f.whenComplete(() {
+      if (identical(_enCurso, f)) _enCurso = null;
+    }).ignore();
+    return f;
+  }
 
   /// Guarda una sesión recién obtenida (login). Invalida refrescos en curso.
   Future<void> establecer(SesionIniciada s) async {
     _generacion++;
     _enCurso = null;
-    await store.guardarSesion(s);
+    try {
+      await store.guardarSesion(s);
+    } catch (_) {
+      // Guardado a medias: no se deja un refresh sin su access/usuario.
+      try {
+        await borrarLocal();
+      } catch (_) {}
+      rethrow;
+    }
   }
 
   /// Borra la sesión local (cierre de sesión, sesión perdida). Invalida refrescos en curso.
@@ -80,7 +98,7 @@ class SesionManager {
       try {
         await store.guardarSesion(sesion);
       } catch (_) {
-        throw const ApiFallo(FalloTipo.desconocido);
+        throw const ApiFallo(FalloTipo.almacenamiento);
       }
     }
     if (gen != _generacion) throw const ApiFallo(FalloTipo.sesionInvalida);

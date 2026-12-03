@@ -1,6 +1,8 @@
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:dentapp_mobile/core/config/env.dart';
 import 'package:dentapp_mobile/core/network/api_client.dart';
 import 'package:dentapp_mobile/core/network/api_error.dart';
 import 'package:dentapp_mobile/core/storage/primera_ejecucion.dart';
@@ -403,9 +405,20 @@ void main() {
       c.read(authControllerProvider);
       await expectLater(
         c.read(sesionManagerProvider).renovar(),
-        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.desconocido)),
+        throwsA(isA<ApiFallo>().having((f) => f.tipo, 'tipo', FalloTipo.almacenamiento)),
       );
       expect(c.read(authControllerProvider).estado, isNot(EstadoSesion.sinSesion));
+    });
+
+    test('M-N3: un fallo al guardar no se presenta como "sin conexión"', () async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar(); // renueva bien
+      env.almacen.escriturasQueFallan = -1;
+      await auth.renovarEnSegundoPlano();
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+      expect(c.read(authControllerProvider).sinConexion, isFalse);
     });
   });
 
@@ -501,6 +514,52 @@ void main() {
       File('${dir.path}/.primera_ejecucion').writeAsStringSync('1');
       expect(await verificarPrimeraEjecucion(dir, TokenStore(env.almacen)), isFalse);
       expect(env.almacen.datos['refresh_token'], 'refresh-viejo');
+    });
+  });
+
+  group('N1/N2/M-N4/M-N5', () {
+    test('N1: si el almacén seguro falla en la primera ejecución, no lanza', () async {
+      env.almacen.leerFalla = true;
+      final dir = Directory.systemTemp.createTempSync('dentapp_pe');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await verificarPrimeraEjecucionSegura(dir, TokenStore(env.almacen)); // no debe lanzar
+    });
+
+    test('N2: un refresh viejo no borra el registro de uno nuevo (renovar, establecer, renovar)', () async {
+      env.sesionGuardada();
+      var n = 0;
+      env.adapter.rutas['POST /auth/refresh'] = (_) async {
+        n++;
+        await Future<void>.delayed(Duration(milliseconds: n == 1 ? 30 : 150));
+        return json(200, sesionJson(access: 'a$n', refresh: 'r$n'));
+      };
+      final m = c.read(sesionManagerProvider);
+      final a = m.renovar();
+      unawaited(a.then<void>((_) {}, onError: (_) {}));
+      await m.establecer(SesionIniciada.fromJson(sesionJson(access: 'login', refresh: 'rl')));
+      final b = m.renovar();
+      await a.then<void>((_) {}, onError: (_) {}); // el viejo termina (y se descarta) antes que b
+      final otra = m.renovar(); // debe reutilizar b, no lanzar un tercer refresh
+      expect(identical(b, otra), isTrue);
+      await b;
+      expect(env.adapter.contar('POST /auth/refresh'), 2);
+    });
+
+    test('M-N4: si establecer falla a medias, no queda refresh sin access/usuario', () async {
+      env.almacen.claveQueFalla = 'usuario';
+      await expectLater(
+        c.read(sesionManagerProvider).establecer(SesionIniciada.fromJson(sesionJson())),
+        throwsStateError,
+      );
+      expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
+      expect(env.almacen.datos.containsKey('access_token'), isFalse);
+    });
+
+    test('M-N5: Env.validar exige https fuera de depuración', () {
+      expect(() => Env.validar(url: 'http://api.clinica.gt', depuracion: false),
+          throwsA(isA<StateError>().having((e) => e.message, 'mensaje', contains('https://'))));
+      Env.validar(url: 'https://api.clinica.gt', depuracion: false);
+      Env.validar(url: 'http://10.0.2.2:3001/api/v1', depuracion: true);
     });
   });
 

@@ -17,6 +17,7 @@ enum FalloTipo {
   demasiadosIntentos,
   sinRed,
   servidor,
+  almacenamiento, // no se pudo guardar la sesión en el teléfono
   desconocido,
 }
 

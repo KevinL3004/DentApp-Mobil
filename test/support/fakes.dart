@@ -51,6 +51,9 @@ class FakeAlmacen implements AlmacenSeguro {
   final List<String> escrituras = [];
   bool leerFalla = false;
 
+  /// Si no es null, escribir esa clave siempre falla (guardado a medias).
+  String? claveQueFalla;
+
   /// Cuántas escrituras seguidas deben fallar antes de funcionar (-1 = siempre).
   int escriturasQueFallan = 0;
 
@@ -62,6 +65,7 @@ class FakeAlmacen implements AlmacenSeguro {
 
   @override
   Future<void> write(String key, String value) async {
+    if (key == claveQueFalla) throw StateError('no se pudo escribir $key');
     if (escriturasQueFallan != 0) {
       if (escriturasQueFallan > 0) escriturasQueFallan--;
       throw StateError('no se pudo escribir');
