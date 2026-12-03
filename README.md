@@ -7,10 +7,15 @@ App para doctores y asistentes; la agenda es la pantalla principal.
 ```bash
 flutter pub get
 dart run build_runner build --delete-conflicting-outputs   # genera lib/objectbox.g.dart
-flutter run --dart-define=API_URL=http://10.0.2.2:3000/api/v1
+flutter run --dart-define=API_URL=http://10.0.2.2:3001/api/v1
 ```
 En VS Code basta con F5 (`.vscode/launch.json` ya trae la configuración).
-`10.0.2.2` es tu Mac visto desde el emulador de Android; en el simulador de iOS usa `http://localhost:3000/api/v1`.
+
+### Apuntar a la API local (puerto 3001)
+- Emulador de Android: `--dart-define=API_URL=http://10.0.2.2:3001/api/v1` (`10.0.2.2` es tu Mac visto desde el emulador).
+- Simulador de iOS: `--dart-define=API_URL=http://localhost:3001/api/v1`.
+- `http` solo funciona en builds de **debug** (en Android, por `src/debug/res/xml/network_security_config.xml`, que solo permite `10.0.2.2` y `localhost`). Profile y release exigen `https://`.
+- Sin `--dart-define`, la app usa `http://localhost:3000/api/v1` (valor por defecto de `lib/core/config/env.dart`).
 
 Cada vez que agregues o cambies una clase `@Entity()`, vuelve a correr `build_runner`.
 `lib/objectbox-model.json` se sube al repositorio: guarda los ids del esquema.
@@ -39,4 +44,6 @@ Se subió desde la plantilla de Flutter 3.22 (AGP 7.3 / Gradle 7.6) porque Gradl
 ## Seguridad (OWASP MASVS)
 - Sin respaldo automático de datos en Android (`allowBackup=false`).
 - Tokens y llaves solo en `flutter_secure_storage`, nunca en ObjectBox.
-- Pendiente: bloqueo con biometría/PIN, bloqueo de capturas en pantallas clínicas y cifrado de ObjectBox (ver nota en el README raíz).
+- Android: `usesCleartextTraffic=false` (http solo en debug hacia el emulador), `FLAG_SECURE` en las pantallas de clave del MFA y códigos de recuperación.
+- Base ObjectBox en Application Support; el marcador de primera ejecución descarta tokens heredados tras una reinstalación.
+- Pendiente: bloqueo con biometría/PIN, bloqueo de capturas en iOS, exclusión de la base del respaldo de iOS y cifrado de ObjectBox (ver nota en el README raíz).

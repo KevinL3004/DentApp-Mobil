@@ -1,11 +1,13 @@
+import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/network/api_error.dart';
+import '../../../core/platform/pantalla_segura.dart';
+import '../../../core/platform/portapapeles_temporal.dart';
 import '../domain/modelos.dart';
 import '../domain/textos.dart';
 import '../mfa_flow.dart';
@@ -40,6 +42,7 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
   final _form = GlobalKey<FormState>();
   final _codigo = TextEditingController();
   final _codigoFoco = FocusNode();
+  final _portapapeles = PortapapelesTemporal();
 
   ConfiguracionMfa? _config; // solo en memoria; se descarta al salir
   String? _errorCarga;
@@ -50,12 +53,15 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
   @override
   void initState() {
     super.initState();
+    PantallaSegura.activar(); // sin capturas mientras se ve la clave
     _cargar();
   }
 
   @override
   void dispose() {
     _config = null;
+    _portapapeles.limpiar(); // no deja la clave en el portapapeles al salir
+    PantallaSegura.desactivar();
     _codigo.dispose();
     _codigoFoco.dispose();
     super.dispose();
@@ -86,10 +92,12 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
   }
 
   Future<void> _copiarClave() async {
-    await Clipboard.setData(ClipboardData(text: _config!.secretoBase32));
+    await _portapapeles.copiar(_config!.secretoBase32);
     if (!mounted) return;
     anunciar(context, 'Clave copiada');
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Clave copiada.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Clave copiada. Se borrará del portapapeles en 1 minuto.')),
+    );
   }
 
   Future<void> _activar() async {
@@ -180,7 +188,7 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
             const SizedBox(height: 12),
             Semantics(
               label: 'Clave de configuración',
-              child: SelectableText(
+              child: Text(
                 clavePorBloques(c.secretoBase32),
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 18),
               ),

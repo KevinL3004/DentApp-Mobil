@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/network/api_error.dart';
+import '../../../core/platform/pantalla_segura.dart';
 import '../mfa_flow.dart';
 import 'widgets/auth_widgets.dart';
 
@@ -16,26 +17,34 @@ class CodigosRecuperacionPage extends ConsumerStatefulWidget {
 class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPage> {
   bool _guardados = false;
   bool _enviando = false;
+  String? _error;
 
-  Future<void> _copiar(List<String> codigos) async {
-    try {
-      await Clipboard.setData(ClipboardData(text: codigos.join('\n')));
-      if (!mounted) return;
-      anunciar(context, 'Códigos copiados');
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Códigos copiados. Pégalos solo en un lugar seguro.')),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo copiar. Anótalos a mano.')),
-      );
-    }
+  @override
+  void initState() {
+    super.initState();
+    PantallaSegura.activar(); // sin capturas mientras se ven los códigos
+  }
+
+  @override
+  void dispose() {
+    PantallaSegura.desactivar();
+    super.dispose();
   }
 
   Future<void> _continuar() async {
-    setState(() => _enviando = true);
-    await ref.read(mfaFlowProvider.notifier).confirmarCodigos();
+    setState(() {
+      _enviando = true;
+      _error = null;
+    });
+    try {
+      await ref.read(mfaFlowProvider.notifier).confirmarCodigos();
+    } on ApiFallo {
+      if (!mounted) return;
+      setState(() {
+        _enviando = false;
+        _error = 'No se pudo guardar tu sesión. Inténtalo de nuevo.';
+      });
+    }
   }
 
   @override
@@ -49,7 +58,8 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
           const SizedBox(height: 16),
           const BannerMensaje(
             'Solo los verás ahora. Si pierdes tu teléfono, cada código te deja entrar una vez. '
-            'Guárdalos fuera del teléfono, por ejemplo impresos, en un lugar seguro. '
+            'Anótalos en papel y guárdalos fuera del teléfono, en un lugar seguro. '
+            'Por seguridad no se pueden copiar ni capturar. '
             'Si sales sin guardarlos, tendrás que pedir que te restablezcan la verificación.',
             tipo: TipoBanner.aviso,
           ),
@@ -64,8 +74,9 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Semantics(
-                        label: 'Código ${i + 1}',
-                        child: SelectableText(
+                        label: 'Código ${i + 1}: ${codigos[i]}',
+                        excludeSemantics: true,
+                        child: Text(
                           codigos[i],
                           style: const TextStyle(fontFamily: 'monospace', fontSize: 17),
                         ),
@@ -76,12 +87,6 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
             ),
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () => _copiar(codigos),
-            icon: const Icon(Icons.content_copy),
-            label: const Text('Copiar todos'),
-          ),
-          const SizedBox(height: 8),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -89,6 +94,10 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
             onChanged: _enviando ? null : (v) => setState(() => _guardados = v ?? false),
             title: const Text('Los guardé en un lugar seguro'),
           ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            BannerMensaje(_error!, tipo: TipoBanner.error),
+          ],
           const SizedBox(height: 8),
           FilledButton(
             onPressed: _guardados && !_enviando ? _continuar : null,

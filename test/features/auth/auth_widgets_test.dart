@@ -6,10 +6,27 @@ import 'package:dentapp_mobile/features/auth/mfa_flow.dart';
 import 'package:dentapp_mobile/features/auth/domain/modelos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
+
+class _PortapapelesFalso {
+  String? texto;
+
+  void instalar(WidgetTester tester) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        texto = (call.arguments as Map)['text'] as String?;
+      } else if (call.method == 'Clipboard.getData') {
+        return <String, dynamic>{'text': texto};
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  }
+}
 
 const _pngPixel =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
@@ -283,13 +300,94 @@ void main() {
       await tester.tap(boton('Activar'));
       await tester.pumpAndSettle();
 
-      expect(find.bySemanticsLabel('Código 1'), findsOneWidget);
-      expect(find.bySemanticsLabel('Código 10'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Código 1: AAAA')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'Código 10: AAAA')), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('Los guardé en un lugar seguro')), findsOneWidget);
-      expect(find.bySemanticsLabel('Copiar todos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Copiar todos'), findsNothing);
       final encabezado = tester.getSemantics(find.text('Guarda tus códigos de recuperación'));
       expect(encabezado.hasFlag(SemanticsFlag.isHeader), isTrue);
       handle.dispose();
+    });
+
+    testWidgets('seg-M6: los códigos no se pueden copiar ni seleccionar', (tester) async {
+      await llegarAConfigurar(tester);
+      await tester.enterText(campo('Código de 6 dígitos'), '123456');
+      await tester.tap(boton('Activar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Copiar todos'), findsNothing);
+      expect(find.byType(SelectableText), findsNothing);
+      expect(find.byIcon(Icons.content_copy), findsNothing);
+    });
+
+    testWidgets('seg-M6: el portapapeles se limpia a los 60 s si sigue con la clave', (tester) async {
+      final portapapeles = _PortapapelesFalso();
+      portapapeles.instalar(tester);
+      await llegarAConfigurar(tester);
+      await tester.tap(find.text('Copiar clave'));
+      await tester.pump();
+      expect(portapapeles.texto, 'ABCDEFGHIJKLMNOP');
+      await tester.pump(const Duration(seconds: 61));
+      expect(portapapeles.texto, '');
+    });
+
+    testWidgets('seg-M6: no borra el portapapeles si ya tiene otra cosa', (tester) async {
+      final portapapeles = _PortapapelesFalso();
+      portapapeles.instalar(tester);
+      await llegarAConfigurar(tester);
+      await tester.tap(find.text('Copiar clave'));
+      await tester.pump();
+      portapapeles.texto = 'otra cosa';
+      await tester.pump(const Duration(seconds: 61));
+      expect(portapapeles.texto, 'otra cosa');
+    });
+
+    testWidgets('seg-M6: al salir de la pantalla se limpia el portapapeles', (tester) async {
+      final portapapeles = _PortapapelesFalso();
+      portapapeles.instalar(tester);
+      await llegarAConfigurar(tester);
+      await tester.tap(find.text('Copiar clave'));
+      await tester.pump();
+      await tester.tap(find.text('Volver a iniciar sesión'));
+      await tester.pumpAndSettle();
+      expect(portapapeles.texto, '');
+    });
+
+    testWidgets('seg-B1: bloquea capturas en clave y códigos y las libera al salir', (tester) async {
+      final llamadas = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('dentapp/pantalla_segura'), (call) async {
+        llamadas.add(call.method);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(const MethodChannel('dentapp/pantalla_segura'), null));
+      await llegarAConfigurar(tester);
+      expect(llamadas, ['activar']);
+      await tester.enterText(campo('Código de 6 dígitos'), '123456');
+      await tester.tap(boton('Activar'));
+      await tester.pumpAndSettle();
+      expect(llamadas, ['activar']); // el paso entre pantallas seguras no deja hueco
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(boton('Continuar'));
+      await tester.pumpAndSettle();
+      expect(llamadas, ['activar', 'desactivar']);
+    });
+
+    testWidgets('M1: si no se puede guardar la sesión, avisa y libera el botón', (tester) async {
+      await llegarAConfigurar(tester);
+      await tester.enterText(campo('Código de 6 dígitos'), '123456');
+      await tester.tap(boton('Activar'));
+      await tester.pumpAndSettle();
+      env.datos
+        ..hay = true
+        ..falla = true;
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pumpAndSettle();
+      await tester.tap(boton('Continuar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No se pudo guardar tu sesión'), findsOneWidget);
+      expect(tester.widget<FilledButton>(boton('Continuar')).onPressed, isNotNull);
     });
 
     testWidgets('código de activación incorrecto muestra la ayuda de fecha y hora', (tester) async {
@@ -318,6 +416,33 @@ void main() {
       await abrir(tester, env);
       expect(find.text(Textos.avisoLogin(AvisoLogin.sesionExpirada)), findsOneWidget);
       expect(env.datos.borrados, 0);
+    });
+
+    testWidgets('I5: al volver a primer plano renueva y quita el aviso sin conexión', (tester) async {
+      env.sesionGuardada();
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.textContaining('Sin conexión'), findsOneWidget);
+
+      env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(env.adapter.contar('POST /auth/refresh'), 2);
+      expect(find.textContaining('Sin conexión'), findsNothing);
+    });
+
+    testWidgets('el cambio obligatorio de contraseña ofrece cerrar sesión', (tester) async {
+      env.almacen.datos['usuario'] =
+          '{"id":"u1","nombre":"Ana","correo":"a@b.co","rol":"ASISTENTE","clinicaId":"c1","debeCambiarPassword":true}';
+      env.almacen.datos['refresh_token'] = 'r';
+      env.almacen.datos['access_token'] = 'a';
+      env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      await abrir(tester, env);
+      expect(find.text('Crea tu contraseña'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Cerrar sesión'), findsOneWidget);
     });
   });
 
