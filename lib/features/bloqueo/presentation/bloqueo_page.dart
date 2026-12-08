@@ -9,14 +9,14 @@ import '../../auth/presentation/widgets/auth_widgets.dart';
 import '../bloqueo_controller.dart';
 
 /// Pantalla de desbloqueo (§14.1-2): biometría opcional y PIN de respaldo.
-class BloqueoPage extends ConsumerStatefulWidget {
-  const BloqueoPage({super.key});
+class DesbloqueoPage extends ConsumerStatefulWidget {
+  const DesbloqueoPage({super.key});
 
   @override
-  ConsumerState<BloqueoPage> createState() => _BloqueoPageState();
+  ConsumerState<DesbloqueoPage> createState() => _DesbloqueoPageState();
 }
 
-class _BloqueoPageState extends ConsumerState<BloqueoPage> {
+class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
   final _pin = TextEditingController();
   Timer? _tic;
 
