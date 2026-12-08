@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_error.dart';
+import '../bloqueo/bloqueo_controller.dart';
+import '../bloqueo/bloqueo_providers.dart';
 import 'auth_providers.dart';
 import 'domain/modelos.dart';
 import 'domain/tope_sin_red.dart';
@@ -17,6 +19,8 @@ enum AvisoLogin {
   datosAnterioresBorrados, // UX-3: entró otra persona
   sinRedVencido, // pasó el tope de días sin red (maxDiasSinRed)
   sesionNoRestaurada, // tope vencido y la renovación falló por otra causa
+  pinAgotado, // 10 fallos con el PIN: login completo, los datos se conservan
+  cuentaDesactivada, // baja de la cuenta: se borraron los datos del teléfono (H-10)
 }
 
 class AuthState {
@@ -52,6 +56,7 @@ class AuthController extends Notifier<AuthState> {
     final sesiones = ref.read(sesionManagerProvider);
     sesiones.onSesionPerdida = _sesionPerdida;
     sesiones.onRenovada = _renovada;
+    sesiones.onCuentaDesactivada = _cuentaDesactivada;
     return const AuthState(estado: EstadoSesion.iniciando);
   }
 
@@ -166,6 +171,45 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
   }
 
+  /// H-10: baja de la cuenta. Orden: llave y base local primero, luego tokens, y a login con
+  /// aviso. **No** se envían pendientes: el servidor ya no aceptaría al usuario.
+  Future<void> _cuentaDesactivada() async {
+    if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
+    _cerrando = true;
+    try {
+      try {
+        await ref.read(datosLocalesProvider).borrarTodo();
+      } catch (_) {}
+      try {
+        await ref.read(pinStoreProvider).borrar();
+      } catch (_) {}
+      try {
+        await ref.read(sesionManagerProvider).borrarLocal();
+        await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
+      } catch (_) {}
+    } finally {
+      ref.read(avisoLoginProvider.notifier).state = AvisoLogin.cuentaDesactivada;
+      state = const AuthState(estado: EstadoSesion.sinSesion);
+      _cerrando = false;
+    }
+  }
+
+  /// 10 fallos con el PIN (o "olvidé mi PIN"): se cierran los tokens y se exige login completo.
+  /// Los datos locales **se conservan** (UX-3); si entra otra persona se aplica la regla de borrado.
+  Future<void> cerrarPorPin() async {
+    if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
+    _cerrando = true;
+    try {
+      try {
+        await ref.read(sesionManagerProvider).borrarLocal();
+      } catch (_) {}
+    } finally {
+      ref.read(avisoLoginProvider.notifier).state = AvisoLogin.pinAgotado;
+      state = const AuthState(estado: EstadoSesion.sinSesion);
+      _cerrando = false;
+    }
+  }
+
   /// UX-3: expirada o revocada borra los tokens, NO los datos locales.
   void _sesionPerdida() {
     if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
@@ -186,9 +230,11 @@ class AuthController extends Notifier<AuthState> {
         final otraPersona = dueno != null && dueno != s.usuario.id;
         if (otraPersona || (dueno == null && await datos.hayDatos())) {
           await datos.borrarTodo();
+          await ref.read(pinStoreProvider).borrar();
           ref.read(avisoLoginProvider.notifier).state = AvisoLogin.datosAnterioresBorrados;
         }
         await store.marcarDuenoDatos(s.usuario.id);
+        await ref.read(bloqueoControllerProvider.notifier).sesionIniciada();
       } catch (_) {
         // No se puede garantizar el aislamiento de datos: no se deja la sesión abierta.
         await ref.read(sesionManagerProvider).borrarLocal();
@@ -233,6 +279,7 @@ class AuthController extends Notifier<AuthState> {
       } finally {
         try {
           await ref.read(datosLocalesProvider).borrarTodo();
+          await ref.read(pinStoreProvider).borrar();
           await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
         } catch (_) {}
       }

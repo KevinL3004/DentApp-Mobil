@@ -14,13 +14,13 @@ class DatosLocalesObjectBox implements DatosLocales {
   final LocalDb _db;
 
   @override
-  Future<void> borrarTodo() async => _db.borrarTodo();
+  Future<void> borrarTodo() => _db.borrarTodo();
 
   @override
   Future<bool> hayDatos() async => _db.hayDatos();
 }
 
-/// Punto de extensión con la sincronización (aún no existe: llegará con la Agenda).
+/// Sincronización de la agenda (la implementación real vive en `features/agenda/data`).
 abstract class Sincronizacion {
   /// Cambios guardados solo en el teléfono. `null` si no se puede saber.
   Future<int?> cambiosPendientes();
@@ -29,7 +29,7 @@ abstract class Sincronizacion {
   Future<bool> sincronizar();
 }
 
-/// Mientras no haya entidades sincronizables, no hay nada pendiente.
+/// Sin agenda (o en pruebas de auth): no hay nada pendiente.
 class SincronizacionSinPendientes implements Sincronizacion {
   const SincronizacionSinPendientes();
 

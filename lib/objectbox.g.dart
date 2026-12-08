@@ -14,6 +14,7 @@ import 'package:objectbox/internal.dart'
 import 'package:objectbox/objectbox.dart' as obx;
 import 'package:objectbox_flutter_libs/objectbox_flutter_libs.dart';
 
+import 'core/db/entidades.dart';
 import 'core/db/sync_state.dart';
 
 export 'package:objectbox/objectbox.dart'; // so that callers only have to import this file
@@ -22,7 +23,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
       id: const obx_int.IdUid(1, 4957796965455466412),
       name: 'SyncState',
-      lastPropertyId: const obx_int.IdUid(3, 2616307692209277386),
+      lastPropertyId: const obx_int.IdUid(4, 6435760393907615442),
       flags: 0,
       properties: <obx_int.ModelProperty>[
         obx_int.ModelProperty(
@@ -40,6 +41,214 @@ final _entities = <obx_int.ModelEntity>[
             id: const obx_int.IdUid(3, 2616307692209277386),
             name: 'lastSyncedAt',
             type: 10,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(4, 6435760393907615442),
+            name: 'valor',
+            type: 9,
+            flags: 0)
+      ],
+      relations: <obx_int.ModelRelation>[],
+      backlinks: <obx_int.ModelBacklink>[]),
+  obx_int.ModelEntity(
+      id: const obx_int.IdUid(2, 4369142683706659750),
+      name: 'CanarioCifrado',
+      lastPropertyId: const obx_int.IdUid(2, 6195091673037840201),
+      flags: 0,
+      properties: <obx_int.ModelProperty>[
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(1, 7667225427838143881),
+            name: 'obxId',
+            type: 6,
+            flags: 1),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(2, 6195091673037840201),
+            name: 'valor',
+            type: 9,
+            flags: 0)
+      ],
+      relations: <obx_int.ModelRelation>[],
+      backlinks: <obx_int.ModelBacklink>[]),
+  obx_int.ModelEntity(
+      id: const obx_int.IdUid(3, 6050549464574569708),
+      name: 'ConflictoLocal',
+      lastPropertyId: const obx_int.IdUid(7, 3332709103499625218),
+      flags: 0,
+      properties: <obx_int.ModelProperty>[
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(1, 4539269262709953444),
+            name: 'obxId',
+            type: 6,
+            flags: 1),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(2, 3203630996170948414),
+            name: 'id',
+            type: 9,
+            flags: 2080,
+            indexId: const obx_int.IdUid(2, 8926713823903459420)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(3, 8874328272308648258),
+            name: 'entidadCol',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(4, 3914634949637820858),
+            name: 'entidadId',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(5, 6733229160581995196),
+            name: 'codigo',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(6, 8930850368554246127),
+            name: 'creadoEnMs',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(7, 3332709103499625218),
+            name: 'tuCambioCifrado',
+            type: 9,
+            flags: 0)
+      ],
+      relations: <obx_int.ModelRelation>[],
+      backlinks: <obx_int.ModelBacklink>[]),
+  obx_int.ModelEntity(
+      id: const obx_int.IdUid(4, 3226834063111238981),
+      name: 'DocumentoLocal',
+      lastPropertyId: const obx_int.IdUid(10, 6683479219040652434),
+      flags: 0,
+      properties: <obx_int.ModelProperty>[
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(1, 999304973034240322),
+            name: 'obxId',
+            type: 6,
+            flags: 1),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(2, 3612215092446517985),
+            name: 'clave',
+            type: 9,
+            flags: 2080,
+            indexId: const obx_int.IdUid(3, 3360399520129346521)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(3, 3835335183646963570),
+            name: 'coleccion',
+            type: 9,
+            flags: 2048,
+            indexId: const obx_int.IdUid(4, 4722521099301900999)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(4, 492227782650844691),
+            name: 'docId',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(5, 7769630727173240385),
+            name: 'version',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(6, 535611664935819733),
+            name: 'inicioMs',
+            type: 6,
+            flags: 8,
+            indexId: const obx_int.IdUid(5, 6354662365314079590)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(7, 6734729461675607265),
+            name: 'pacienteId',
+            type: 9,
+            flags: 2048,
+            indexId: const obx_int.IdUid(6, 3456621963243003512)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(8, 5851686949090360898),
+            name: 'pendiente',
+            type: 1,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(9, 4384571029981661741),
+            name: 'plano',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(10, 6683479219040652434),
+            name: 'cifrado',
+            type: 9,
+            flags: 0)
+      ],
+      relations: <obx_int.ModelRelation>[],
+      backlinks: <obx_int.ModelBacklink>[]),
+  obx_int.ModelEntity(
+      id: const obx_int.IdUid(5, 5203905369417814298),
+      name: 'OperacionLocal',
+      lastPropertyId: const obx_int.IdUid(13, 2062751189987448290),
+      flags: 0,
+      properties: <obx_int.ModelProperty>[
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(1, 1203978956686698552),
+            name: 'obxId',
+            type: 6,
+            flags: 1),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(2, 5045438288303036270),
+            name: 'opId',
+            type: 9,
+            flags: 2080,
+            indexId: const obx_int.IdUid(7, 5452811763394010411)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(3, 528598993330388547),
+            name: 'orden',
+            type: 6,
+            flags: 8,
+            indexId: const obx_int.IdUid(8, 7005841581363407074)),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(4, 4765931672920079650),
+            name: 'tipo',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(5, 4104318177980201105),
+            name: 'entidadCol',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(6, 5362372563275333796),
+            name: 'entidadId',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(7, 8232828611175740177),
+            name: 'versionEsperada',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(8, 8866616373704659319),
+            name: 'realizadaEnMs',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(9, 1414472237434098470),
+            name: 'cursorBase',
+            type: 9,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(10, 4263104624893381475),
+            name: 'sinRed',
+            type: 1,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(11, 6718273933794653086),
+            name: 'intentos',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(12, 6224755018125995851),
+            name: 'proximoIntentoMs',
+            type: 6,
+            flags: 0),
+        obx_int.ModelProperty(
+            id: const obx_int.IdUid(13, 2062751189987448290),
+            name: 'datosCifrado',
+            type: 9,
             flags: 0)
       ],
       relations: <obx_int.ModelRelation>[],
@@ -81,8 +290,8 @@ Future<obx.Store> openStore(
 obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
       entities: _entities,
-      lastEntityId: const obx_int.IdUid(1, 4957796965455466412),
-      lastIndexId: const obx_int.IdUid(1, 1015704886517532600),
+      lastEntityId: const obx_int.IdUid(5, 5203905369417814298),
+      lastIndexId: const obx_int.IdUid(8, 7005841581363407074),
       lastRelationId: const obx_int.IdUid(0, 0),
       lastSequenceId: const obx_int.IdUid(0, 0),
       retiredEntityUids: const [],
@@ -104,10 +313,13 @@ obx_int.ModelDefinition getObjectBoxModel() {
         },
         objectToFB: (SyncState object, fb.Builder fbb) {
           final collectionOffset = fbb.writeString(object.collection);
-          fbb.startTable(4);
+          final valorOffset =
+              object.valor == null ? null : fbb.writeString(object.valor!);
+          fbb.startTable(5);
           fbb.addInt64(0, object.id);
           fbb.addOffset(1, collectionOffset);
           fbb.addInt64(2, object.lastSyncedAt?.millisecondsSinceEpoch);
+          fbb.addOffset(3, valorOffset);
           fbb.finish(fbb.endTable());
           return object.id;
         },
@@ -123,10 +335,244 @@ obx_int.ModelDefinition getObjectBoxModel() {
           final lastSyncedAtParam = lastSyncedAtValue == null
               ? null
               : DateTime.fromMillisecondsSinceEpoch(lastSyncedAtValue);
+          final valorParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGetNullable(buffer, rootOffset, 10);
           final object = SyncState(
               id: idParam,
               collection: collectionParam,
-              lastSyncedAt: lastSyncedAtParam);
+              lastSyncedAt: lastSyncedAtParam,
+              valor: valorParam);
+
+          return object;
+        }),
+    CanarioCifrado: obx_int.EntityDefinition<CanarioCifrado>(
+        model: _entities[1],
+        toOneRelations: (CanarioCifrado object) => [],
+        toManyRelations: (CanarioCifrado object) => {},
+        getId: (CanarioCifrado object) => object.obxId,
+        setId: (CanarioCifrado object, int id) {
+          object.obxId = id;
+        },
+        objectToFB: (CanarioCifrado object, fb.Builder fbb) {
+          final valorOffset = fbb.writeString(object.valor);
+          fbb.startTable(3);
+          fbb.addInt64(0, object.obxId);
+          fbb.addOffset(1, valorOffset);
+          fbb.finish(fbb.endTable());
+          return object.obxId;
+        },
+        objectFromFB: (obx.Store store, ByteData fbData) {
+          final buffer = fb.BufferContext(fbData);
+          final rootOffset = buffer.derefObject(0);
+          final obxIdParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
+          final valorParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 6, '');
+          final object = CanarioCifrado(obxId: obxIdParam, valor: valorParam);
+
+          return object;
+        }),
+    ConflictoLocal: obx_int.EntityDefinition<ConflictoLocal>(
+        model: _entities[2],
+        toOneRelations: (ConflictoLocal object) => [],
+        toManyRelations: (ConflictoLocal object) => {},
+        getId: (ConflictoLocal object) => object.obxId,
+        setId: (ConflictoLocal object, int id) {
+          object.obxId = id;
+        },
+        objectToFB: (ConflictoLocal object, fb.Builder fbb) {
+          final idOffset = fbb.writeString(object.id);
+          final entidadColOffset = fbb.writeString(object.entidadCol);
+          final entidadIdOffset = fbb.writeString(object.entidadId);
+          final codigoOffset = fbb.writeString(object.codigo);
+          final tuCambioCifradoOffset = fbb.writeString(object.tuCambioCifrado);
+          fbb.startTable(8);
+          fbb.addInt64(0, object.obxId);
+          fbb.addOffset(1, idOffset);
+          fbb.addOffset(2, entidadColOffset);
+          fbb.addOffset(3, entidadIdOffset);
+          fbb.addOffset(4, codigoOffset);
+          fbb.addInt64(5, object.creadoEnMs);
+          fbb.addOffset(6, tuCambioCifradoOffset);
+          fbb.finish(fbb.endTable());
+          return object.obxId;
+        },
+        objectFromFB: (obx.Store store, ByteData fbData) {
+          final buffer = fb.BufferContext(fbData);
+          final rootOffset = buffer.derefObject(0);
+          final obxIdParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
+          final idParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 6, '');
+          final entidadColParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 8, '');
+          final entidadIdParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 10, '');
+          final codigoParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 12, '');
+          final creadoEnMsParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 14, 0);
+          final tuCambioCifradoParam =
+              const fb.StringReader(asciiOptimization: true)
+                  .vTableGet(buffer, rootOffset, 16, '');
+          final object = ConflictoLocal(
+              obxId: obxIdParam,
+              id: idParam,
+              entidadCol: entidadColParam,
+              entidadId: entidadIdParam,
+              codigo: codigoParam,
+              creadoEnMs: creadoEnMsParam,
+              tuCambioCifrado: tuCambioCifradoParam);
+
+          return object;
+        }),
+    DocumentoLocal: obx_int.EntityDefinition<DocumentoLocal>(
+        model: _entities[3],
+        toOneRelations: (DocumentoLocal object) => [],
+        toManyRelations: (DocumentoLocal object) => {},
+        getId: (DocumentoLocal object) => object.obxId,
+        setId: (DocumentoLocal object, int id) {
+          object.obxId = id;
+        },
+        objectToFB: (DocumentoLocal object, fb.Builder fbb) {
+          final claveOffset = fbb.writeString(object.clave);
+          final coleccionOffset = fbb.writeString(object.coleccion);
+          final docIdOffset = fbb.writeString(object.docId);
+          final pacienteIdOffset = object.pacienteId == null
+              ? null
+              : fbb.writeString(object.pacienteId!);
+          final planoOffset = fbb.writeString(object.plano);
+          final cifradoOffset =
+              object.cifrado == null ? null : fbb.writeString(object.cifrado!);
+          fbb.startTable(11);
+          fbb.addInt64(0, object.obxId);
+          fbb.addOffset(1, claveOffset);
+          fbb.addOffset(2, coleccionOffset);
+          fbb.addOffset(3, docIdOffset);
+          fbb.addInt64(4, object.version);
+          fbb.addInt64(5, object.inicioMs);
+          fbb.addOffset(6, pacienteIdOffset);
+          fbb.addBool(7, object.pendiente);
+          fbb.addOffset(8, planoOffset);
+          fbb.addOffset(9, cifradoOffset);
+          fbb.finish(fbb.endTable());
+          return object.obxId;
+        },
+        objectFromFB: (obx.Store store, ByteData fbData) {
+          final buffer = fb.BufferContext(fbData);
+          final rootOffset = buffer.derefObject(0);
+          final obxIdParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
+          final claveParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 6, '');
+          final coleccionParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 8, '');
+          final docIdParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 10, '');
+          final versionParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 12, 0);
+          final planoParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 20, '');
+          final cifradoParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGetNullable(buffer, rootOffset, 22);
+          final inicioMsParam =
+              const fb.Int64Reader().vTableGetNullable(buffer, rootOffset, 14);
+          final pacienteIdParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGetNullable(buffer, rootOffset, 16);
+          final pendienteParam =
+              const fb.BoolReader().vTableGet(buffer, rootOffset, 18, false);
+          final object = DocumentoLocal(
+              obxId: obxIdParam,
+              clave: claveParam,
+              coleccion: coleccionParam,
+              docId: docIdParam,
+              version: versionParam,
+              plano: planoParam,
+              cifrado: cifradoParam,
+              inicioMs: inicioMsParam,
+              pacienteId: pacienteIdParam,
+              pendiente: pendienteParam);
+
+          return object;
+        }),
+    OperacionLocal: obx_int.EntityDefinition<OperacionLocal>(
+        model: _entities[4],
+        toOneRelations: (OperacionLocal object) => [],
+        toManyRelations: (OperacionLocal object) => {},
+        getId: (OperacionLocal object) => object.obxId,
+        setId: (OperacionLocal object, int id) {
+          object.obxId = id;
+        },
+        objectToFB: (OperacionLocal object, fb.Builder fbb) {
+          final opIdOffset = fbb.writeString(object.opId);
+          final tipoOffset = fbb.writeString(object.tipo);
+          final entidadColOffset = fbb.writeString(object.entidadCol);
+          final entidadIdOffset = fbb.writeString(object.entidadId);
+          final cursorBaseOffset = object.cursorBase == null
+              ? null
+              : fbb.writeString(object.cursorBase!);
+          final datosCifradoOffset = fbb.writeString(object.datosCifrado);
+          fbb.startTable(14);
+          fbb.addInt64(0, object.obxId);
+          fbb.addOffset(1, opIdOffset);
+          fbb.addInt64(2, object.orden);
+          fbb.addOffset(3, tipoOffset);
+          fbb.addOffset(4, entidadColOffset);
+          fbb.addOffset(5, entidadIdOffset);
+          fbb.addInt64(6, object.versionEsperada);
+          fbb.addInt64(7, object.realizadaEnMs);
+          fbb.addOffset(8, cursorBaseOffset);
+          fbb.addBool(9, object.sinRed);
+          fbb.addInt64(10, object.intentos);
+          fbb.addInt64(11, object.proximoIntentoMs);
+          fbb.addOffset(12, datosCifradoOffset);
+          fbb.finish(fbb.endTable());
+          return object.obxId;
+        },
+        objectFromFB: (obx.Store store, ByteData fbData) {
+          final buffer = fb.BufferContext(fbData);
+          final rootOffset = buffer.derefObject(0);
+          final obxIdParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 4, 0);
+          final opIdParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 6, '');
+          final ordenParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 8, 0);
+          final tipoParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 10, '');
+          final entidadColParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 12, '');
+          final entidadIdParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGet(buffer, rootOffset, 14, '');
+          final versionEsperadaParam =
+              const fb.Int64Reader().vTableGetNullable(buffer, rootOffset, 16);
+          final realizadaEnMsParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 18, 0);
+          final cursorBaseParam = const fb.StringReader(asciiOptimization: true)
+              .vTableGetNullable(buffer, rootOffset, 20);
+          final sinRedParam =
+              const fb.BoolReader().vTableGet(buffer, rootOffset, 22, false);
+          final intentosParam =
+              const fb.Int64Reader().vTableGet(buffer, rootOffset, 24, 0);
+          final proximoIntentoMsParam =
+              const fb.Int64Reader().vTableGetNullable(buffer, rootOffset, 26);
+          final datosCifradoParam =
+              const fb.StringReader(asciiOptimization: true)
+                  .vTableGet(buffer, rootOffset, 28, '');
+          final object = OperacionLocal(
+              obxId: obxIdParam,
+              opId: opIdParam,
+              orden: ordenParam,
+              tipo: tipoParam,
+              entidadCol: entidadColParam,
+              entidadId: entidadIdParam,
+              versionEsperada: versionEsperadaParam,
+              realizadaEnMs: realizadaEnMsParam,
+              cursorBase: cursorBaseParam,
+              sinRed: sinRedParam,
+              intentos: intentosParam,
+              proximoIntentoMs: proximoIntentoMsParam,
+              datosCifrado: datosCifradoParam);
 
           return object;
         })
@@ -148,4 +594,148 @@ class SyncState_ {
   /// See [SyncState.lastSyncedAt].
   static final lastSyncedAt =
       obx.QueryDateProperty<SyncState>(_entities[0].properties[2]);
+
+  /// See [SyncState.valor].
+  static final valor =
+      obx.QueryStringProperty<SyncState>(_entities[0].properties[3]);
+}
+
+/// [CanarioCifrado] entity fields to define ObjectBox queries.
+class CanarioCifrado_ {
+  /// See [CanarioCifrado.obxId].
+  static final obxId =
+      obx.QueryIntegerProperty<CanarioCifrado>(_entities[1].properties[0]);
+
+  /// See [CanarioCifrado.valor].
+  static final valor =
+      obx.QueryStringProperty<CanarioCifrado>(_entities[1].properties[1]);
+}
+
+/// [ConflictoLocal] entity fields to define ObjectBox queries.
+class ConflictoLocal_ {
+  /// See [ConflictoLocal.obxId].
+  static final obxId =
+      obx.QueryIntegerProperty<ConflictoLocal>(_entities[2].properties[0]);
+
+  /// See [ConflictoLocal.id].
+  static final id =
+      obx.QueryStringProperty<ConflictoLocal>(_entities[2].properties[1]);
+
+  /// See [ConflictoLocal.entidadCol].
+  static final entidadCol =
+      obx.QueryStringProperty<ConflictoLocal>(_entities[2].properties[2]);
+
+  /// See [ConflictoLocal.entidadId].
+  static final entidadId =
+      obx.QueryStringProperty<ConflictoLocal>(_entities[2].properties[3]);
+
+  /// See [ConflictoLocal.codigo].
+  static final codigo =
+      obx.QueryStringProperty<ConflictoLocal>(_entities[2].properties[4]);
+
+  /// See [ConflictoLocal.creadoEnMs].
+  static final creadoEnMs =
+      obx.QueryIntegerProperty<ConflictoLocal>(_entities[2].properties[5]);
+
+  /// See [ConflictoLocal.tuCambioCifrado].
+  static final tuCambioCifrado =
+      obx.QueryStringProperty<ConflictoLocal>(_entities[2].properties[6]);
+}
+
+/// [DocumentoLocal] entity fields to define ObjectBox queries.
+class DocumentoLocal_ {
+  /// See [DocumentoLocal.obxId].
+  static final obxId =
+      obx.QueryIntegerProperty<DocumentoLocal>(_entities[3].properties[0]);
+
+  /// See [DocumentoLocal.clave].
+  static final clave =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[1]);
+
+  /// See [DocumentoLocal.coleccion].
+  static final coleccion =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[2]);
+
+  /// See [DocumentoLocal.docId].
+  static final docId =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[3]);
+
+  /// See [DocumentoLocal.version].
+  static final version =
+      obx.QueryIntegerProperty<DocumentoLocal>(_entities[3].properties[4]);
+
+  /// See [DocumentoLocal.inicioMs].
+  static final inicioMs =
+      obx.QueryIntegerProperty<DocumentoLocal>(_entities[3].properties[5]);
+
+  /// See [DocumentoLocal.pacienteId].
+  static final pacienteId =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[6]);
+
+  /// See [DocumentoLocal.pendiente].
+  static final pendiente =
+      obx.QueryBooleanProperty<DocumentoLocal>(_entities[3].properties[7]);
+
+  /// See [DocumentoLocal.plano].
+  static final plano =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[8]);
+
+  /// See [DocumentoLocal.cifrado].
+  static final cifrado =
+      obx.QueryStringProperty<DocumentoLocal>(_entities[3].properties[9]);
+}
+
+/// [OperacionLocal] entity fields to define ObjectBox queries.
+class OperacionLocal_ {
+  /// See [OperacionLocal.obxId].
+  static final obxId =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[0]);
+
+  /// See [OperacionLocal.opId].
+  static final opId =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[1]);
+
+  /// See [OperacionLocal.orden].
+  static final orden =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[2]);
+
+  /// See [OperacionLocal.tipo].
+  static final tipo =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[3]);
+
+  /// See [OperacionLocal.entidadCol].
+  static final entidadCol =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[4]);
+
+  /// See [OperacionLocal.entidadId].
+  static final entidadId =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[5]);
+
+  /// See [OperacionLocal.versionEsperada].
+  static final versionEsperada =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[6]);
+
+  /// See [OperacionLocal.realizadaEnMs].
+  static final realizadaEnMs =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[7]);
+
+  /// See [OperacionLocal.cursorBase].
+  static final cursorBase =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[8]);
+
+  /// See [OperacionLocal.sinRed].
+  static final sinRed =
+      obx.QueryBooleanProperty<OperacionLocal>(_entities[4].properties[9]);
+
+  /// See [OperacionLocal.intentos].
+  static final intentos =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[10]);
+
+  /// See [OperacionLocal.proximoIntentoMs].
+  static final proximoIntentoMs =
+      obx.QueryIntegerProperty<OperacionLocal>(_entities[4].properties[11]);
+
+  /// See [OperacionLocal.datosCifrado].
+  static final datosCifrado =
+      obx.QueryStringProperty<OperacionLocal>(_entities[4].properties[12]);
 }

@@ -3,29 +3,106 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import '../../objectbox.g.dart' hide SyncState; // SyncState choca con el de ObjectBox Sync
+import '../crypto/cifrado_campos.dart';
+import '../crypto/llave_datos.dart';
+import '../storage/secure_storage.dart';
+import 'entidades.dart';
 import 'sync_state.dart';
+
+/// Datos locales que no se pueden leer: falta la llave o el canario no descifra (H-09).
+class DescarteDatos {
+  const DescarteDatos({required this.motivo, required this.operacionesPerdidas});
+
+  /// `LLAVE_PERDIDA` o `CANARIO_INVALIDO` (valores del contrato de `POST /sync/incidentes`).
+  final String motivo;
+  final int operacionesPerdidas;
+}
+
+class AperturaDb {
+  const AperturaDb(this.db, this.descarte);
+  final LocalDb db;
+
+  /// No nulo: la base no se puede leer y hay que descartarla (con aviso) antes de usar la app.
+  final DescarteDatos? descarte;
+}
 
 /// Base de datos local ObjectBox. Se abre una sola vez al iniciar la app.
 class LocalDb {
-  LocalDb._(this.store);
+  LocalDb._(this._base, AlmacenSeguro seguro, this._store) : _gestor = GestorLlave(seguro);
 
-  final Store store;
+  static const _canario = 'dentapp-canario-v1';
+
+  final Directory _base;
+  final GestorLlave _gestor;
+  Store _store;
+  CifradoCampos? _cifrado;
+
+  Store get store => _store;
+
+  /// Cifrado por campo. Lanza si la base está pendiente de descarte (llave perdida).
+  CifradoCampos get cifrado => _cifrado ?? (throw StateError('Datos locales sin llave'));
+
+  static String _ruta(Directory base) => p.join(base.path, 'dentapp-db');
 
   /// [base] debe ser el directorio de Application Support (no el de Documentos,
   /// que es visible para el usuario). En iOS Application Support SÍ entra en los
   /// respaldos salvo `isExcludedFromBackup` (pendiente, código nativo).
-  static Future<LocalDb> open(Directory base) async {
-    final store = await openStore(directory: p.join(base.path, 'dentapp-db'));
-    return LocalDb._(store);
+  static Future<AperturaDb> abrir(Directory base, AlmacenSeguro seguro) async {
+    final store = await openStore(directory: _ruta(base));
+    final db = LocalDb._(base, seguro, store);
+    final descarte = await db._prepararCifrado();
+    return AperturaDb(db, descarte);
   }
 
-  /// Borra todos los datos locales (cierre de sesión o cambio de persona, UX-3).
-  /// Al agregar una entidad nueva, añade aquí su `removeAll()` y su `count()` en [hayDatos].
-  void borrarTodo() {
-    store.box<SyncState>().removeAll();
+  /// Comprueba la llave y el canario al arrancar (falla cerrado, H-09).
+  Future<DescarteDatos?> _prepararCifrado() async {
+    final hayLlave = await _gestor.existe();
+    final datos = _hayDatosCifrables();
+    if (!hayLlave && datos) {
+      return DescarteDatos(motivo: 'LLAVE_PERDIDA', operacionesPerdidas: operacionesPendientes());
+    }
+    final llave = await _gestor.cargarOCrear();
+    final cifra = CifradoCampos(llave);
+    final box = _store.box<CanarioCifrado>();
+    final fila = box.getAll().firstOrNull;
+    if (fila != null) {
+      try {
+        if (cifra.descifrar('canario', 'valor', 'unico', fila.valor) != _canario) throw const CifradoInvalido();
+      } on CifradoInvalido {
+        return DescarteDatos(motivo: 'CANARIO_INVALIDO', operacionesPerdidas: operacionesPendientes());
+      }
+    } else {
+      if (datos) {
+        return DescarteDatos(motivo: 'CANARIO_INVALIDO', operacionesPerdidas: operacionesPendientes());
+      }
+      box.put(CanarioCifrado(valor: cifra.cifrar('canario', 'valor', 'unico', _canario)));
+    }
+    _cifrado = cifra;
+    return null;
   }
 
-  bool hayDatos() => !store.box<SyncState>().isEmpty();
+  bool _hayDatosCifrables() =>
+      !_store.box<DocumentoLocal>().isEmpty() ||
+      !_store.box<OperacionLocal>().isEmpty() ||
+      !_store.box<ConflictoLocal>().isEmpty();
 
-  void close() => store.close();
+  int operacionesPendientes() => _store.box<OperacionLocal>().count();
+
+  /// Borra todos los datos locales (cierre de sesión, cambio de persona UX-3, borrado
+  /// remoto H-10). Orden de §3.6: 1) la llave (crypto-shredding), 2) cierra el store,
+  /// 3) borra el directorio completo, 4) reabre vacío con llave y canario nuevos.
+  Future<void> borrarTodo() async {
+    await _gestor.borrar();
+    _cifrado = null;
+    _store.close();
+    final dir = Directory(_ruta(_base));
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+    _store = await openStore(directory: _ruta(_base));
+    await _prepararCifrado();
+  }
+
+  /// `true` si hay algún dato local (para fallar cerrado cuando no se sabe de quién es).
+  bool hayDatos() => _hayDatosCifrables() || !_store.box<SyncState>().isEmpty();
+
+  void close() => _store.close();
 }

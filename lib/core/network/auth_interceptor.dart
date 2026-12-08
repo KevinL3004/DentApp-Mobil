@@ -31,6 +31,11 @@ class AuthInterceptor extends Interceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final req = err.requestOptions;
+    if (err.response?.statusCode == 401 && ApiFallo.desde(err).tipo == FalloTipo.cuentaDesactivada) {
+      // Baja de la cuenta: borrado local inmediato, sin renovar ni reintentar (H-10).
+      sesiones.onCuentaDesactivada?.call();
+      return handler.next(err);
+    }
     final esSesionInvalida = err.response?.statusCode == 401 &&
         ApiFallo.desde(err).tipo == FalloTipo.sesionInvalida;
     if (!esSesionInvalida ||

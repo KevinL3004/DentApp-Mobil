@@ -5,7 +5,7 @@
   "entities": [
     {
       "id": "1:4957796965455466412",
-      "lastPropertyId": "3:2616307692209277386",
+      "lastPropertyId": "4:6435760393907615442",
       "name": "SyncState",
       "properties": [
         {
@@ -25,13 +25,228 @@
           "id": "3:2616307692209277386",
           "name": "lastSyncedAt",
           "type": 10
+        },
+        {
+          "id": "4:6435760393907615442",
+          "name": "valor",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "2:4369142683706659750",
+      "lastPropertyId": "2:6195091673037840201",
+      "name": "CanarioCifrado",
+      "properties": [
+        {
+          "id": "1:7667225427838143881",
+          "name": "obxId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:6195091673037840201",
+          "name": "valor",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "3:6050549464574569708",
+      "lastPropertyId": "7:3332709103499625218",
+      "name": "ConflictoLocal",
+      "properties": [
+        {
+          "id": "1:4539269262709953444",
+          "name": "obxId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:3203630996170948414",
+          "name": "id",
+          "type": 9,
+          "flags": 2080,
+          "indexId": "2:8926713823903459420"
+        },
+        {
+          "id": "3:8874328272308648258",
+          "name": "entidadCol",
+          "type": 9
+        },
+        {
+          "id": "4:3914634949637820858",
+          "name": "entidadId",
+          "type": 9
+        },
+        {
+          "id": "5:6733229160581995196",
+          "name": "codigo",
+          "type": 9
+        },
+        {
+          "id": "6:8930850368554246127",
+          "name": "creadoEnMs",
+          "type": 6
+        },
+        {
+          "id": "7:3332709103499625218",
+          "name": "tuCambioCifrado",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "4:3226834063111238981",
+      "lastPropertyId": "10:6683479219040652434",
+      "name": "DocumentoLocal",
+      "properties": [
+        {
+          "id": "1:999304973034240322",
+          "name": "obxId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:3612215092446517985",
+          "name": "clave",
+          "type": 9,
+          "flags": 2080,
+          "indexId": "3:3360399520129346521"
+        },
+        {
+          "id": "3:3835335183646963570",
+          "name": "coleccion",
+          "type": 9,
+          "flags": 2048,
+          "indexId": "4:4722521099301900999"
+        },
+        {
+          "id": "4:492227782650844691",
+          "name": "docId",
+          "type": 9
+        },
+        {
+          "id": "5:7769630727173240385",
+          "name": "version",
+          "type": 6
+        },
+        {
+          "id": "6:535611664935819733",
+          "name": "inicioMs",
+          "type": 6,
+          "flags": 8,
+          "indexId": "5:6354662365314079590"
+        },
+        {
+          "id": "7:6734729461675607265",
+          "name": "pacienteId",
+          "type": 9,
+          "flags": 2048,
+          "indexId": "6:3456621963243003512"
+        },
+        {
+          "id": "8:5851686949090360898",
+          "name": "pendiente",
+          "type": 1
+        },
+        {
+          "id": "9:4384571029981661741",
+          "name": "plano",
+          "type": 9
+        },
+        {
+          "id": "10:6683479219040652434",
+          "name": "cifrado",
+          "type": 9
+        }
+      ],
+      "relations": []
+    },
+    {
+      "id": "5:5203905369417814298",
+      "lastPropertyId": "13:2062751189987448290",
+      "name": "OperacionLocal",
+      "properties": [
+        {
+          "id": "1:1203978956686698552",
+          "name": "obxId",
+          "type": 6,
+          "flags": 1
+        },
+        {
+          "id": "2:5045438288303036270",
+          "name": "opId",
+          "type": 9,
+          "flags": 2080,
+          "indexId": "7:5452811763394010411"
+        },
+        {
+          "id": "3:528598993330388547",
+          "name": "orden",
+          "type": 6,
+          "flags": 8,
+          "indexId": "8:7005841581363407074"
+        },
+        {
+          "id": "4:4765931672920079650",
+          "name": "tipo",
+          "type": 9
+        },
+        {
+          "id": "5:4104318177980201105",
+          "name": "entidadCol",
+          "type": 9
+        },
+        {
+          "id": "6:5362372563275333796",
+          "name": "entidadId",
+          "type": 9
+        },
+        {
+          "id": "7:8232828611175740177",
+          "name": "versionEsperada",
+          "type": 6
+        },
+        {
+          "id": "8:8866616373704659319",
+          "name": "realizadaEnMs",
+          "type": 6
+        },
+        {
+          "id": "9:1414472237434098470",
+          "name": "cursorBase",
+          "type": 9
+        },
+        {
+          "id": "10:4263104624893381475",
+          "name": "sinRed",
+          "type": 1
+        },
+        {
+          "id": "11:6718273933794653086",
+          "name": "intentos",
+          "type": 6
+        },
+        {
+          "id": "12:6224755018125995851",
+          "name": "proximoIntentoMs",
+          "type": 6
+        },
+        {
+          "id": "13:2062751189987448290",
+          "name": "datosCifrado",
+          "type": 9
         }
       ],
       "relations": []
     }
   ],
-  "lastEntityId": "1:4957796965455466412",
-  "lastIndexId": "1:1015704886517532600",
+  "lastEntityId": "5:5203905369417814298",
+  "lastIndexId": "8:7005841581363407074",
   "lastRelationId": "0:0",
   "lastSequenceId": "0:0",
   "modelVersion": 5,

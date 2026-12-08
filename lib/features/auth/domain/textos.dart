@@ -60,6 +60,10 @@ abstract final class Textos {
             'Conéctate e inicia sesión para sincronizar.';
       case AvisoLogin.sesionNoRestaurada:
         return 'No pudimos restaurar tu sesión. Inicia sesión de nuevo.';
+      case AvisoLogin.pinAgotado:
+        return 'Demasiados intentos con el PIN. Inicia sesión de nuevo; tus datos siguen guardados.';
+      case AvisoLogin.cuentaDesactivada:
+        return 'Tu cuenta fue desactivada. Los datos de este teléfono se borraron.';
       case AvisoLogin.datosAnterioresBorrados:
         return 'Entró otra persona en este teléfono, así que se borraron los datos de la anterior.';
     }

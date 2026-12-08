@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,9 @@ import 'core/config/env.dart';
 import 'core/db/local_db.dart';
 import 'core/storage/primera_ejecucion.dart';
 import 'core/storage/secure_storage.dart';
+import 'core/time/zona.dart';
+import 'features/agenda/data/sync_service.dart' show claveIncidentePendiente;
+import 'features/agenda/presentation/pantalla_descarte.dart';
 import 'features/auth/auth_providers.dart';
 import 'features/auth/data/token_store.dart';
 
@@ -22,13 +27,40 @@ Future<void> main() async {
     return;
   }
   await initializeDateFormatting('es_GT');
+  Zona.inicializar();
   // Application Support: no es visible al usuario. Ojo: en iOS SÍ entra en los
   // respaldos salvo que se marque `isExcludedFromBackup` (pendiente, código nativo).
   final base = await getApplicationSupportDirectory();
-  await verificarPrimeraEjecucionSegura(base, TokenStore(const SecureStorage()));
-  final localDb = await LocalDb.open(base);
+  const seguro = SecureStorage();
+  await verificarPrimeraEjecucionSegura(base, TokenStore(seguro));
+  final apertura = await LocalDb.abrir(base, seguro);
+  final descarte = apertura.descarte;
+  if (descarte != null) {
+    // Falla cerrado: se informa cuántos cambios se pierden y, al continuar, se borra todo y
+    // queda la marca del incidente para enviarla al servidor (auditoría) cuando haya red.
+    runApp(PantallaDescarte(
+      descarte: descarte,
+      alContinuar: () async {
+        await seguro.write(
+          claveIncidentePendiente,
+          jsonEncode({
+            'tipo': 'DATOS_LOCALES_DESCARTADOS',
+            'motivo': descarte.motivo,
+            'operacionesPerdidas': descarte.operacionesPerdidas,
+          }),
+        );
+        await apertura.db.borrarTodo();
+        _abrirApp(apertura.db);
+      },
+    ));
+    return;
+  }
+  _abrirApp(apertura.db);
+}
+
+void _abrirApp(LocalDb db) {
   runApp(ProviderScope(
-    overrides: [localDbProvider.overrideWithValue(localDb)],
+    overrides: [localDbProvider.overrideWithValue(db)],
     child: const DentApp(),
   ));
 }
