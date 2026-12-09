@@ -428,7 +428,7 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
     if (_codigoError == 'SOLAPE_DOCTOR' && _doctorId != null) {
       final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
       final base = d.entradaEspacios(fecha: _fecha, doctoresIds: [_doctorId!], citas: d.citasEntre(dia0, dia1.add(const Duration(days: 15))), ahora: ahora);
-      final s = sugerencias(base: base, doctorId: _doctorId!, desde: _fecha, duracionMin: _duracion);
+      final s = sugerencias(base: base, doctorId: _doctorId!, desde: _fecha, duracionMin: _duracion, instante: _minutos == null ? null : _inicioUtc(d));
       if (s.isEmpty) {
         w.add(const Padding(padding: EdgeInsets.only(top: 8), child: Text('No encontramos espacios libres en los próximos 14 días. Prueba con otro doctor.')));
       } else {

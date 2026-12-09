@@ -21,7 +21,7 @@ class AgendaHarness {
     dio = Dio(BaseOptions(baseUrl: 'http://prueba.local'))..httpClientAdapter = adapter;
     sync = SyncService(
       almacen: almacen,
-      api: AgendaApi(dio),
+      api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
       dispositivoId: () async => 'dispositivo-1',
       rolActual: () => rolTexto,
       seguro: seguro,

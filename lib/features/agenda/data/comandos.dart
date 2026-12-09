@@ -222,8 +222,8 @@ class AgendaComandos {
     String? nota,
     bool confirmarNoDuplicado = false,
   }) {
+    // `datos` va sin `id` (campo reservado: viaja como `entidadId`).
     final datos = {
-      'id': id,
       'nombres': nombres.trim(),
       'apellidos': apellidos.trim(),
       'telefono': '+502$telefono8',
@@ -244,6 +244,7 @@ class AgendaComandos {
       cambios: (_) => {
         claveDoc(Col.paciente, id): {
           ...datos,
+          'id': id,
           'clinicaId': contexto().clinicaId,
           'primeraAtencionEn': null,
           'version': 1,
@@ -288,7 +289,6 @@ class AgendaComandos {
     final cargosPaciente = [for (final c in almacen.listar(Col.cargo)) if (c['pacienteId'] == pacienteId) Cargo(c)];
     final pideAnticipo = requiereAnticipo(pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
     final datos = {
-      'id': id,
       'pacienteId': pacienteId,
       'doctorId': doctorId,
       if (sillonId != null) 'sillonId': sillonId,
@@ -688,7 +688,7 @@ class AgendaComandos {
     final id = nuevoId();
     final ref = referencia == null || referencia.trim().isEmpty ? null : normalizarReferencia(referencia);
     final datos = {
-      'id': id,
+      'cargoId': cargoId, // la ruta REST lo lleva en la URL; el push, en `datos`
       'monto': montoApi(montoCentavos),
       'pagadoEn': _iso(pagadoEn),
       'medio': medio,
@@ -696,13 +696,14 @@ class AgendaComandos {
     };
     return _ejecutar(
       tipo: 'PAGO_REGISTRAR',
-      col: Col.cargo,
-      entidadId: cargoId,
+      col: Col.pago,
+      entidadId: id, // id del pago (el contrato lo toma como entidad principal)
       versionEsperada: null,
       datos: datos,
       cambios: (_) {
         final pago = <String, dynamic>{
           ...datos,
+          'id': id,
           'clinicaId': contexto().clinicaId,
           'cargoId': cargoId,
           'pacienteId': cargo.pacienteId,
@@ -798,7 +799,6 @@ class AgendaComandos {
   }) {
     _exigirGestor();
     final datos = {
-      'id': id,
       if (doctorId != null) 'doctorId': doctorId,
       'inicio': _iso(inicio),
       'fin': _iso(fin),
@@ -814,6 +814,7 @@ class AgendaComandos {
       cambios: (_) => {
         claveDoc(Col.bloqueo, id): {
           ...datos,
+          'id': id,
           'clinicaId': contexto().clinicaId,
           'origen': 'MOVIL',
           'conflicto': false,

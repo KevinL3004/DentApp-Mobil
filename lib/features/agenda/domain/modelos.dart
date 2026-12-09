@@ -125,7 +125,7 @@ class Bloqueo {
   String? get motivoTexto => j['motivoTexto'] as String?;
   bool get conflicto => j['conflicto'] == true;
   bool get pendiente => j['_pendiente'] == true;
-  BloqueoEsp get esp => BloqueoEsp(doctorId: doctorId, inicio: inicio, fin: fin);
+  BloqueoEsp get esp => BloqueoEsp(doctorId: doctorId, inicio: inicio, fin: fin, tipo: tipo);
 
   String get etiqueta {
     const nombres = {

@@ -273,6 +273,62 @@ void main() {
     });
   });
 
+  group('contrato con el backend (docs/api/agenda.md)', () {
+    test('el sobre lleva entidadId y los datos no llevan campos reservados (opId, id, versionEsperada)', () async {
+      h.falloPush = (o) => sinRed(o);
+      await h.cmd.crearCita(id: 'n1', pacienteId: 'pac1', doctorId: 'doc1', inicio: DateTime.utc(2026, 12, 12, 15), duracionMin: 30);
+      await h.cmd.crearPaciente(id: 'p9', nombres: 'A', apellidos: 'B', telefono8: '55551111', origenId: 'o1');
+      h.rol = Rol.encargada;
+      await h.cmd.crearBloqueo(id: 'b9', inicio: DateTime.utc(2026, 12, 13, 15), fin: DateTime.utc(2026, 12, 13, 17), tipo: 'PERSONAL');
+      for (final o in h.almacen.operaciones()) {
+        expect(o.datos.keys, isNot(anyOf(contains('id'), contains('opId'), contains('versionEsperada'))), reason: o.tipo);
+      }
+      expect(h.almacen.operaciones().map((o) => o.entidadId), ['n1', 'p9', 'b9']);
+    });
+
+    test('PAGO_REGISTRAR: entidadId = id del pago y datos con cargoId', () async {
+      h.almacen.guardar(Col.cargo, {'id': 'c1', 'pacienteId': 'pac1', 'tipo': 'CANCELACION', 'monto': '100.00', 'estado': 'PENDIENTE', 'version': 1});
+      h.falloPush = (o) => sinRed(o);
+      await h.cmd.registrarPago(cargoId: 'c1', montoCentavos: 5000, medio: 'EFECTIVO', pagadoEn: h.ahora);
+      final op = h.almacen.operaciones().single;
+      expect(op.datos['cargoId'], 'c1');
+      expect(op.datos.containsKey('id'), isFalse);
+      expect(h.almacen.leer(Col.pago, op.entidadId), isNotNull);
+    });
+
+    test('CONFLICTO_VERSION sin entidades: usa detalle.actual', () async {
+      await sinEnviar(() => h.cmd.atenderCita('cita1'));
+      h.responde = (op) => {
+            'opId': op['opId'], 'resultado': 'CONFLICTO_VERSION', 'codigo': 'VERSION_DESACTUALIZADA',
+            'detalle': {'actual': h.cuerpoCitaServidor(version: 7, estado: 'CONFIRMADA')},
+          };
+      await h.sync.empujar(forzar: true);
+      expect(Cita(h.almacen.leer(Col.cita, 'cita1')!).version, 7);
+      expect(h.almacen.conflictos().single.codigo, 'VERSION_DESACTUALIZADA');
+    });
+
+    test('envía X-Dispositivo-Id, rolDatos en el pull y sigue la carga inicial con `siguiente`', () async {
+      final paginas = <String?>[];
+      h.adapter.rutas['GET /sync/inicial'] = (o) {
+        paginas.add(o.queryParameters['pagina'] as String?);
+        expect(o.headers['X-Dispositivo-Id'], 'dispositivo-1');
+        return paginas.length == 1
+            ? json(200, {'cursor': 'e:1', 'siguiente': 'tok', 'hayMas': false, 'clinica': {'nombre': 'X'}, 'citas': [h.cuerpoCitaServidor(version: 3)]})
+            : json(200, {'cursor': 'e:1', 'siguiente': null, 'clinica': null, 'citas': []});
+      };
+      await h.sync.descargar();
+      expect(paginas, [null, 'tok']);
+      expect(h.almacen.estado().cursor, 'e:1');
+      Object? rolDatos;
+      h.adapter.rutas['GET /sync/cambios'] = (o) {
+        rolDatos = o.queryParameters['rolDatos'];
+        return json(200, {'cursor': 'e:2', 'hayMas': false});
+      };
+      await h.sync.descargar();
+      expect(rolDatos, 'ASISTENTE');
+    });
+  });
+
   group('cobros al operar', () {
     test('cancelar por el paciente genera cargo con id v5 y anula el anticipo pendiente', () async {
       h.almacen.guardar(Col.cargo, {

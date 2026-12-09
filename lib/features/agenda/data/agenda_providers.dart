@@ -14,7 +14,8 @@ import 'sync_service.dart';
 /// Almacén de la agenda. En la app es ObjectBox; las pruebas lo reemplazan por memoria.
 final almacenAgendaProvider = Provider<AlmacenAgenda>((ref) => AlmacenObjectBox(ref.watch(localDbProvider)));
 
-final agendaApiProvider = Provider<AgendaApi>((ref) => AgendaApi(ref.watch(dioProvider)));
+final agendaApiProvider = Provider<AgendaApi>(
+    (ref) => AgendaApi(ref.watch(dioProvider), dispositivoId: () => ref.read(tokenStoreProvider).dispositivoId()));
 
 final zonaClinicaProvider = Provider<Zona>((ref) {
   final cfg = ref.watch(almacenAgendaProvider).leer(Col.clinica, 'clinica');

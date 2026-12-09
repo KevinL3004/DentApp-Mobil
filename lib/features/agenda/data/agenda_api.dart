@@ -56,8 +56,20 @@ class RespuestaPush {
 /// Llamadas del módulo Agenda al API (`/sync/*`, `/agenda/*`, `/pacientes/*`).
 /// Nunca se registran cuerpos de respuesta en logs (H-13).
 class AgendaApi {
-  AgendaApi(this._dio);
+  AgendaApi(this._dio, {this.dispositivoId});
   final Dio _dio;
+
+  /// UUID del teléfono; viaja en `X-Dispositivo-Id` (idempotencia y `DispositivoSync`).
+  final Future<String> Function()? dispositivoId;
+
+  Future<Options> _opciones({Duration? timeout}) async {
+    final id = await dispositivoId?.call();
+    return Options(
+      headers: {if (id != null) 'X-Dispositivo-Id': id},
+      sendTimeout: timeout,
+      receiveTimeout: timeout,
+    );
+  }
 
   Future<T> _llamar<T>(Future<Response<dynamic>> Function() f, T Function(dynamic) leer) async {
     try {
@@ -78,7 +90,7 @@ class AgendaApi {
       final r = await _dio.post<Map<String, dynamic>>(
         '/sync/operaciones',
         data: {'dispositivoId': dispositivoId, 'cursorBase': cursorBase, 'operaciones': operaciones},
-        options: timeout == null ? null : Options(sendTimeout: timeout, receiveTimeout: timeout),
+        options: await _opciones(timeout: timeout),
       );
       final ra = int.tryParse(r.headers.value('retry-after') ?? '');
       return RespuestaPush(
@@ -90,15 +102,22 @@ class AgendaApi {
     }
   }
 
-  Future<Map<String, dynamic>> cambios(String? desde, {int limite = 500}) => _llamar(
-        () => _dio.get<dynamic>('/sync/cambios', queryParameters: {'desde': desde, 'limite': limite}),
-        (d) => Map<String, dynamic>.from(d as Map),
-      );
+  Future<Map<String, dynamic>> cambios(String? desde, {int limite = 500, String? rolDatos}) async {
+    final o = await _opciones();
+    return _llamar(
+      () => _dio.get<dynamic>('/sync/cambios',
+          queryParameters: {'desde': desde, 'limite': limite, if (rolDatos != null) 'rolDatos': rolDatos}, options: o),
+      (d) => Map<String, dynamic>.from(d as Map),
+    );
+  }
 
-  Future<Map<String, dynamic>> inicial({String? pagina}) => _llamar(
-        () => _dio.get<dynamic>('/sync/inicial', queryParameters: {if (pagina != null) 'pagina': pagina}),
-        (d) => Map<String, dynamic>.from(d as Map),
-      );
+  Future<Map<String, dynamic>> inicial({String? pagina}) async {
+    final o = await _opciones();
+    return _llamar(
+      () => _dio.get<dynamic>('/sync/inicial', queryParameters: {if (pagina != null) 'pagina': pagina}, options: o),
+      (d) => Map<String, dynamic>.from(d as Map),
+    );
+  }
 
   Future<Map<String, dynamic>> citas(DateTime desde, DateTime hasta) => _llamar(
         () => _dio.get<dynamic>('/agenda/citas', queryParameters: {

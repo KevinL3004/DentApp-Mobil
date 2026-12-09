@@ -62,8 +62,9 @@ class Intervalo {
 }
 
 class BloqueoEsp {
-  const BloqueoEsp({this.doctorId, required this.inicio, required this.fin});
+  const BloqueoEsp({this.doctorId, required this.inicio, required this.fin, this.tipo});
   final String? doctorId; // null = toda la clínica
+  final String? tipo; // FERIADO, CURSO… (para mostrar el motivo del día, AG-07)
   final DateTime inicio;
   final DateTime fin;
 }
@@ -99,8 +100,12 @@ class ResultadoEspacios {
     required this.citasActivas,
     required this.hayLibres,
     required this.estadoDia,
+    this.bloqueos = const [],
   });
   final Map<String, EspaciosDoctor> porDoctor;
+
+  /// Tipos de los bloqueos que tocan el día para los doctores pedidos.
+  final List<String> bloqueos;
   final List<TramoTodos> todos;
   final int citasActivas;
   final bool hayLibres;
@@ -185,7 +190,10 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
   var todosCerrados = true;
   var algunoAbiertoPeroBloqueado = false;
   final hoy = e.ahora != null && e.zona.fechaLocal(e.ahora!) == DateTime.utc(e.fecha.year, e.fecha.month, e.fecha.day);
-  final minLongitud = Duration(minutes: tramoMinutos > (e.duracionMin ?? 0) ? tramoMinutos : e.duracionMin!);
+  final largo = tramoMinutos > (e.duracionMin ?? 0) ? tramoMinutos : e.duracionMin!;
+  final minLongitud = Duration(minutes: largo);
+  // Un día anterior a hoy nunca tiene espacios libres.
+  final pasado = e.ahora != null && e.fecha.isBefore(e.zona.fechaLocal(e.ahora!));
 
   for (final d in e.doctores) {
     var ints = intervalosDeAtencion(e, d);
@@ -202,22 +210,23 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
       final desde = _redondearArriba(e.ahora!, pasoMinutos);
       ints = restar(ints, DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), desde);
     }
+    if (pasado) ints = const [];
     final huecos = ints.where((i) => i.duracion >= minLongitud).toList()
       ..sort((a, b) => a.inicio.compareTo(b.inicio));
     final tramos = <Intervalo>[];
     for (final h in huecos) {
       var t = h.inicio;
-      while (!t.add(const Duration(minutes: tramoMinutos)).isAfter(h.fin)) {
-        final fin = t.add(const Duration(minutes: tramoMinutos));
-        tramos.add(Intervalo(t, fin));
-        t = fin;
+      // Horas de inicio válidas para una cita de [largo] minutos, cada 30 min (§8.1).
+      while (!t.add(Duration(minutes: largo)).isAfter(h.fin)) {
+        tramos.add(Intervalo(t, t.add(Duration(minutes: largo))));
+        t = t.add(const Duration(minutes: tramoMinutos));
       }
     }
     porDoctor[d] = EspaciosDoctor(huecos: huecos, tramos: tramos, cerrado: cerrado);
   }
 
   // "Todos": unión por tramo con los doctores disponibles, en el orden de e.doctores.
-  final mapa = <Intervalo, List<String>>{};
+  final mapa = <Intervalo, List<String>>{}; // clave: tramo (inicio y fin = inicio + L)
   for (final d in e.doctores) {
     for (final t in porDoctor[d]!.tramos) {
       mapa.putIfAbsent(t, () => []).add(d);
@@ -229,7 +238,7 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
 
   final conjunto = e.doctores.toSet();
   final activas = e.citas
-      .where((c) => c.activa && conjunto.contains(c.doctorId) && c.inicio.isBefore(dia1) && c.fin.isAfter(dia0))
+      .where((c) => c.activa && conjunto.contains(c.doctorId) && !c.inicio.isBefore(dia0) && c.inicio.isBefore(dia1))
       .length;
   final EstadoDia estado;
   if (e.doctores.isNotEmpty && todosCerrados) {
@@ -245,6 +254,10 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
     citasActivas: activas,
     hayLibres: todos.isNotEmpty,
     estadoDia: estado,
+    bloqueos: {
+      for (final b in bloqueosDelDia)
+        if (b.tipo != null && (b.doctorId == null || conjunto.contains(b.doctorId))) b.tipo!,
+    }.toList(),
   );
 }
 
@@ -260,13 +273,14 @@ List<MotivoFuera> motivosFueraDeHorario({
   final motivos = <MotivoFuera>[];
   final h = base.horariosDoctor[doctorId] ?? base.horarioClinica;
   final d = _diaDe(h, base.fecha);
-  if (d == null || !d.abierto) return [MotivoFuera.cerrado];
   final z = base.zona;
-  final apertura = z.aUtc(base.fecha, d.apertura);
-  final cierre = z.aUtc(base.fecha, d.cierre);
-  if (inicio.isBefore(apertura) || fin.isAfter(cierre)) motivos.add(MotivoFuera.cerrado);
-  final pi = d.pausaInicio, pf = d.pausaFin;
-  if (pi != null && pf != null) {
+  if (d == null || !d.abierto) {
+    motivos.add(MotivoFuera.cerrado);
+  } else if (inicio.isBefore(z.aUtc(base.fecha, d.apertura)) || fin.isAfter(z.aUtc(base.fecha, d.cierre))) {
+    motivos.add(MotivoFuera.cerrado);
+  }
+  final pi = d?.pausaInicio, pf = d?.pausaFin;
+  if (d != null && d.abierto && pi != null && pf != null) {
     final pIni = z.aUtc(base.fecha, pi), pFin = z.aUtc(base.fecha, pf);
     if (inicio.isBefore(pFin) && fin.isAfter(pIni)) motivos.add(MotivoFuera.pausa);
   }
@@ -279,16 +293,19 @@ List<MotivoFuera> motivosFueraDeHorario({
   return motivos;
 }
 
-/// Primeros [n] huecos (en tramos de [duracionMin]) del doctor desde [desde] y hasta 14 días (AG-23).
+/// Sugerencias (§8.3): recorre el día local de [desde] y 14 más, toma las horas de inicio válidas
+/// para [duracionMin], las ordena por cercanía a [instante] (empate: la más temprana), toma [n]
+/// y las devuelve ordenadas por hora como `[inicio, inicio + L)`.
 List<Intervalo> sugerencias({
   required EntradaEspacios base,
   required String doctorId,
   required DateTime desde, // fecha local
   required int duracionMin,
+  DateTime? instante, // hora pedida (UTC); por defecto, el inicio del día
   int n = 3,
 }) {
-  final out = <Intervalo>[];
-  for (var i = 0; i <= horizonteSugerenciasDias && out.length < n; i++) {
+  final candidatos = <Intervalo>[];
+  for (var i = 0; i <= horizonteSugerenciasDias; i++) {
     final f = DateTime.utc(desde.year, desde.month, desde.day + i);
     final r = calcularEspacios(EntradaEspacios(
       fecha: f,
@@ -301,15 +318,15 @@ List<Intervalo> sugerencias({
       ahora: base.ahora,
       duracionMin: duracionMin,
     ));
-    for (final h in r.porDoctor[doctorId]!.huecos) {
-      var t = h.inicio;
-      while (!t.add(Duration(minutes: duracionMin)).isAfter(h.fin) && out.length < n) {
-        out.add(Intervalo(t, t.add(Duration(minutes: duracionMin))));
-        t = t.add(const Duration(minutes: tramoMinutos));
-      }
-    }
+    candidatos.addAll(r.porDoctor[doctorId]!.tramos);
   }
-  return out;
+  final ref = instante ?? base.zona.inicioDelDiaUtc(desde);
+  int dist(Intervalo t) => t.inicio.difference(ref).inMilliseconds.abs();
+  candidatos.sort((a, b) {
+    final c = dist(a).compareTo(dist(b));
+    return c != 0 ? c : a.inicio.compareTo(b.inicio);
+  });
+  return (candidatos.take(n).toList())..sort((a, b) => a.inicio.compareTo(b.inicio));
 }
 
 /// Sillones activos sin cita activa que se cruce con `[inicio, fin)` (AG-24).

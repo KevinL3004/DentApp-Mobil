@@ -211,8 +211,10 @@ class SyncService implements Sincronizacion {
         }
       }
     }
-    // Lo vigente en el servidor manda sobre la copia restaurada.
+    // Lo vigente en el servidor manda sobre la copia restaurada (`entidades` o `detalle.actual`).
     _aplicarEntidades(r.entidades, tras: op, forzar: true);
+    final actual = r.detalle?['actual'];
+    if (actual is Map) _upsertRemoto(op.entidadCol, Map<String, dynamic>.from(actual), forzar: true);
     for (final o in afectadas) {
       almacen.quitarOperacion(o.opId);
     }
@@ -344,7 +346,7 @@ class SyncService implements Sincronizacion {
   Future<void> _incremental() async {
     var hayMas = true;
     while (hayMas) {
-      final r = await api.cambios(almacen.estado().cursor);
+      final r = await api.cambios(almacen.estado().cursor, rolDatos: almacen.estado().rolDatos);
       _aplicarPagina(r, null);
       final est = almacen.estado();
       est.cursor = (r['cursor'] as String?) ?? est.cursor;
@@ -353,9 +355,8 @@ class SyncService implements Sincronizacion {
     }
   }
 
-  /// Supuesto (a alinear con `docs/api/agenda.md`): cada página trae la misma forma que
-  /// `/sync/cambios` más `siguientePagina` (nulo en la última). Se quita lo que el servidor
-  /// ya no envía y no tiene cambios pendientes.
+  /// Cada página trae la forma de `/sync/cambios` más `siguiente` (nulo en la última; contrato §9.1).
+  /// Se quita lo que el servidor ya no envía y no tiene cambios pendientes.
   Future<void> _cargaInicial() async {
     final vistos = <String>{};
     String? pagina;
@@ -364,7 +365,7 @@ class SyncService implements Sincronizacion {
       final r = await api.inicial(pagina: pagina);
       _aplicarPagina(r, vistos);
       cursorFinal = (r['cursor'] as String?) ?? cursorFinal;
-      pagina = r['siguientePagina'] as String?;
+      pagina = r['siguiente'] as String?;
     } while (pagina != null);
     for (final c in [Col.cita, Col.cargo, Col.pago, Col.paciente, Col.bloqueo]) {
       for (final d in almacen.listar(c)) {
