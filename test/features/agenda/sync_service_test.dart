@@ -44,10 +44,13 @@ void main() {
       final r = await h.cmd.atenderCita('cita1');
       expect(r.estado, EstadoComando.guardadaLocal);
       expect(h.almacen.operaciones(), hasLength(1));
-      expect(h.almacen.operaciones().single.sinRed, isTrue);
+      // `sinRed` se fija al encolar (había red) y no cambia; la siguiente operación, creada ya sin red, sí lo lleva.
+      expect(h.almacen.operaciones().single.sinRed, isFalse);
+      await h.cmd.editarCita('cita1', motivo: 'x');
+      expect(h.almacen.operaciones().last.sinRed, isTrue);
       expect(Cita(h.almacen.leer(Col.cita, 'cita1')!).estado, 'ATENDIDA');
       expect(h.almacen.leer(Col.cita, 'cita1')!['_pendiente'], true);
-      expect(await h.sync.cambiosPendientes(), 1);
+      expect(await h.sync.cambiosPendientes(), 2);
     });
 
     test('versión predecible: dos operaciones seguidas sobre la misma cita usan versión local + n', () async {

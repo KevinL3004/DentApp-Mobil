@@ -13,6 +13,16 @@ class AlmacenMemoria implements AlmacenAgenda {
   final List<ConflictoSync> _confs = [];
   EstadoSync _estado = EstadoSync();
   int _orden = 0;
+  bool disponibleFlag = true;
+
+  @override
+  bool get disponible => disponibleFlag;
+
+  @override
+  int get ilegibles => 0;
+
+  @override
+  List<String> tomarIlegibles() => const [];
   final _cambios = StreamController<void>.broadcast();
 
   Doc _clon(Doc d) => Map<String, dynamic>.from(jsonDecode(jsonEncode(d)) as Map);

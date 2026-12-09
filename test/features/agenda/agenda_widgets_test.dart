@@ -118,6 +118,20 @@ void main() {
     });
   });
 
+  group('disparadores de sincronización (I1)', () {
+    testWidgets('al volver a primer plano con sesión sincroniza (push y pull)', (tester) async {
+      await abrir(tester, env);
+      env.adapter.rutas['GET /sync/cambios'] = (_) => json(200, {'cursor': 'e:2', 'hayMas': false});
+      env.adapter.rutas['GET /sync/inicial'] = (_) => json(200, {'cursor': 'e:2', 'siguiente': null});
+      env.adapter.peticiones.clear();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      final rutas = env.adapter.peticiones.map((p) => p.path);
+      expect(rutas.any((r) => r == '/sync/cambios' || r == '/sync/inicial'), isTrue);
+    });
+  });
+
   group('roles en la interfaz', () {
     testWidgets('bloqueo rápido: la asistente no ve el menú del día; la encargada sí', (tester) async {
       await abrir(tester, env);
@@ -180,7 +194,7 @@ void main() {
       await tester.pumpAndSettle();
       final ops = env.almacenAgenda.operaciones();
       expect(ops.single.tipo, 'CITA_CREAR');
-      expect(ops.single.sinRed, isTrue);
+      expect(ops.single.sinRed, isFalse); // se encoló con red; el cuerpo no cambia en los reintentos
       expect(find.textContaining('Guardado en este teléfono'), findsOneWidget);
     });
 

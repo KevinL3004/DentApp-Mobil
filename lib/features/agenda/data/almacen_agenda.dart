@@ -5,16 +5,38 @@ import '../domain/modelos.dart';
 /// Colecciones locales (réplica parcial del servidor, diseño §3.5).
 enum Col { paciente, cita, cargo, pago, bloqueo, horario, sillon, catalogo, usuario, clinica }
 
-/// Campos que se cifran por colección (AG-94, H-09). El resto va en claro:
-/// ids, fechas, estados, montos y ids de doctor y sillón, porque hacen falta para consultar.
-const camposCifrados = <Col, List<String>>{
-  Col.paciente: ['nombres', 'apellidos', 'telefono', 'fechaNacimiento', 'nota', 'origenTexto', 'campanaOrigen'],
-  Col.cita: [
-    'motivo', 'confirmacionJustificacion', 'noAsistioJustificacion', 'motivoCancelacionId',
-    'motivoCancelacionTexto', 'sobrecupoMotivo', 'correccionMotivo',
-  ],
-  Col.cargo: ['ajusteMotivo', 'exoneradoMotivo', 'anuladoMotivo'],
-  Col.pago: ['referencia', 'anuladoMotivo'],
+/// Claves que se guardan **en claro** por colección (lista blanca): las que hacen falta para
+/// consultar e indexar (ids, fechas, estados, montos, ids de doctor y sillón). **Todo lo demás se
+/// cifra**, incluidos los campos que el servidor añada en el futuro (AG-94, §3.6).
+const _comunes = {'id', 'clinicaId', 'version', 'cambioSeq', 'creadoEn', 'actualizadoEn', 'borradoEn'};
+
+final Map<Col, Set<String>> camposPlanos = {
+  Col.paciente: {
+    ..._comunes, 'origenId', 'aceptaWhatsapp', 'primeraAtencionEn', 'duplicadoAvisado', 'retenidoHasta',
+  },
+  Col.cita: {
+    ..._comunes, 'pacienteId', 'doctorId', 'sillonId', 'inicio', 'fin', 'duracionMin', 'estado',
+    'estadoCambiadoEn', 'estadoCambiadoPorId', 'canal', 'creadoPorId', 'esPrimeraCita', 'registroTardio',
+    'fueraDeHorario', 'sobrecupo', 'conflicto', 'reprogramaciones', 'reprogramadaDesdeId',
+    'confirmacionRespuesta', 'confirmacionMedio', 'confirmacionEn', 'confirmacionPorId', 'canceladaPor',
+    'canceladaEn', 'anticipacionHoras', 'avisoEstado', 'avisoMotivo', 'avisoMedio', 'avisoEn', 'avisoPorId',
+    'avisoSinConsentimientoWhatsapp',
+  },
+  Col.cargo: {
+    ..._comunes, 'pacienteId', 'citaId', 'tipo', 'origen', 'montoSugerido', 'monto', 'estado',
+    'generadoPorId', 'exoneradoPorId', 'exoneradoEn', 'anuladoEn',
+  },
+  Col.pago: {
+    ..._comunes, 'cargoId', 'pacienteId', 'monto', 'pagadoEn', 'medio', 'registradoPorId', 'anuladoEn', 'anuladoPorId',
+  },
+  // El motivo escrito de un bloqueo ("congreso", "cita médica") puede ser personal: va cifrado.
+  Col.bloqueo: {..._comunes, 'doctorId', 'inicio', 'fin', 'tipo', 'origen', 'conflicto', 'creadoPorId'},
+  Col.horario: {..._comunes, 'doctorId', 'dias'},
+  Col.sillon: {..._comunes, 'nombre', 'activo'},
+  Col.catalogo: {..._comunes, 'catalogo', 'codigo', 'nombre', 'orden', 'activo', 'pideTexto'},
+  // Los nombres de las personas del personal van cifrados; solo rol y estado quedan en claro.
+  Col.usuario: {..._comunes, 'rol', 'activo'},
+  Col.clinica: {..._comunes, 'nombre', 'zonaHoraria', 'montoAnticipo', 'montoCancelacion', 'horarioProvisional'},
 };
 
 /// Operación en la bandeja de salida (outbox). `datos` y `antes` se guardan cifrados.
@@ -33,6 +55,7 @@ class Operacion {
     this.intentos = 0,
     this.proximoIntento,
     this.orden = 0,
+    this.rechazosLote = 0,
   });
 
   final String opId;
@@ -47,8 +70,12 @@ class Operacion {
   /// Documentos tal como estaban antes del cambio optimista (para deshacer si se rechaza).
   /// Clave "col:id" -> documento, o null si no existían (se crearon con la operación).
   final Map<String, Doc?>? antes;
-  bool sinRed;
+  /// Se fija al encolar y **no cambia**: forma parte del hash de la operación (idempotencia).
+  final bool sinRed;
   int intentos;
+
+  /// Cuántas veces el servidor rechazó el lote entero por culpa de esta operación (tras 3, conflicto).
+  int rechazosLote;
   DateTime? proximoIntento;
   int orden;
 
@@ -128,6 +155,15 @@ abstract class AlmacenAgenda {
 
   /// ¿Hay algún dato de trabajo local?
   bool hayDatos();
+
+  /// `false` mientras se borran los datos locales (cierre, baja): no se debe guardar nada.
+  bool get disponible;
+
+  /// Documentos que no se pudieron descifrar desde la última vez.
+  int get ilegibles;
+
+  /// Claves `col:id` de los documentos ilegibles (y los olvida).
+  List<String> tomarIlegibles();
 }
 
 /// Clave "col:id" de un documento.

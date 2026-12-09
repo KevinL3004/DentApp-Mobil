@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fakes.dart';
 
 void main() {
+  pruebasGeneracionBaja();
   late Entorno env;
   late ProviderContainer c;
 
@@ -896,5 +897,29 @@ void main() {
     await c.read(authControllerProvider.notifier).contrasenaCambiada();
     expect(c.read(authControllerProvider).debeCambiarPassword, isFalse);
     expect((await c.read(tokenStoreProvider).usuario())!.debeCambiarPassword, isFalse);
+  });
+}
+
+// B4: una respuesta tardía de una sesión anterior no puede borrar los datos de la sesión actual.
+void pruebasGeneracionBaja() {
+  test('B4: CUENTA_DESACTIVADA de una petición hecha en otra generación de sesión se ignora', () async {
+    final env = Entorno();
+    final c = env.contenedor();
+    addTearDown(c.dispose);
+    env.sesionGuardada();
+    final liberar = Completer<void>();
+    env.adapter.rutas['GET /agenda/citas'] = (_) async {
+      await liberar.future; // la respuesta llega después de que otra persona inició sesión
+      return json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
+    };
+    await c.read(authControllerProvider.notifier).iniciar();
+    final llamada = c.read(dioProvider).get<dynamic>('/agenda/citas');
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await c.read(sesionManagerProvider).establecer(SesionIniciada.fromJson(sesionJson(id: 'u2')));
+    liberar.complete();
+    await expectLater(llamada, throwsA(anything));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(env.datos.borrados, 0);
+    expect(c.read(authControllerProvider).estado, isNot(EstadoSesion.sinSesion));
   });
 }

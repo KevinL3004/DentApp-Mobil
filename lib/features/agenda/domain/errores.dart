@@ -73,6 +73,10 @@ String textoError(
       return 'Tienes muchos cambios por resolver. Revisa las alertas antes de seguir.';
     case 'TELEFONO_INVALIDO':
       return 'El teléfono debe tener 8 números.';
+    case 'DATOS_BORRADOS':
+      return 'No se pudo guardar: la sesión terminó y los datos de este teléfono se están borrando.';
+    case 'TIPO_NO_REAPLICABLE':
+      return 'Este cambio no se puede rehacer con un toque.';
     case 'NO_ENCONTRADO':
       return 'No encontramos lo que buscabas.';
     case 'CONSENTIMIENTO_WHATSAPP_REQUERIDO':

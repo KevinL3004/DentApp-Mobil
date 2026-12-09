@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
 
+/// Máximo que se respeta de `Retry-After` (un servidor no puede dormir al teléfono días).
+const topeRetryAfter = Duration(hours: 1);
+
 /// Tipos de fallo de la API que la interfaz sabe explicar (spec UI §7).
 enum FalloTipo {
   credencialesInvalidas,
@@ -58,7 +61,7 @@ class ApiFallo implements Exception {
         statusCode: status,
         codigo: codigo,
         detalle: detalle,
-        retryAfter: ra == null ? null : Duration(seconds: ra),
+        retryAfter: ra == null ? null : Duration(seconds: ra > 3600 ? 3600 : ra), // tope de 1 h
       );
     }
     return const ApiFallo(FalloTipo.desconocido);

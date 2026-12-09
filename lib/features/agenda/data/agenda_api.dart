@@ -71,6 +71,8 @@ class AgendaApi {
     );
   }
 
+  static Duration _tope(Duration d) => d > topeRetryAfter ? topeRetryAfter : d;
+
   Future<T> _llamar<T>(Future<Response<dynamic>> Function() f, T Function(dynamic) leer) async {
     try {
       final r = await f();
@@ -95,7 +97,7 @@ class AgendaApi {
       final ra = int.tryParse(r.headers.value('retry-after') ?? '');
       return RespuestaPush(
         [for (final x in (r.data!['resultados'] as List)) ResultadoOp.fromJson(Map<String, dynamic>.from(x as Map))],
-        retryAfter: ra == null ? null : Duration(seconds: ra),
+        retryAfter: ra == null ? null : _tope(Duration(seconds: ra)),
       );
     } catch (e) {
       throw ApiFallo.desde(e);
@@ -119,27 +121,36 @@ class AgendaApi {
     );
   }
 
-  Future<Map<String, dynamic>> citas(DateTime desde, DateTime hasta) => _llamar(
-        () => _dio.get<dynamic>('/agenda/citas', queryParameters: {
-          'desde': desde.toUtc().toIso8601String(),
-          'hasta': hasta.toUtc().toIso8601String(),
-        }),
-        (d) => d is List ? {'citas': d} : Map<String, dynamic>.from(d as Map),
-      );
+  Future<Map<String, dynamic>> citas(DateTime desde, DateTime hasta) async {
+    final o = await _opciones();
+    return _llamar(
+      () => _dio.get<dynamic>('/agenda/citas',
+          queryParameters: {'desde': desde.toUtc().toIso8601String(), 'hasta': hasta.toUtc().toIso8601String()}, options: o),
+      (d) => d is List ? {'citas': d} : Map<String, dynamic>.from(d as Map),
+    );
+  }
 
-  Future<List<Map<String, dynamic>>> buscarPacientes(String q) => _llamar(
-        () => _dio.get<dynamic>('/pacientes', queryParameters: {'q': q, 'limite': 20}),
+  Future<List<Map<String, dynamic>>> buscarPacientes(String q) async {
+    final o = await _opciones();
+    return _llamar(
+        () => _dio.get<dynamic>('/pacientes', queryParameters: {'q': q, 'limite': 20}, options: o),
         (d) {
           final lista = d is List ? d : (d as Map)['pacientes'] as List? ?? (d)['items'] as List? ?? const [];
           return [for (final x in lista) Map<String, dynamic>.from(x as Map)];
         },
       );
+  }
 
-  Future<Map<String, dynamic>> ficha(String pacienteId) => _llamar(
-        () => _dio.get<dynamic>('/pacientes/$pacienteId/ficha'),
-        (d) => Map<String, dynamic>.from(d as Map),
-      );
+  Future<Map<String, dynamic>> ficha(String pacienteId) async {
+    final o = await _opciones();
+    return _llamar(
+      () => _dio.get<dynamic>('/pacientes/$pacienteId/ficha', options: o),
+      (d) => Map<String, dynamic>.from(d as Map),
+    );
+  }
 
-  Future<void> incidente(Map<String, dynamic> cuerpo) =>
-      _llamar(() => _dio.post<dynamic>('/sync/incidentes', data: cuerpo), (_) {});
+  Future<void> incidente(Map<String, dynamic> cuerpo) async {
+    final o = await _opciones();
+    return _llamar(() => _dio.post<dynamic>('/sync/incidentes', data: cuerpo, options: o), (_) {});
+  }
 }

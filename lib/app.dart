@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
+import 'features/agenda/data/agenda_providers.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/bloqueo/bloqueo_controller.dart';
 import 'features/bloqueo/bloqueo_providers.dart';
@@ -27,6 +28,7 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
     Future.microtask(() async {
       await ref.read(bloqueoControllerProvider.notifier).iniciar(); // el bloqueo va antes (H-10)
       await ref.read(authControllerProvider.notifier).iniciar();
+      ref.read(syncServiceProvider).iniciarPrimerPlano(); // pull cada 2 min en primer plano
     });
   }
 
@@ -48,9 +50,14 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       case AppLifecycleState.hidden:
         cubierta.state = true;
         ref.read(bloqueoControllerProvider.notifier).alPausar();
+        ref.read(syncServiceProvider).detenerPrimerPlano();
       case AppLifecycleState.resumed:
         unawaited(ref.read(bloqueoControllerProvider.notifier).alReanudar().then((_) => cubierta.state = false));
         unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
+        // Al volver a primer plano: sincroniza ya y reanuda el pull periódico.
+        final sync = ref.read(syncServiceProvider);
+        if (ref.read(authControllerProvider).autenticada) unawaited(sync.sincronizar());
+        sync.iniciarPrimerPlano();
       case AppLifecycleState.detached:
         break;
     }

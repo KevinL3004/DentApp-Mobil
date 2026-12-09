@@ -16,16 +16,18 @@ typedef RespondeOp = Map<String, dynamic> Function(Map<String, dynamic> op);
 
 /// Todo lo necesario para probar sincronización y comandos sin red real.
 class AgendaHarness {
-  AgendaHarness({Rol rol = Rol.asistente}) : _rol = rol {
+  AgendaHarness({Rol rol = Rol.asistente, bool conSesion = true, String? rolActual = 'ASISTENTE', bool idsEstrictos = false}) : _rol = rol {
     Zona.inicializar();
     dio = Dio(BaseOptions(baseUrl: 'http://prueba.local'))..httpClientAdapter = adapter;
     sync = SyncService(
       almacen: almacen,
       api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
       dispositivoId: () async => 'dispositivo-1',
-      rolActual: () => rolTexto,
+      rolActual: () => conSesion && rolActual != null ? rolTexto : null,
       seguro: seguro,
       ahora: () => ahora,
+      temporizadores: temporizadores,
+      idsEstrictos: idsEstrictos,
     );
     cmd = AgendaComandos(
       almacen: almacen,
@@ -44,6 +46,7 @@ class AgendaHarness {
       };
 
   DateTime ahora = DateTime.utc(2026, 12, 10, 14); // jueves 08:00 en Guatemala
+  final temporizadores = TemporizadoresFalsos();
   final adapter = FakeAdapter();
   final almacen = AlmacenMemoria();
   final seguro = FakeAlmacen();
@@ -107,3 +110,53 @@ class AgendaHarness {
 }
 
 
+
+/// Temporizadores controlados por la prueba (sin esperar tiempo real).
+class TemporizadoresFalsos implements Temporizadores {
+  final List<TimerFalso> activos = [];
+
+  @override
+  Timer una(Duration espera, void Function() accion) {
+    final t = TimerFalso(espera, accion, false);
+    activos.add(t);
+    return t;
+  }
+
+  @override
+  Timer periodico(Duration cada, void Function() accion) {
+    final t = TimerFalso(cada, accion, true);
+    activos.add(t);
+    return t;
+  }
+
+  Iterable<TimerFalso> get vivos => activos.where((t) => t.isActive);
+
+  /// Dispara los temporizadores vivos (los de una vez se consumen).
+  void disparar({bool soloPeriodicos = false, bool soloUnicos = false}) {
+    for (final t in List.of(vivos)) {
+      if (soloPeriodicos && !t.periodico) continue;
+      if (soloUnicos && t.periodico) continue;
+      t.disparar();
+    }
+  }
+}
+
+class TimerFalso implements Timer {
+  TimerFalso(this.espera, this._accion, this.periodico);
+  final Duration espera;
+  final void Function() _accion;
+  final bool periodico;
+  bool _activo = true;
+
+  void disparar() {
+    if (!periodico) _activo = false;
+    _accion();
+  }
+
+  @override
+  void cancel() => _activo = false;
+  @override
+  bool get isActive => _activo;
+  @override
+  int get tick => 0;
+}

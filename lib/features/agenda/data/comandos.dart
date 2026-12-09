@@ -51,6 +51,19 @@ class ComandoInvalido implements Exception {
   String toString() => 'ComandoInvalido($codigo)';
 }
 
+/// Resultado de rehacer un cambio en conflicto.
+class ResultadoReaplicar {
+  const ResultadoReaplicar({required this.aplicadas, this.error, this.noReaplicables = const []});
+  final int aplicadas;
+
+  /// Código del primer fallo (p. ej. `ACCION_NO_PERMITIDA`, `SOLAPE_DOCTOR`); `null` si todo se rehízo.
+  final String? error;
+
+  /// Tipos que no se pueden rehacer con un toque (se hacen a mano desde su formulario).
+  final List<String> noReaplicables;
+  bool get completo => error == null && noReaplicables.isEmpty;
+}
+
 const tiempoEsperaEnvio = Duration(seconds: 8);
 
 /// Escrituras de la agenda: aplican el cambio **local al instante** (optimista), lo encolan
@@ -97,6 +110,8 @@ class AgendaComandos {
     required Map<String, dynamic> datos,
     required Map<String, Doc?> Function(String opId) cambios,
   }) async {
+    // Con los datos locales en borrado (cierre de sesión, baja) no se acepta nada: no decir "guardado".
+    if (!almacen.disponible) throw const ComandoInvalido('DATOS_BORRADOS');
     final opId = nuevoId();
     final nuevos = cambios(opId); // clave "col:id" -> documento nuevo (null = se elimina)
     final antes = <String, Doc?>{
@@ -133,17 +148,15 @@ class AgendaComandos {
     try {
       resumen = await sync.empujar(timeout: tiempoEsperaEnvio);
     } on ApiFallo {
+      if (!almacen.disponible) throw const ComandoInvalido('DATOS_BORRADOS');
       return ResultadoComando(opId, EstadoComando.guardadaLocal);
     }
+    if (!almacen.disponible) throw const ComandoInvalido('DATOS_BORRADOS');
     final r = resumen.resultados[opId];
     unawaited(sync.sincronizar()); // el pull y lo demás, sin esperar
     if (r == null) {
-      // Pasaron 8 s o falló el transporte: queda "pendiente de enviar" (la marca sinRed ya se puso).
-      final pend = almacen.operaciones().where((o) => o.opId == opId).firstOrNull;
-      if (pend != null && !pend.sinRed) {
-        pend.sinRed = true;
-        almacen.actualizarOperacion(pend);
-      }
+      // Pasaron 8 s o falló el transporte: queda "pendiente de enviar" con su cuerpo intacto
+      // (`sinRed` se fijó al encolar y no se reescribe: cambiaría el hash).
       return ResultadoComando(opId, EstadoComando.guardadaLocal);
     }
     switch (r.resultado) {
@@ -865,37 +878,94 @@ class AgendaComandos {
 
   // ---------------------------------------------------------------- conflictos de sincronización
 
-  /// "Aplicar mi cambio otra vez": crea una operación nueva con la versión actual.
-  Future<ResultadoComando?> reaplicar(ConflictoSync c) async {
-    final primera = c.tuCambio.first;
-    final tipo = primera['tipo'] as String;
-    final datos = Map<String, dynamic>.from(primera['datos'] as Map);
-    final r = switch (tipo) {
-      'CITA_REPROGRAMAR' => await reprogramarCita(c.entidadId,
-          inicio: DateTime.parse(datos['inicio'] as String),
-          duracionMin: datos['duracionMin'] as int?,
-          doctorId: datos['doctorId'] as String?,
-          sillonId: datos['sillonId'] as String?,
-          cuentaComoCancelacion: datos['cuentaComoCancelacion'] == true),
-      'CITA_CONFIRMAR' => await confirmarCita(c.entidadId,
-          asistira: datos['respuesta'] == 'ASISTIRA', medio: datos['medio'] as String, justificacion: datos['justificacion'] as String?),
-      'CITA_ATENDER' => await atenderCita(c.entidadId),
-      'CITA_NO_ASISTIO' => await noAsistio(c.entidadId, justificacion: datos['justificacion'] as String?),
-      'CITA_EDITAR' => await editarCita(c.entidadId,
-          pacienteId: datos['pacienteId'] as String?,
-          doctorId: datos['doctorId'] as String?,
-          sillonId: datos['sillonId'] as String?,
-          motivo: datos['motivo'] as String?,
-          duracionMin: datos['duracionMin'] as int?),
-      'CITA_CANCELAR' => await cancelarCita(c.entidadId,
-          canceladaPorClinica: datos['canceladaPor'] == 'CLINICA',
-          motivoCancelacionId: datos['motivoCancelacionId'] as String,
-          motivoTexto: datos['motivoTexto'] as String?,
-          sinCobroMotivo: (datos['sinCobro'] as Map?)?['motivo'] as String?),
-      _ => null,
-    };
-    if (r != null) almacen.quitarConflicto(c.id);
-    return r;
+  static const _reaplicables = {
+    'CITA_REPROGRAMAR', 'CITA_CONFIRMAR', 'CITA_ATENDER', 'CITA_NO_ASISTIO', 'CITA_EDITAR',
+    'CITA_CANCELAR', 'CITA_AVISO', 'CITA_CORREGIR_ESTADO', 'CITA_REVALIDAR',
+  };
+
+  /// ¿Se puede rehacer el cambio con un toque? Solo operaciones sobre una cita que sigue existiendo;
+  /// crear citas, pacientes, pagos o bloqueos se vuelven a hacer a mano desde su formulario.
+  bool esReaplicable(ConflictoSync c) =>
+      c.entidadCol == Col.cita &&
+      almacen.leer(Col.cita, c.entidadId) != null &&
+      c.tuCambio.every((t) => _reaplicables.contains(t['tipo']));
+
+  /// "Aplicar mi cambio otra vez": rehace **toda** la lista en orden con la versión actual, conserva
+  /// las banderas (fuera de horario, sobrecupo, quitar sillón) y avisa de lo que no puede rehacer.
+  Future<ResultadoReaplicar> reaplicar(ConflictoSync c) async {
+    final no = [for (final t in c.tuCambio) if (!_reaplicables.contains(t['tipo'])) t['tipo'] as String];
+    if (no.isNotEmpty || !esReaplicable(c)) {
+      return ResultadoReaplicar(aplicadas: 0, noReaplicables: no, error: no.isEmpty ? 'NO_ENCONTRADO' : null);
+    }
+    var aplicadas = 0;
+    String? error;
+    try {
+      for (final t in c.tuCambio) {
+        final r = await _reaplicarUna(c.entidadId, t['tipo'] as String, Map<String, dynamic>.from(t['datos'] as Map));
+        if (r.estado == EstadoComando.rechazada) {
+          error = r.codigo ?? 'RECHAZADA';
+          break;
+        }
+        aplicadas++;
+      }
+    } on ComandoInvalido catch (e) {
+      error = e.codigo;
+    }
+    if (error == null) {
+      almacen.quitarConflicto(c.id);
+    } else if (aplicadas > 0) {
+      // Lo ya rehecho sale del conflicto; queda solo lo pendiente por resolver.
+      almacen.guardarConflicto(ConflictoSync(
+        id: c.id, entidadCol: c.entidadCol, entidadId: c.entidadId, codigo: c.codigo, creadoEn: c.creadoEn,
+        tuCambio: c.tuCambio.sublist(aplicadas), detalle: c.detalle,
+      ));
+    }
+    return ResultadoReaplicar(aplicadas: aplicadas, error: error);
+  }
+
+  Future<ResultadoComando> _reaplicarUna(String id, String tipo, Map<String, dynamic> d) {
+    final sobrecupo = (d['sobrecupo'] as Map?)?['motivo'] as String?;
+    final fuera = d['confirmarFueraDeHorario'] == true;
+    switch (tipo) {
+      case 'CITA_REPROGRAMAR':
+        return reprogramarCita(id,
+            inicio: DateTime.parse(d['inicio'] as String),
+            duracionMin: d['duracionMin'] as int?,
+            doctorId: d['doctorId'] as String?,
+            sillonId: d['sillonId'] as String?,
+            cuentaComoCancelacion: d['cuentaComoCancelacion'] == true,
+            confirmarFueraDeHorario: fuera,
+            sobrecupoMotivo: sobrecupo);
+      case 'CITA_CONFIRMAR':
+        return confirmarCita(id, asistira: d['respuesta'] == 'ASISTIRA', medio: d['medio'] as String, justificacion: d['justificacion'] as String?);
+      case 'CITA_ATENDER':
+        return atenderCita(id);
+      case 'CITA_NO_ASISTIO':
+        return noAsistio(id, justificacion: d['justificacion'] as String?);
+      case 'CITA_EDITAR':
+        return editarCita(id,
+            pacienteId: d['pacienteId'] as String?,
+            doctorId: d['doctorId'] as String?,
+            sillonId: d['sillonId'] as String?,
+            quitarSillon: d.containsKey('sillonId') && d['sillonId'] == null,
+            motivo: d['motivo'] as String?,
+            duracionMin: d['duracionMin'] as int?,
+            confirmarFueraDeHorario: fuera,
+            sobrecupoMotivo: sobrecupo);
+      case 'CITA_CANCELAR':
+        return cancelarCita(id,
+            canceladaPorClinica: d['canceladaPor'] == 'CLINICA',
+            motivoCancelacionId: d['motivoCancelacionId'] as String,
+            motivoTexto: d['motivoTexto'] as String?,
+            sinCobroMotivo: (d['sinCobro'] as Map?)?['motivo'] as String?);
+      case 'CITA_AVISO':
+        return avisarCita(id, medio: d['medio'] as String, sinConsentimientoWhatsapp: d['sinConsentimientoWhatsapp'] == true);
+      case 'CITA_CORREGIR_ESTADO':
+        return corregirEstado(id, estadoNuevo: d['estadoNuevo'] as String, motivo: d['motivo'] as String);
+      case 'CITA_REVALIDAR':
+        return revalidarCita(id, sobrecupoMotivo: sobrecupo, confirmarFueraDeHorario: fuera);
+    }
+    throw const ComandoInvalido('TIPO_NO_REAPLICABLE');
   }
 
   void descartarConflicto(String id) => almacen.quitarConflicto(id);

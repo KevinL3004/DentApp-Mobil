@@ -92,16 +92,31 @@ class ConflictoSyncPage extends ConsumerWidget {
         ]),
         if (actual.isNotEmpty) TarjetaSeccion(titulo: 'Lo que quedó guardado', children: [for (final l in actual) Text(l)]),
         const SizedBox(height: 8),
-        if (puedeReaplicar)
+        if (puedeReaplicar && ref.read(comandosProvider).esReaplicable(c))
           FilledButton(
             onPressed: () async {
               final r = await ref.read(comandosProvider).reaplicar(c);
               if (!context.mounted) return;
-              if (r == null) return avisar(context, 'No se puede aplicar este cambio otra vez. Hazlo desde la cita.');
-              avisar(context, r.estado == EstadoComando.rechazada ? textoError(r.codigo) : 'Tu cambio se aplicó.');
-              if (r.ok) context.pop();
+              if (r.completo) {
+                avisar(context, 'Tu cambio se aplicó.');
+                context.pop();
+              } else if (r.noReaplicables.isNotEmpty) {
+                avisar(context, 'Este cambio no se puede rehacer con un toque. Hazlo de nuevo desde la cita.');
+              } else {
+                avisar(
+                  context,
+                  r.aplicadas > 0
+                      ? 'Se rehízo una parte de tu cambio. Lo que falta no se pudo aplicar: ${textoError(r.error)}'
+                      : textoError(r.error),
+                );
+              }
             },
             child: Text(version ? 'Aplicar mi cambio otra vez' : 'Revisar y guardar de nuevo'),
+          )
+        else if (puedeReaplicar)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 8),
+            child: Text('Este cambio no se puede rehacer con un toque. Hazlo de nuevo desde su pantalla.'),
           ),
         const SizedBox(height: 8),
         OutlinedButton(
