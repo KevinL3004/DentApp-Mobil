@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import '../../../core/crypto/cifrado_campos.dart';
+import '../../../core/crypto/codificador_documentos.dart';
 import '../../../core/db/entidades.dart';
 import '../../../core/db/local_db.dart';
 import '../../../core/db/sync_state.dart';
@@ -28,22 +30,47 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   // --- documentos ---
 
-  Doc _aDoc(DocumentoLocal e) {
-    final doc = Map<String, dynamic>.from(jsonDecode(e.plano) as Map);
-    final col = Col.values.byName(e.coleccion);
-    if (e.cifrado != null) {
-      final cif = Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map);
-      for (final en in cif.entries) {
-        doc[en.key] = _db.cifrado.descifrar(e.coleccion, en.key, e.docId, en.value as String);
-      }
+  CodificadorDocumentos get _cod => CodificadorDocumentos(_db.cifrado);
+
+  /// Claves `col:id` de documentos que no se pudieron descifrar (M2): se omiten y se reportan.
+  final Set<String> _ilegibles = {};
+
+  @override
+  int get ilegibles => _ilegibles.length;
+
+  @override
+  List<String> tomarIlegibles() {
+    final l = _ilegibles.toList();
+    _ilegibles.clear();
+    return l;
+  }
+
+  @override
+  bool get disponible => !_db.borrando;
+
+  /// `null` si el documento no se puede leer: un dato dañado no rompe la pantalla.
+  Doc? _aDoc(DocumentoLocal e) {
+    try {
+      final doc = _cod.decodificar(
+        e.coleccion,
+        e.docId,
+        Map<String, dynamic>.from(jsonDecode(e.plano) as Map),
+        e.cifrado == null ? null : Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map),
+      );
+      doc['_pendiente'] = e.pendiente;
+      return doc;
+    } on CifradoInvalido {
+      _ilegibles.add(e.clave);
+      return null;
+    } on FormatException {
+      _ilegibles.add(e.clave);
+      return null;
     }
-    doc['_pendiente'] = e.pendiente;
-    assert(col == col);
-    return doc;
   }
 
   @override
   Doc? leer(Col c, String id) {
+    if (_db.borrando) return null; // se están borrando los datos locales
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     try {
       final e = q.findFirst();
@@ -55,9 +82,10 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Doc> listar(Col c) {
+    if (_db.borrando) return const <Doc>[]; // se están borrando los datos locales
     final q = _docs.query(DocumentoLocal_.coleccion.equals(c.name)).build();
     try {
-      return q.find().map(_aDoc).toList();
+      return q.find().map(_aDoc).whereType<Doc>().toList();
     } finally {
       q.close();
     }
@@ -65,13 +93,14 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Doc> citasEntre(DateTime desde, DateTime hasta) {
+    if (_db.borrando) return const <Doc>[]; // se están borrando los datos locales
     final q = _docs
         .query(DocumentoLocal_.coleccion.equals(Col.cita.name) &
             DocumentoLocal_.inicioMs.greaterOrEqual(desde.millisecondsSinceEpoch) &
             DocumentoLocal_.inicioMs.lessThan(hasta.millisecondsSinceEpoch))
         .build();
     try {
-      return q.find().map(_aDoc).toList();
+      return q.find().map(_aDoc).whereType<Doc>().toList();
     } finally {
       q.close();
     }
@@ -79,18 +108,9 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void guardar(Col c, Doc d, {bool pendiente = false}) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final id = d['id'] as String;
-    final claves = camposCifrados[c] ?? const <String>[];
-    final plano = <String, dynamic>{};
-    final cif = <String, String>{};
-    for (final en in d.entries) {
-      if (en.key.startsWith('_') || en.key == 'busqueda') continue;
-      if (claves.contains(en.key) && en.value is String) {
-        cif[en.key] = _db.cifrado.cifrar(c.name, en.key, id, en.value as String);
-      } else {
-        plano[en.key] = en.value;
-      }
-    }
+    final partes = _cod.codificar(c.name, id, d, camposPlanos[c] ?? const {});
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     final previo = q.findFirst();
     q.close();
@@ -104,8 +124,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
       coleccion: c.name,
       docId: id,
       version: (d['version'] as int?) ?? 0,
-      plano: jsonEncode(plano),
-      cifrado: cif.isEmpty ? null : jsonEncode(cif),
+      plano: jsonEncode(partes.plano),
+      cifrado: partes.cifrado.isEmpty ? null : jsonEncode(partes.cifrado),
       inicioMs: ms,
       pacienteId: d['pacienteId'] as String?,
       pendiente: pendiente,
@@ -115,6 +135,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void quitar(Col c, String id) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     q.remove();
     q.close();
@@ -123,6 +144,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void marcarPendiente(Col c, String id, bool pendiente) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     final e = q.findFirst();
     q.close();
@@ -155,6 +177,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
       proximoIntento:
           e.proximoIntentoMs == null ? null : DateTime.fromMillisecondsSinceEpoch(e.proximoIntentoMs!, isUtc: true),
       orden: e.orden,
+      rechazosLote: e.rechazosLote,
     );
   }
 
@@ -171,6 +194,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
         sinRed: o.sinRed,
         intentos: o.intentos,
         proximoIntentoMs: o.proximoIntento?.millisecondsSinceEpoch,
+        rechazosLote: o.rechazosLote,
         datosCifrado: _db.cifrado.cifrar('operacion', 'datos', o.opId, jsonEncode({'datos': o.datos, 'antes': o.antes})),
       );
 
@@ -183,6 +207,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Operacion> operaciones() {
+    if (_db.borrando) return const <Operacion>[]; // se están borrando los datos locales
     final q = _ops.query().order(OperacionLocal_.orden).build();
     try {
       return q.find().map(_aOperacion).toList();
@@ -193,6 +218,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void encolar(Operacion op) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _ops.query().order(OperacionLocal_.orden, flags: Order.descending).build();
     final ultima = q.findFirst();
     q.close();
@@ -203,6 +229,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void actualizarOperacion(Operacion op) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final previo = _porOpId(op.opId);
     if (previo == null) return;
     _ops.put(_aEntidad(op, previo.obxId));
@@ -210,6 +237,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void quitarOperacion(String opId) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _ops.query(OperacionLocal_.opId.equals(opId)).build();
     q.remove();
     q.close();
@@ -219,7 +247,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   // --- conflictos ---
 
   @override
-  List<ConflictoSync> conflictos() => _confs.getAll().map((e) {
+  List<ConflictoSync> conflictos() => _db.borrando ? const <ConflictoSync>[] : _confs.getAll().map((e) {
         final c = Map<String, dynamic>.from(
             jsonDecode(_db.cifrado.descifrar('conflicto', 'tuCambio', e.id, e.tuCambioCifrado)) as Map);
         return ConflictoSync(
@@ -235,6 +263,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void guardarConflicto(ConflictoSync c) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _confs.query(ConflictoLocal_.id.equals(c.id)).build();
     final previo = q.findFirst();
     q.close();
@@ -253,6 +282,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void quitarConflicto(String id) {
+    if (_db.borrando) return; // se están borrando los datos locales
     final q = _confs.query(ConflictoLocal_.id.equals(id)).build();
     q.remove();
     q.close();
@@ -280,7 +310,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   }
 
   @override
-  EstadoSync estado() => EstadoSync(
+  EstadoSync estado() => _db.borrando ? EstadoSync() : EstadoSync(
         cursor: _valor('cursor'),
         ventanaHasta: _valor('ventanaHasta') == null ? null : DateTime.parse(_valor('ventanaHasta')!),
         rolDatos: _valor('rolDatos'),
@@ -289,6 +319,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   void guardarEstado(EstadoSync e) {
+    if (_db.borrando) return; // se están borrando los datos locales
     _poner('cursor', e.cursor);
     _poner('ventanaHasta', e.ventanaHasta?.toUtc().toIso8601String());
     _poner('rolDatos', e.rolDatos);
@@ -296,5 +327,5 @@ class AlmacenObjectBox implements AlmacenAgenda {
   }
 
   @override
-  bool hayDatos() => _db.hayDatos();
+  bool hayDatos() => !_db.borrando && _db.hayDatos();
 }

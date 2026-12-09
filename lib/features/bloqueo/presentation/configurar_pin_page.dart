@@ -50,7 +50,11 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
       _guardando = true;
     });
     try {
-      await ref.read(bloqueoControllerProvider.notifier).configurar(_pin.text, usarBiometria: _biometria && _hayBiometria);
+      final r = await ref.read(bloqueoControllerProvider.notifier).configurar(_pin.text, usarBiometria: _biometria && _hayBiometria);
+      if (r.biometriaPedida && !r.biometriaActivada) {
+        // Se queda solo con el PIN; se explica en vez de fingir que quedó activa.
+        if (mounted) anunciar(context, 'No se activó la huella o el rostro: no se pudo verificar. Puedes usar tu PIN.');
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

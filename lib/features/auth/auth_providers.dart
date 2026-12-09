@@ -19,8 +19,10 @@ final httpAdapterProvider = Provider<HttpClientAdapter?>((_) => null);
 /// Se sobrescribe en `main.dart` con la base ya abierta.
 final localDbProvider = Provider<LocalDb>((_) => throw UnimplementedError('localDbProvider'));
 
-final datosLocalesProvider =
-    Provider<DatosLocales>((ref) => DatosLocalesObjectBox(ref.watch(localDbProvider)));
+final datosLocalesProvider = Provider<DatosLocales>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  return DatosLocalesObjectBox(ref.watch(localDbProvider), antesDeBorrar: sync.detener, despuesDeBorrar: sync.reanudar);
+});
 
 /// La sincronización real de la agenda (las pruebas de auth la sustituyen por un doble).
 final sincronizacionProvider = Provider<Sincronizacion>((ref) => ref.watch(syncServiceProvider));

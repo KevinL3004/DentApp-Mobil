@@ -17,11 +17,13 @@ class BiometriaFalsa implements Biometria {
   bool hay = true;
   bool resultado = true;
   int llamadas = 0;
+  Future<void> Function()? alAutenticar;
   @override
   Future<bool> disponible() async => hay;
   @override
   Future<bool> autenticar(String motivo) async {
     llamadas++;
+    await alAutenticar?.call();
     return resultado;
   }
 }
@@ -165,7 +167,9 @@ void main() {
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
       await n.desbloquearConPin('482915');
       expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      bio.resultado = true;
       await n.configurar('482915', usarBiometria: true);
+      bio.resultado = false;
       n.alPausar();
       reloj = const Duration(minutes: 6);
       c.read(authControllerProvider); // sesión abierta
@@ -174,7 +178,7 @@ void main() {
       bio.resultado = true;
       expect(await n.desbloquearConBiometria(), isTrue);
       expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
-      expect(bio.llamadas, 2);
+      expect(bio.llamadas, 3);
     });
 
     test('sin biometría disponible no se ofrece aunque esté activada', () async {
@@ -197,6 +201,60 @@ void main() {
       reloj += const Duration(minutes: 5);
       await n.alReanudar();
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
+    });
+
+    test('M1: el reloj de pared también cuenta (el monotónico no avanza con el teléfono dormido)', () async {
+      await conSesionYPin();
+      final n = c.read(bloqueoControllerProvider.notifier);
+      await n.iniciar();
+      await n.desbloquearConPin('482915');
+      n.alPausar();
+      env.ahora = env.ahora.add(const Duration(minutes: 6)); // el monotónico quedó en 0
+      await n.alReanudar();
+      expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
+    });
+
+    test('M1: si el reloj de pared retrocedió se bloquea (alguien lo movió)', () async {
+      await conSesionYPin();
+      final n = c.read(bloqueoControllerProvider.notifier);
+      await n.iniciar();
+      await n.desbloquearConPin('482915');
+      n.alPausar();
+      env.ahora = env.ahora.subtract(const Duration(minutes: 10));
+      await n.alReanudar();
+      expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
+    });
+
+    test('M1: con ambos relojes por debajo de 5 minutos no se bloquea', () async {
+      await conSesionYPin();
+      final n = c.read(bloqueoControllerProvider.notifier);
+      await n.iniciar();
+      await n.desbloquearConPin('482915');
+      n.alPausar();
+      env.ahora = env.ahora.add(const Duration(minutes: 4));
+      reloj = const Duration(minutes: 4);
+      await n.alReanudar();
+      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+    });
+
+    test('M3: el PIN se guarda antes y la biometría se verifica una vez al activarla', () async {
+      await c.read(bloqueoControllerProvider.notifier).iniciar(); // sin PIN
+      final vistoPin = <bool>[];
+      bio.alAutenticar = () async => vistoPin.add(await c.read(pinStoreProvider).tienePin());
+      await c.read(bloqueoControllerProvider.notifier).configurar('482915', usarBiometria: true);
+      expect(bio.llamadas, 1);
+      expect(vistoPin, [true], reason: 'primero el PIN, luego la biometría');
+      expect(await c.read(pinStoreProvider).biometriaActivada(), isTrue);
+    });
+
+    test('M3: si la biometría no se verifica no se activa (queda solo el PIN)', () async {
+      bio.resultado = false;
+      await c.read(bloqueoControllerProvider.notifier).iniciar();
+      final r = await c.read(bloqueoControllerProvider.notifier).configurar('482915', usarBiometria: true);
+      expect(r.biometriaActivada, isFalse);
+      expect(await c.read(pinStoreProvider).tienePin(), isTrue);
+      expect(await c.read(pinStoreProvider).biometriaActivada(), isFalse);
+      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
     });
 
     test('10 fallos: cierra la sesión (tokens) pero conserva los datos y borra el PIN', () async {

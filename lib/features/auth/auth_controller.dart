@@ -20,6 +20,7 @@ enum AvisoLogin {
   sinRedVencido, // pasó el tope de días sin red (maxDiasSinRed)
   sesionNoRestaurada, // tope vencido y la renovación falló por otra causa
   pinAgotado, // 10 fallos con el PIN: login completo, los datos se conservan
+  cuentaDesactivadaSinBorrar, // baja de la cuenta pero el borrado quedó a medias: se termina al abrir
   cuentaDesactivada, // baja de la cuenta: se borraron los datos del teléfono (H-10)
 }
 
@@ -176,10 +177,13 @@ class AuthController extends Notifier<AuthState> {
   Future<void> _cuentaDesactivada() async {
     if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
     _cerrando = true;
+    var borrado = true;
     try {
       try {
         await ref.read(datosLocalesProvider).borrarTodo();
-      } catch (_) {}
+      } catch (_) {
+        borrado = false; // no se dice "se borraron" si algo falló; la marca lo termina al abrir
+      }
       try {
         await ref.read(pinStoreProvider).borrar();
       } catch (_) {}
@@ -188,7 +192,8 @@ class AuthController extends Notifier<AuthState> {
         await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
       } catch (_) {}
     } finally {
-      ref.read(avisoLoginProvider.notifier).state = AvisoLogin.cuentaDesactivada;
+      ref.read(avisoLoginProvider.notifier).state =
+          borrado ? AvisoLogin.cuentaDesactivada : AvisoLogin.cuentaDesactivadaSinBorrar;
       state = const AuthState(estado: EstadoSesion.sinSesion);
       _cerrando = false;
     }

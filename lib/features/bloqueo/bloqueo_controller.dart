@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
-import '../auth/auth_providers.dart';
+import '../auth/auth_providers.dart' show relojProvider, tokenStoreProvider;
 import 'bloqueo_providers.dart';
 import 'pin_store.dart';
 
@@ -27,11 +27,18 @@ class BloqueoState {
   bool get bloqueada => estado == EstadoBloqueo.bloqueada;
 }
 
+class ResultadoConfigurar {
+  const ResultadoConfigurar({required this.biometriaActivada, required this.biometriaPedida});
+  final bool biometriaActivada;
+  final bool biometriaPedida;
+}
+
 final bloqueoControllerProvider =
     NotifierProvider<BloqueoController, BloqueoState>(BloqueoController.new);
 
 class BloqueoController extends Notifier<BloqueoState> {
-  Duration? _pausadoEn;
+  Duration? _pausadoEn; // reloj monotónico
+  DateTime? _pausadoPared; // reloj de pared
   bool _procesando = false;
 
   @override
@@ -74,24 +81,39 @@ class BloqueoController extends Notifier<BloqueoState> {
 
   void alPausar() {
     _pausadoEn ??= ref.read(cronometroProvider)();
+    _pausadoPared ??= ref.read(relojProvider)();
   }
 
-  /// Al volver a primer plano: bloquea si pasaron >= 5 min (monotónico).
+  /// Al volver a primer plano: bloquea si pasaron >= 5 min con **cualquiera** de los dos relojes
+  /// (el monotónico no avanza con el teléfono dormido; el de pared se puede mover a mano) o si el
+  /// de pared retrocedió (M1).
   Future<void> alReanudar() async {
     final desde = _pausadoEn;
+    final desdePared = _pausadoPared;
     _pausadoEn = null;
+    _pausadoPared = null;
     if (desde == null || state.estado != EstadoBloqueo.desbloqueada) return;
     if (!ref.read(authControllerProvider).autenticada) return;
-    if (ref.read(cronometroProvider)() - desde >= tiempoBloqueo) {
+    final mono = ref.read(cronometroProvider)() - desde;
+    final pared = desdePared == null ? Duration.zero : ref.read(relojProvider)().difference(desdePared);
+    if (mono >= tiempoBloqueo || pared >= tiempoBloqueo || pared.isNegative) {
       state = BloqueoState(EstadoBloqueo.bloqueada, biometria: await _biometriaOk());
     }
   }
 
-  Future<void> configurar(String pin, {required bool usarBiometria}) async {
+  /// Guarda el PIN y **después** (si se pidió) verifica la biometría una vez: solo se activa si la
+  /// persona se autentica en ese momento (M3). Límite: el PIN y la llave de datos están en el
+  /// Keystore/Keychain del teléfono; esto no protege contra un teléfono con root.
+  Future<ResultadoConfigurar> configurar(String pin, {required bool usarBiometria}) async {
     final store = ref.read(pinStoreProvider);
     await store.guardar(pin);
-    await store.activarBiometria(usarBiometria);
+    var activada = false;
+    if (usarBiometria && await ref.read(biometriaProvider).disponible()) {
+      activada = await ref.read(biometriaProvider).autenticar('Confirma tu huella o rostro para activarlo');
+    }
+    await store.activarBiometria(activada);
     state = const BloqueoState(EstadoBloqueo.desbloqueada);
+    return ResultadoConfigurar(biometriaActivada: activada, biometriaPedida: usarBiometria);
   }
 
   /// Intenta la biometría; si falla o se cancela, se usa el PIN.

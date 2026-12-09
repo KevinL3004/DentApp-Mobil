@@ -32,7 +32,7 @@ Future<void> main() async {
   // respaldos salvo que se marque `isExcludedFromBackup` (pendiente, código nativo).
   final base = await getApplicationSupportDirectory();
   const seguro = SecureStorage();
-  await verificarPrimeraEjecucionSegura(base, TokenStore(seguro));
+  await verificarPrimeraEjecucionSegura(base, TokenStore(seguro), seguro: seguro);
   final apertura = await LocalDb.abrir(base, seguro);
   final descarte = apertura.descarte;
   if (descarte != null) {
@@ -41,14 +41,17 @@ Future<void> main() async {
     runApp(PantallaDescarte(
       descarte: descarte,
       alContinuar: () async {
-        await seguro.write(
-          claveIncidentePendiente,
-          jsonEncode({
-            'tipo': 'DATOS_LOCALES_DESCARTADOS',
-            'motivo': descarte.motivo,
-            'operacionesPerdidas': descarte.operacionesPerdidas,
-          }),
-        );
+        // Un borrado a medias (BORRADO_PENDIENTE) no es una llave perdida: no se reporta como tal.
+        if (descarte.motivo != 'BORRADO_PENDIENTE') {
+          await seguro.write(
+            claveIncidentePendiente,
+            jsonEncode({
+              'tipo': 'DATOS_LOCALES_DESCARTADOS',
+              'motivo': descarte.motivo,
+              'operacionesPerdidas': descarte.operacionesPerdidas,
+            }),
+          );
+        }
         await apertura.db.borrarTodo();
         _abrirApp(apertura.db);
       },
@@ -77,7 +80,8 @@ class _ErrorConfiguracion extends StatelessWidget {
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Error de configuración: $mensaje', textAlign: TextAlign.center),
+            child: Text('Error de configuración: $mensaje',
+                textAlign: TextAlign.center),
           ),
         ),
       ),

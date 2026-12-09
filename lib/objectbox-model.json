@@ -168,7 +168,7 @@
     },
     {
       "id": "5:5203905369417814298",
-      "lastPropertyId": "13:2062751189987448290",
+      "lastPropertyId": "14:1603175025035843887",
       "name": "OperacionLocal",
       "properties": [
         {
@@ -240,6 +240,11 @@
           "id": "13:2062751189987448290",
           "name": "datosCifrado",
           "type": 9
+        },
+        {
+          "id": "14:1603175025035843887",
+          "name": "rechazosLote",
+          "type": 6
         }
       ],
       "relations": []

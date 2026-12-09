@@ -6,6 +6,8 @@ import '../../objectbox.g.dart' hide SyncState; // SyncState choca con el de Obj
 import '../crypto/cifrado_campos.dart';
 import '../crypto/llave_datos.dart';
 import '../storage/secure_storage.dart';
+import '../platform/respaldo.dart';
+import 'borrado_local.dart';
 import 'entidades.dart';
 import 'sync_state.dart';
 
@@ -28,12 +30,16 @@ class AperturaDb {
 
 /// Base de datos local ObjectBox. Se abre una sola vez al iniciar la app.
 class LocalDb {
-  LocalDb._(this._base, AlmacenSeguro seguro, this._store) : _gestor = GestorLlave(seguro);
+  LocalDb._(this._base, this._seguro, this._store) : _gestor = GestorLlave(_seguro);
 
   static const _canario = 'dentapp-canario-v1';
 
   final Directory _base;
+  final AlmacenSeguro _seguro;
   final GestorLlave _gestor;
+
+  /// `true` mientras se borran los datos: el almacén no lee ni escribe (I5).
+  bool borrando = false;
   Store _store;
   CifradoCampos? _cifrado;
 
@@ -48,9 +54,25 @@ class LocalDb {
   /// que es visible para el usuario). En iOS Application Support SÍ entra en los
   /// respaldos salvo `isExcludedFromBackup` (pendiente, código nativo).
   static Future<AperturaDb> abrir(Directory base, AlmacenSeguro seguro) async {
+    // Un borrado que empezó y no terminó (la app murió a medias) se completa ANTES de abrir; no es
+    // una llave perdida y no manda incidente (M4).
+    final pendiente = (await seguro.read(claveBorradoPendiente)) != null;
+    if (pendiente) {
+      try {
+        final dir = Directory(_ruta(base));
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+        await GestorLlave(seguro).borrar();
+        await seguro.delete(claveBorradoPendiente);
+      } catch (_) {}
+    }
     final store = await openStore(directory: _ruta(base));
+    await Respaldo.excluir(_ruta(base));
     final db = LocalDb._(base, seguro, store);
-    final descarte = await db._prepararCifrado();
+    var descarte = await db._prepararCifrado();
+    if (descarte != null && pendiente) {
+      // Seguía algo del borrado a medias: se informa sin acusar llave perdida.
+      descarte = DescarteDatos(motivo: 'BORRADO_PENDIENTE', operacionesPerdidas: descarte.operacionesPerdidas);
+    }
     return AperturaDb(db, descarte);
   }
 
@@ -88,17 +110,35 @@ class LocalDb {
 
   int operacionesPendientes() => _store.box<OperacionLocal>().count();
 
-  /// Borra todos los datos locales (cierre de sesión, cambio de persona UX-3, borrado
-  /// remoto H-10). Orden de §3.6: 1) la llave (crypto-shredding), 2) cierra el store,
-  /// 3) borra el directorio completo, 4) reabre vacío con llave y canario nuevos.
+  /// Borra todos los datos locales (cierre de sesión, cambio de persona UX-3, borrado remoto H-10).
+  /// Marca `borrado_pendiente`, borra la llave (crypto-shredding), cierra el store, borra el directorio
+  /// **aunque la llave falle** y reabre vacío con llave y canario nuevos. Si algo falló lanza
+  /// [BorradoIncompleto] (la marca queda y el próximo arranque lo termina).
   Future<void> borrarTodo() async {
-    await _gestor.borrar();
+    borrando = true;
     _cifrado = null;
-    _store.close();
-    final dir = Directory(_ruta(_base));
-    if (dir.existsSync()) dir.deleteSync(recursive: true);
-    _store = await openStore(directory: _ruta(_base));
-    await _prepararCifrado();
+    Object? fallo;
+    try {
+      await borrarDatosLocales(
+        seguro: _seguro,
+        borrarLlave: _gestor.borrar,
+        cerrarStore: _store.close,
+        borrarDirectorio: () async {
+          final dir = Directory(_ruta(_base));
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        },
+      );
+    } catch (e) {
+      fallo = e;
+    }
+    try {
+      _store = await openStore(directory: _ruta(_base));
+      await Respaldo.excluir(_ruta(_base));
+      await _prepararCifrado();
+    } finally {
+      borrando = false;
+    }
+    if (fallo != null) throw fallo;
   }
 
   /// `true` si hay algún dato local (para fallar cerrado cuando no se sabe de quién es).

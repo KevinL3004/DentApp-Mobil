@@ -60,6 +60,7 @@ class OperacionLocal {
     this.sinRed = false,
     this.intentos = 0,
     this.proximoIntentoMs,
+    this.rechazosLote = 0,
     required this.datosCifrado,
   });
 
@@ -81,6 +82,7 @@ class OperacionLocal {
   bool sinRed;
   int intentos;
   int? proximoIntentoMs;
+  int rechazosLote;
   String datosCifrado;
 }
 

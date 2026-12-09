@@ -62,6 +62,8 @@ abstract final class Textos {
         return 'No pudimos restaurar tu sesión. Inicia sesión de nuevo.';
       case AvisoLogin.pinAgotado:
         return 'Demasiados intentos con el PIN. Inicia sesión de nuevo; tus datos siguen guardados.';
+      case AvisoLogin.cuentaDesactivadaSinBorrar:
+        return 'Tu cuenta fue desactivada. No pudimos borrar todos los datos de este teléfono; se borrarán al abrir la app de nuevo.';
       case AvisoLogin.cuentaDesactivada:
         return 'Tu cuenta fue desactivada. Los datos de este teléfono se borraron.';
       case AvisoLogin.datosAnterioresBorrados:
