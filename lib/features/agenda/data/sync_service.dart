@@ -272,9 +272,15 @@ class SyncService implements Sincronizacion {
   void _moverAConflicto(Operacion op, ResultadoOp r) {
     final todas = almacen.operaciones();
     // La operación fallida y las siguientes sobre la misma entidad (cascada, §3.4).
+    // Además de la misma entidad, un pago o un cambio de un cargo arrastra a los posteriores del mismo cargo (M7).
+    final cargoDeOp = _cargoRelacionado(op);
     final afectadas = [
       for (final o in todas)
-        if (o.opId == op.opId || (o.orden > op.orden && o.entidadId == op.entidadId && o.entidadCol == op.entidadCol)) o,
+        if (o.opId == op.opId ||
+            (o.orden > op.orden &&
+                ((o.entidadId == op.entidadId && o.entidadCol == op.entidadCol) ||
+                    (cargoDeOp != null && _cargoRelacionado(o) == cargoDeOp))))
+          o,
     ];
     // Se deshace lo optimista de la última a la primera: queda el estado previo a la primera.
     for (final o in afectadas.reversed) {
@@ -310,6 +316,20 @@ class SyncService implements Sincronizacion {
     ));
   }
 
+  /// Id del cargo al que afecta una operación de cobros, si la hay.
+  static String? _cargoRelacionado(Operacion o) {
+    switch (o.tipo) {
+      case 'PAGO_REGISTRAR':
+        return o.datos['cargoId'] as String?;
+      case 'CARGO_AJUSTAR':
+      case 'CARGO_EXONERAR':
+        return o.entidadId;
+      case 'PAGO_ANULAR':
+        return o.antes?[claveDoc(Col.pago, o.entidadId)]?['cargoId'] as String?;
+    }
+    return null;
+  }
+
   static const _clavesEntidades = {
     'pacientes': Col.paciente,
     'citas': Col.cita,
@@ -319,6 +339,15 @@ class SyncService implements Sincronizacion {
   };
 
   void _aplicarEntidades(Map<String, List<Map<String, dynamic>>> ent, {required Operacion tras, bool forzar = false}) {
+    _pendientesCache = forzar ? null : _clavesPendientes();
+    try {
+      _aplicarEntidadesInterno(ent, forzar);
+    } finally {
+      _pendientesCache = null;
+    }
+  }
+
+  void _aplicarEntidadesInterno(Map<String, List<Map<String, dynamic>>> ent, bool forzar) {
     for (final e in ent.entries) {
       final col = _clavesEntidades[e.key];
       if (col == null) continue;
@@ -335,7 +364,20 @@ class SyncService implements Sincronizacion {
 
   // ---------------------------------------------------------------- pull
 
-  bool _hayPendiente(Col c, String id) => almacen.operaciones().any((o) => o.toca(c, id));
+  /// Claves `col:id` con operaciones pendientes, calculadas UNA vez por página o ciclo (descifrar la
+  /// bandeja por cada documento recibido era O(n·m)).
+  Set<String>? _pendientesCache;
+
+  Set<String> _clavesPendientes() {
+    final r = <String>{};
+    for (final o in almacen.operaciones()) {
+      r.add(claveDoc(o.entidadCol, o.entidadId));
+      r.addAll(o.antes?.keys ?? const <String>[]);
+    }
+    return r;
+  }
+
+  bool _hayPendiente(Col c, String id) => (_pendientesCache ?? _clavesPendientes()).contains(claveDoc(c, id));
 
   /// Aplica un documento del servidor respetando las operaciones pendientes del teléfono.
   void _upsertRemoto(Col col, Map<String, dynamic> d, {bool forzar = false}) {
@@ -375,6 +417,15 @@ class SyncService implements Sincronizacion {
   };
 
   void _aplicarPagina(Map<String, dynamic> r, Set<String>? vistos) {
+    _pendientesCache = _clavesPendientes();
+    try {
+      _aplicarPaginaInterno(r, vistos);
+    } finally {
+      _pendientesCache = null;
+    }
+  }
+
+  void _aplicarPaginaInterno(Map<String, dynamic> r, Set<String>? vistos) {
     final clinica = r['clinica'];
     if (clinica is Map) {
       final c = Map<String, dynamic>.from(clinica);
@@ -451,12 +502,20 @@ class SyncService implements Sincronizacion {
       cursorFinal = (r['cursor'] as String?) ?? cursorFinal;
       pagina = r['siguiente'] as String?;
     } while (pagina != null);
+    final conPendientes = _clavesPendientes();
     for (final c in [Col.cita, Col.cargo, Col.pago, Col.paciente, Col.bloqueo]) {
       for (final d in almacen.listar(c)) {
         final id = d['id'] as String;
-        if (!vistos.contains(claveDoc(c, id)) && d['_pendiente'] != true && !_hayPendiente(c, id)) {
+        if (!vistos.contains(claveDoc(c, id)) && d['_pendiente'] != true && !conPendientes.contains(claveDoc(c, id))) {
           almacen.quitar(c, id);
         }
+      }
+    }
+    // La configuración viene completa en la primera página: lo que ya no llega se elimina (M5).
+    for (final c in [Col.usuario, Col.sillon, Col.catalogo, Col.horario]) {
+      for (final d in almacen.listar(c)) {
+        final id = d['id'] as String;
+        if (!vistos.contains(claveDoc(c, id))) almacen.quitar(c, id);
       }
     }
     final est = almacen.estado();
@@ -561,7 +620,12 @@ class SyncService implements Sincronizacion {
 
   Future<bool> sincronizarForzado({bool forzar = false}) {
     final actual = _completa;
-    if (actual != null) return actual;
+    if (actual != null) {
+      // "Reintentar ahora" durante un ciclo en curso no se pierde: se encadena uno forzado al terminar.
+      if (!forzar) return actual;
+      final encadenado = actual.then((_) => sincronizarForzado(forzar: true));
+      return encadenado;
+    }
     final f = _sincronizar(forzar);
     _completa = f;
     f.whenComplete(() => _completa = null).ignore();

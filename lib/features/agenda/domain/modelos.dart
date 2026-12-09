@@ -29,7 +29,7 @@ class Cita {
   Cita(this.j);
   final Doc j;
   String get id => j['id'] as String;
-  int get version => j['version'] as int;
+  int get version => (j['version'] as int?) ?? 0;
   String get pacienteId => j['pacienteId'] as String;
   String get doctorId => j['doctorId'] as String;
   String? get sillonId => j['sillonId'] as String?;
@@ -66,7 +66,7 @@ class Paciente {
   Paciente(this.j);
   final Doc j;
   String get id => j['id'] as String;
-  int get version => j['version'] as int;
+  int get version => (j['version'] as int?) ?? 0;
   String get nombres => (j['nombres'] as String?) ?? '';
   String get apellidos => (j['apellidos'] as String?) ?? '';
   String get nombreCompleto => '$nombres $apellidos'.trim();
@@ -86,7 +86,7 @@ class Cargo {
   Cargo(this.j);
   final Doc j;
   String get id => j['id'] as String;
-  int get version => j['version'] as int;
+  int get version => (j['version'] as int?) ?? 0;
   String get pacienteId => j['pacienteId'] as String;
   String? get citaId => j['citaId'] as String?;
   String get tipo => j['tipo'] as String; // ANTICIPO | CANCELACION
@@ -102,7 +102,7 @@ class Pago {
   Pago(this.j);
   final Doc j;
   String get id => j['id'] as String;
-  int get version => j['version'] as int;
+  int get version => (j['version'] as int?) ?? 0;
   String get cargoId => j['cargoId'] as String;
   String get pacienteId => (j['pacienteId'] as String?) ?? '';
   int get monto => parseQuetzales(j['monto'] as String)!;
@@ -117,7 +117,7 @@ class Bloqueo {
   Bloqueo(this.j);
   final Doc j;
   String get id => j['id'] as String;
-  int get version => j['version'] as int;
+  int get version => (j['version'] as int?) ?? 0;
   String? get doctorId => j['doctorId'] as String?;
   DateTime get inicio => _fecha(j['inicio'])!;
   DateTime get fin => _fecha(j['fin'])!;

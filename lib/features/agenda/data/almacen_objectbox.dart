@@ -48,8 +48,19 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   bool get disponible => !_db.borrando;
 
+  // Caché de documentos ya descifrados (M1): todas las escrituras pasan por esta clase, así que
+  // se actualiza en `guardar` y `quitar`; `borrarTodo` la invalida con `generacion`.
+  final Map<String, Doc> _memo = {};
+  int _memoGeneracion = 0;
+
   /// `null` si el documento no se puede leer: un dato dañado no rompe la pantalla.
   Doc? _aDoc(DocumentoLocal e) {
+    if (_memoGeneracion != _db.generacion) {
+      _memo.clear();
+      _memoGeneracion = _db.generacion;
+    }
+    final hit = _memo[e.clave];
+    if (hit != null) return Map<String, dynamic>.from(hit)..['_pendiente'] = e.pendiente;
     try {
       final doc = _cod.decodificar(
         e.coleccion,
@@ -57,6 +68,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
         Map<String, dynamic>.from(jsonDecode(e.plano) as Map),
         e.cifrado == null ? null : Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map),
       );
+      _memo[e.clave] = Map<String, dynamic>.from(doc);
       doc['_pendiente'] = e.pendiente;
       return doc;
     } on CifradoInvalido {
@@ -110,6 +122,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   void guardar(Col c, Doc d, {bool pendiente = false}) {
     if (_db.borrando) return; // se están borrando los datos locales
     final id = d['id'] as String;
+    _memo.remove(claveDoc(c, id)); // se vuelve a llenar en la próxima lectura
     final partes = _cod.codificar(c.name, id, d, camposPlanos[c] ?? const {});
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     final previo = q.findFirst();
@@ -136,6 +149,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   void quitar(Col c, String id) {
     if (_db.borrando) return; // se están borrando los datos locales
+    _memo.remove(claveDoc(c, id));
     final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     q.remove();
     q.close();
@@ -208,17 +222,25 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   List<Operacion> operaciones() {
     if (_db.borrando) return const <Operacion>[]; // se están borrando los datos locales
+    final cache = _opsCache;
+    if (cache != null && _opsGeneracion == _db.generacion) return List.of(cache);
+    _opsGeneracion = _db.generacion;
     final q = _ops.query().order(OperacionLocal_.orden).build();
     try {
-      return q.find().map(_aOperacion).toList();
+      return List.of(_opsCache = q.find().map(_aOperacion).toList());
     } finally {
       q.close();
     }
   }
 
+  // Caché de la bandeja descifrada: se invalida en cada escritura de operaciones (M1).
+  List<Operacion>? _opsCache;
+  int _opsGeneracion = 0;
+
   @override
   void encolar(Operacion op) {
     if (_db.borrando) return; // se están borrando los datos locales
+    _opsCache = null;
     final q = _ops.query().order(OperacionLocal_.orden, flags: Order.descending).build();
     final ultima = q.findFirst();
     q.close();
@@ -230,6 +252,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   void actualizarOperacion(Operacion op) {
     if (_db.borrando) return; // se están borrando los datos locales
+    _opsCache = null;
     final previo = _porOpId(op.opId);
     if (previo == null) return;
     _ops.put(_aEntidad(op, previo.obxId));
@@ -238,6 +261,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   void quitarOperacion(String opId) {
     if (_db.borrando) return; // se están borrando los datos locales
+    _opsCache = null;
     final q = _ops.query(OperacionLocal_.opId.equals(opId)).build();
     q.remove();
     q.close();

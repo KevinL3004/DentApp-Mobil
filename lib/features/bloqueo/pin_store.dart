@@ -36,6 +36,7 @@ class PinStore {
   static const _kIter = 'pin_iter';
   static const _kFallos = 'pin_fallos';
   static const _kHasta = 'pin_espera_hasta';
+  static const _kDesde = 'pin_espera_desde';
   static const _kBiometria = 'pin_biometria';
   static const maxFallos = 10;
   static const _fallosSinEspera = 4;
@@ -75,7 +76,11 @@ class PinStore {
     final fallos = int.tryParse(await _almacen.read(_kFallos) ?? '') ?? 0;
     if (fallos >= maxFallos) return IntentoPin(ResultadoPin.agotado, fallos: fallos);
     final hasta = DateTime.tryParse(await _almacen.read(_kHasta) ?? '');
-    if (hasta != null && _ahora().isBefore(hasta)) {
+    final desde = DateTime.tryParse(await _almacen.read(_kDesde) ?? '');
+    // Si el reloj de pared retrocedió desde que se fijó la espera, no es confiable: se ignora la
+    // espera (no puede dejar a la persona esperando días); el tope de 10 fallos sigue vigente.
+    final relojRetrocedio = desde != null && _ahora().isBefore(desde);
+    if (hasta != null && !relojRetrocedio && _ahora().isBefore(hasta)) {
       return IntentoPin(ResultadoPin.esperando, fallos: fallos, esperaHasta: hasta);
     }
     final guardado = await _almacen.read(_kPin);
@@ -94,6 +99,7 @@ class PinStore {
       final espera = Duration(seconds: _esperaBase * (1 << (nuevos - _fallosSinEspera - 1)));
       final h = _ahora().add(espera);
       await _almacen.write(_kHasta, h.toUtc().toIso8601String());
+      await _almacen.write(_kDesde, _ahora().toUtc().toIso8601String());
       return IntentoPin(ResultadoPin.incorrecto, fallos: nuevos, esperaHasta: h);
     }
     return IntentoPin(ResultadoPin.incorrecto, fallos: nuevos);
@@ -102,6 +108,7 @@ class PinStore {
   Future<void> _reiniciarFallos() async {
     await _almacen.delete(_kFallos);
     await _almacen.delete(_kHasta);
+    await _almacen.delete(_kDesde);
   }
 
   Future<bool> biometriaActivada() async => (await _almacen.read(_kBiometria)) == '1';
@@ -111,7 +118,7 @@ class PinStore {
 
   /// Se borra con el resto en logout, cambio de persona y borrado remoto.
   Future<void> borrar() async {
-    for (final k in [_kPin, _kIter, _kFallos, _kHasta, _kBiometria]) {
+    for (final k in [_kPin, _kIter, _kFallos, _kHasta, _kDesde, _kBiometria]) {
       await _almacen.delete(k);
     }
   }

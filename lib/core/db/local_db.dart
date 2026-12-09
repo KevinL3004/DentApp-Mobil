@@ -40,6 +40,9 @@ class LocalDb {
 
   /// `true` mientras se borran los datos: el almacén no lee ni escribe (I5).
   bool borrando = false;
+
+  /// Sube con cada `borrarTodo`: invalida las cachés de lectura del almacén.
+  int generacion = 0;
   Store _store;
   CifradoCampos? _cifrado;
 
@@ -116,6 +119,7 @@ class LocalDb {
   /// [BorradoIncompleto] (la marca queda y el próximo arranque lo termina).
   Future<void> borrarTodo() async {
     borrando = true;
+    generacion++;
     _cifrado = null;
     Object? fallo;
     try {

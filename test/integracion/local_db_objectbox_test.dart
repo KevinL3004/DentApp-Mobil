@@ -11,6 +11,9 @@ import '../support/fakes.dart';
 
 /// Integración con ObjectBox REAL. Necesita la librería nativa (`libobjectbox`) instalada en el
 /// equipo (script de instalación de ObjectBox); si no está, la prueba falla al abrir el store.
+/// En CI (variable `CI=true`) la librería es obligatoria: si falta, las pruebas NO se omiten y fallan.
+final _enCi = Platform.environment['CI'] == 'true';
+
 /// ¿Está la librería nativa en el equipo? (En esta Mac no: descargarla y copiarla a /usr/local/lib
 /// exige un binario de internet y permisos de administrador, y no se hizo.)
 String? _sinLibreria() {
@@ -24,7 +27,7 @@ String? _sinLibreria() {
 }
 
 void main() {
-  final skip = _sinLibreria();
+  final skip = _enCi ? null : _sinLibreria();
   late Directory base;
   late FakeAlmacen seguro;
   setUp(() {

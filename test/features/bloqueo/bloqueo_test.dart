@@ -29,6 +29,7 @@ class BiometriaFalsa implements Biometria {
 }
 
 void main() {
+  pruebasEsperaPin();
   late FakeAlmacen almacen;
   late DateTime ahora;
   late PinStore pin;
@@ -331,5 +332,35 @@ void main() {
       expect(c.read(avisoLoginProvider), AvisoLogin.cuentaDesactivada);
       expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
     });
+  });
+}
+
+// B1 (seguridad): la espera del PIN usa el reloj de pared; si retrocedió no puede dejar al usuario esperando días.
+void pruebasEsperaPin() {
+  test('B1: si el reloj retrocedió la espera guardada se ignora (no queda bloqueado por un reloj adelantado antes)', () async {
+    final almacen = FakeAlmacen();
+    var ahora = DateTime.utc(2026, 12, 10, 14);
+    final pin = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+    await pin.guardar('482915');
+    for (var i = 0; i < 5; i++) {
+      await pin.verificar('000001'); // el 5.º fija una espera de 30 s
+    }
+    expect((await pin.verificar('482915')).resultado, ResultadoPin.esperando);
+    ahora = ahora.subtract(const Duration(days: 30)); // el reloj retrocedió
+    expect((await pin.verificar('482915')).resultado, ResultadoPin.correcto);
+  });
+
+  test('B1: sin retroceso la espera sigue vigente y vence con el tiempo', () async {
+    final almacen = FakeAlmacen();
+    var ahora = DateTime.utc(2026, 12, 10, 14);
+    final pin = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+    await pin.guardar('482915');
+    for (var i = 0; i < 5; i++) {
+      await pin.verificar('000001');
+    }
+    ahora = ahora.add(const Duration(seconds: 10));
+    expect((await pin.verificar('482915')).resultado, ResultadoPin.esperando);
+    ahora = ahora.add(const Duration(seconds: 25));
+    expect((await pin.verificar('482915')).resultado, ResultadoPin.correcto);
   });
 }

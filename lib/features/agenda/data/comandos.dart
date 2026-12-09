@@ -273,7 +273,7 @@ class AgendaComandos {
       tipo: 'PACIENTE_EDITAR',
       col: Col.paciente,
       entidadId: id,
-      versionEsperada: p['version'] as int,
+      versionEsperada: (p['version'] as int?) ?? 0,
       datos: campos,
       cambios: (_) => {claveDoc(Col.paciente, id): _sube(p, campos)},
     );

@@ -8,7 +8,7 @@ import 'secure_storage.dart';
 /// Claves de datos del teléfono que en iOS sobreviven a una desinstalación (Keychain) y se borran
 /// al detectar una reinstalación: llave de datos y todo lo del PIN. El `dispositivo_id` se conserva.
 const clavesDeReinstalacion = [
-  'llave_datos_v1', 'pin_v1', 'pin_iter', 'pin_fallos', 'pin_espera_hasta', 'pin_biometria', 'borrado_pendiente',
+  'llave_datos_v1', 'pin_v1', 'pin_iter', 'pin_fallos', 'pin_espera_hasta', 'pin_espera_desde', 'pin_biometria', 'borrado_pendiente',
 ];
 
 /// Variante para `main()`: si el almacén seguro falla, intenta borrar la sesión y
