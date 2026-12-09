@@ -1,6 +1,10 @@
 import 'formato.dart';
 import 'modelos.dart';
 
+/// Mínimo y máximo de caracteres de una búsqueda (contrato del servidor: 3 a 50).
+const minimoBusqueda = 3;
+const maximoBusqueda = 50;
+
 /// Índice de búsqueda **solo en memoria** (AG-12, §3.6): nunca se guarda en claro.
 class IndiceBusqueda {
   IndiceBusqueda(Iterable<Paciente> pacientes)
@@ -17,10 +21,10 @@ class IndiceBusqueda {
 
   int get tamano => _entradas.length;
 
-  /// Desde 2 caracteres; sin distinguir mayúsculas ni tildes; máximo 20 resultados.
+  /// Desde 3 caracteres (igual que el servidor); sin distinguir mayúsculas ni tildes; máximo 20 resultados.
   List<String> buscar(String consulta, {int limite = 20}) {
     final q = normalizar(consulta);
-    if (q.length < 2) return const [];
+    if (q.length < minimoBusqueda) return const [];
     final soloDigitos = RegExp(r'^[\d\s+-]+$').hasMatch(q);
     final d = q.replaceAll(RegExp(r'\D'), '');
     final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();

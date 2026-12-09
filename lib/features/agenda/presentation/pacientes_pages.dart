@@ -14,6 +14,7 @@ import '../data/agenda_datos.dart';
 import '../data/agenda_providers.dart';
 import '../data/almacen_agenda.dart';
 import '../data/comandos.dart';
+import '../domain/busqueda.dart' show minimoBusqueda;
 import '../domain/cobros.dart';
 import '../domain/errores.dart';
 import '../domain/formato.dart';
@@ -48,7 +49,7 @@ class _BuscadorPageState extends ConsumerState<BuscadorPage> {
 
   void _cambio(String v) {
     _espera?.cancel();
-    if (v.trim().length < 2) {
+    if (v.trim().length < minimoBusqueda) {
       setState(() { _ids = const []; _buscando = false; });
       return;
     }
@@ -116,9 +117,9 @@ class _BuscadorPageState extends ConsumerState<BuscadorPage> {
           ),
         Expanded(
           child: q.isEmpty
-              ? const Padding(padding: EdgeInsets.all(16), child: Text('Escribe al menos 2 letras del nombre o apellido, o los números del teléfono.'))
-              : q.length < 2
-                  ? const Padding(padding: EdgeInsets.all(16), child: Text('Escribe al menos 2 caracteres.'))
+              ? const Padding(padding: EdgeInsets.all(16), child: Text('Escribe al menos 3 letras del nombre o apellido, o los números del teléfono.'))
+              : q.length < minimoBusqueda
+                  ? const Padding(padding: EdgeInsets.all(16), child: Text('Escribe al menos 3 caracteres.'))
                   : _buscando
                       ? const Padding(padding: EdgeInsets.all(16), child: Text('Buscando…'))
                       : _ids.isEmpty

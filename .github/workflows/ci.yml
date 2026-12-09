@@ -23,7 +23,7 @@ jobs:
       # Librería nativa de ObjectBox para Linux (script oficial de objectbox-dart, versión 4.0.3 fija,
       # igual que el paquete). Sin ella, las pruebas de integración de test/integracion fallan en CI.
       - name: Instalar libobjectbox (4.0.3)
-        run: bash <(curl -s https://raw.githubusercontent.com/objectbox/objectbox-dart/v4.0.3/install.sh) --quiet
+        run: bash <(curl -fsSL https://raw.githubusercontent.com/objectbox/objectbox-dart/v4.0.3/install.sh) --quiet
       - run: flutter test
         env:
           CI: 'true'

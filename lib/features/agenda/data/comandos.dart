@@ -93,6 +93,17 @@ class AgendaComandos {
   String _iso(DateTime d) => d.toUtc().toIso8601String();
   DateTime get _ahoraUtc => _ahora().toUtc();
 
+  /// Los instantes de citas y bloqueos van con segundos y milisegundos en 0 (contrato: si no, 422).
+  DateTime _redondeado(DateTime d) {
+    final u = d.toUtc();
+    return DateTime.utc(u.year, u.month, u.day, u.hour, u.minute);
+  }
+
+  /// Citas y bloqueos a más de 2 años: el servidor responde 422 `FECHA_FUERA_DE_RANGO`; se evita ir.
+  void _validarHorizonte(DateTime d) {
+    if (d.toUtc().isAfter(_ahoraUtc.add(const Duration(days: 730)))) throw const ComandoInvalido('FECHA_FUERA_DE_RANGO');
+  }
+
   Doc _copia(Doc d) => Map<String, dynamic>.from(d)..removeWhere((k, _) => k.startsWith('_'));
 
   Doc _sube(Doc d, Map<String, dynamic> cambios) =>
@@ -298,6 +309,8 @@ class AgendaComandos {
     if (!contexto().rol.esGestor && (confirmarFueraDeHorario || sobrecupoMotivo != null || registroTardio)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
+    inicio = _redondeado(inicio);
+    _validarHorizonte(inicio);
     final paciente = Paciente(_ver(Col.paciente, pacienteId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
     final cargosPaciente = [for (final c in almacen.listar(Col.cargo)) if (c['pacienteId'] == pacienteId) Cargo(c)];
     final pideAnticipo = requiereAnticipo(pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
@@ -429,6 +442,8 @@ class AgendaComandos {
     if (!contexto().rol.esGestor && (confirmarFueraDeHorario || sobrecupoMotivo != null)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
+    inicio = _redondeado(inicio);
+    _validarHorizonte(inicio);
     final c = _cita(id);
     final dur = duracionMin ?? c.duracionMin;
     final datos = {
@@ -515,7 +530,7 @@ class AgendaComandos {
       versionEsperada: c.version,
       datos: const {},
       cambios: (_) => {
-        claveDoc(Col.cita, id): _sube(c.j, {'estado': 'ATENDIDA', 'estadoCambiadoEn': _iso(_ahoraUtc)}),
+        claveDoc(Col.cita, id): _sube(c.j, {'estado': 'ATENDIDA', 'estadoCambiadoEn': _iso(_ahoraUtc), 'conflicto': null}),
         if (p != null && p['primeraAtencionEn'] == null)
           claveDoc(Col.paciente, c.pacienteId): _sube(p, {'primeraAtencionEn': _iso(_ahoraUtc)}),
       },
@@ -534,6 +549,7 @@ class AgendaComandos {
         final r = <String, Doc?>{
           claveDoc(Col.cita, id): _sube(c.j, {
             'estado': 'NO_ASISTIO',
+            'conflicto': null, // cancelar, atender o no asistir resuelve el conflicto
             'estadoCambiadoEn': _iso(_ahoraUtc),
             'noAsistioJustificacion': justificacion != null && justificacion.trim().isNotEmpty ? justificacion.trim() : null,
           }),
@@ -577,6 +593,7 @@ class AgendaComandos {
         final r = <String, Doc?>{
           claveDoc(Col.cita, id): _sube(c.j, {
             'estado': 'CANCELADA',
+            'conflicto': null,
             'estadoCambiadoEn': _iso(ahora),
             'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
             'motivoCancelacionId': motivoCancelacionId,
@@ -598,7 +615,8 @@ class AgendaComandos {
             exoneradoMotivo: sinCobroMotivo?.trim(),
           );
         }
-        _perderAnticipo(id, r);
+        // Si cancela la clínica el anticipo no cambia: sirve para la siguiente cita del paciente nuevo.
+        if (!canceladaPorClinica) _perderAnticipo(id, r);
         return r;
       },
     );
@@ -811,6 +829,9 @@ class AgendaComandos {
     String? motivoTexto,
   }) {
     _exigirGestor();
+    inicio = _redondeado(inicio);
+    fin = _redondeado(fin);
+    _validarHorizonte(fin);
     final datos = {
       if (doctorId != null) 'doctorId': doctorId,
       'inicio': _iso(inicio),
@@ -840,6 +861,12 @@ class AgendaComandos {
   Future<ResultadoComando> editarBloqueo(String id, Map<String, dynamic> campos) {
     _exigirGestor();
     final b = Bloqueo(_ver(Col.bloqueo, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    campos = {...campos};
+    for (final k in const ['inicio', 'fin']) {
+      final v = campos[k];
+      if (v is String) campos[k] = _iso(_redondeado(DateTime.parse(v)));
+    }
+    if (campos['fin'] is String) _validarHorizonte(DateTime.parse(campos['fin'] as String));
     return _ejecutar(
       tipo: 'BLOQUEO_EDITAR',
       col: Col.bloqueo,

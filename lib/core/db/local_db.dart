@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -41,6 +42,10 @@ class LocalDb {
   /// `true` mientras se borran los datos: el almacén no lee ni escribe (I5).
   bool borrando = false;
 
+  /// Se emite al terminar un borrado: el almacén avisa a las pantallas para que no conserven datos.
+  final _cambios = StreamController<void>.broadcast();
+  Stream<void> get cambios => _cambios.stream;
+
   /// Sube con cada `borrarTodo`: invalida las cachés de lectura del almacén.
   int generacion = 0;
   Store _store;
@@ -69,7 +74,7 @@ class LocalDb {
       } catch (_) {}
     }
     final store = await openStore(directory: _ruta(base));
-    await Respaldo.excluir(_ruta(base));
+    await Respaldo.excluirConReintento(_ruta(base));
     final db = LocalDb._(base, seguro, store);
     var descarte = await db._prepararCifrado();
     if (descarte != null && pendiente) {
@@ -136,11 +141,21 @@ class LocalDb {
       fallo = e;
     }
     try {
-      _store = await openStore(directory: _ruta(_base));
-      await Respaldo.excluir(_ruta(_base));
-      await _prepararCifrado();
+      try {
+        _store = await openStore(directory: _ruta(_base));
+      } catch (e) {
+        // Se conserva el fallo original del borrado si lo hubo; si no, este.
+        throw fallo ?? e;
+      }
+      await Respaldo.excluirConReintento(_ruta(_base));
+      final descarte = await _prepararCifrado();
+      if (_cifrado == null || descarte != null) {
+        // Nunca se deja el cifrado nulo sin avisar: el llamador sabe que la base no quedó usable.
+        throw fallo ?? StateError('No se pudo preparar el cifrado tras borrar los datos');
+      }
     } finally {
       borrando = false;
+      _cambios.add(null);
     }
     if (fallo != null) throw fallo;
   }

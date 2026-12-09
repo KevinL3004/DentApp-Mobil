@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:uuid/uuid.dart';
 
 import '../../../core/db/datos_locales.dart';
@@ -15,6 +16,7 @@ import 'almacen_agenda.dart';
 const claveIncidentePendiente = 'incidente_pendiente';
 
 const maxOperacionesPorLote = 50;
+const maxOperacionesIncidente = 1000;
 const ventanaAtrasDias = 30;
 const ventanaAdelanteDias = 180;
 const _retenerPacienteDias = 7;
@@ -58,7 +60,38 @@ class ResumenPush {
 /// Motor de sincronización: **push antes de pull** (diseño §3). Las operaciones son
 /// idempotentes (`opId`) y nunca se descartan por un error de red o 5xx.
 class SyncService implements Sincronizacion {
+  /// Producción: los ids que llegan del servidor siempre se validan como UUID (B5).
   SyncService({
+    required AlmacenAgenda almacen,
+    required AgendaApi api,
+    required Future<String> Function() dispositivoId,
+    required String? Function() rolActual,
+    required AlmacenSeguro seguro,
+    DateTime Function()? ahora,
+    Zona? zona,
+    Temporizadores temporizadores = const Temporizadores(),
+  }) : this._(
+          almacen: almacen, api: api, dispositivoId: dispositivoId, rolActual: rolActual, seguro: seguro,
+          ahora: ahora, zona: zona, temporizadores: temporizadores, idsEstrictos: true,
+        );
+
+  /// Solo pruebas con ids cortos: no valida UUID. No existe en producción.
+  @visibleForTesting
+  SyncService.sinValidarIds({
+    required AlmacenAgenda almacen,
+    required AgendaApi api,
+    required Future<String> Function() dispositivoId,
+    required String? Function() rolActual,
+    required AlmacenSeguro seguro,
+    DateTime Function()? ahora,
+    Zona? zona,
+    Temporizadores temporizadores = const Temporizadores(),
+  }) : this._(
+          almacen: almacen, api: api, dispositivoId: dispositivoId, rolActual: rolActual, seguro: seguro,
+          ahora: ahora, zona: zona, temporizadores: temporizadores, idsEstrictos: false,
+        );
+
+  SyncService._({
     required this.almacen,
     required this.api,
     required this.dispositivoId,
@@ -66,8 +99,8 @@ class SyncService implements Sincronizacion {
     required this.seguro,
     DateTime Function()? ahora,
     Zona? zona,
-    this.temporizadores = const Temporizadores(),
-    this.idsEstrictos = true,
+    required this.temporizadores,
+    required this.idsEstrictos,
   })  : _ahora = ahora ?? DateTime.now,
         zona = zona ?? Zona.de(Zona.guatemala);
 
@@ -80,13 +113,17 @@ class SyncService implements Sincronizacion {
   final Zona zona;
   final Temporizadores temporizadores;
 
-  /// Los ids que llegan del servidor deben ser UUID (B5). Solo las pruebas con ids cortos lo apagan.
+  /// Los ids que llegan del servidor deben ser UUID (B5).
+  @visibleForTesting
   final bool idsEstrictos;
 
   /// Último fallo del ciclo de sincronización (para mostrarlo y para las pruebas).
   ApiFallo? ultimoFallo;
 
   bool _cerrado = false;
+
+  /// Tamaño actual del lote: baja a la mitad ante un 413 y vuelve a 50 cuando un envío llega.
+  int _tamanoLote = maxOperacionesPorLote;
   Timer? _timerReintento;
   Timer? _timerPeriodico;
 
@@ -128,7 +165,7 @@ class SyncService implements Sincronizacion {
       final ahora = _ahora();
       final cabeza = ops.first;
       if (!forzar && cabeza.proximoIntento != null && cabeza.proximoIntento!.isAfter(ahora)) break;
-      final lote = ops.take(maxOperacionesPorLote).toList();
+      final lote = ops.take(_tamanoLote).toList();
       estadoEnvio.add(EstadoEnvio.enviando);
       RespuestaPush resp;
       try {
@@ -155,12 +192,26 @@ class SyncService implements Sincronizacion {
           break;
         }
         estadoEnvio.add(EstadoEnvio.errorAlEnviar);
-        // La sesión (401, baja, contraseña) no es culpa de la operación: se propaga sin contar.
+        // 413: el lote es demasiado grande, no la operación: se parte a la mitad (S2). Solo una
+        // operación sola que aun así no cabe pasa a conflicto.
+        if (f.statusCode == 413) {
+          if (lote.length > 1) {
+            _tamanoLote = lote.length ~/ 2;
+            continue;
+          }
+          _moverAConflicto(cabeza, ResultadoOp(opId: cabeza.opId, resultado: 'RECHAZADA', codigo: 'CUERPO_DEMASIADO_GRANDE'));
+          continue;
+        }
+        // La sesión (401, baja, contraseña), un 403 por cambio de rol o el límite de dispositivos no
+        // son culpa de la operación: se propagan sin contarlas (S2). El pull detecta el cambio de rol.
         const deSesion = {
           FalloTipo.sesionInvalida, FalloTipo.cuentaDesactivada, FalloTipo.refreshConcurrente,
-          FalloTipo.cambioPasswordRequerido, FalloTipo.almacenamiento,
+          FalloTipo.cambioPasswordRequerido, FalloTipo.almacenamiento, FalloTipo.accesoDenegado,
         };
-        if (deSesion.contains(f.tipo)) rethrow;
+        if (deSesion.contains(f.tipo) || f.codigo == 'DEMASIADOS_DISPOSITIVOS') {
+          ultimoFallo = f;
+          rethrow;
+        }
         // Un 4xx del lote entero que se repite no puede atascar la bandeja: tras N rechazos
         // la operación de la cabeza pasa a conflicto visible (con su código).
         cabeza.rechazosLote++;
@@ -172,6 +223,7 @@ class SyncService implements Sincronizacion {
         rethrow;
       }
       enLinea = true;
+      _tamanoLote = maxOperacionesPorLote;
       var detener = false;
       for (final r in resp.resultados) {
         resultados[r.opId] = r;
@@ -603,14 +655,25 @@ class SyncService implements Sincronizacion {
 
   // ---------------------------------------------------------------- ciclo completo
 
+  DateTime? _ultimoIntentoIncidente;
+
   Future<void> _enviarIncidente() async {
     final raw = await seguro.read(claveIncidentePendiente);
     if (raw == null) return;
+    // El servidor admite 5 incidentes por hora: tras un fallo no se insiste en cada ciclo.
+    final ultimo = _ultimoIntentoIncidente;
+    if (ultimo != null && _ahora().difference(ultimo) < const Duration(minutes: 15)) return;
+    _ultimoIntentoIncidente = _ahora();
     try {
-      await api.incidente(Map<String, dynamic>.from(jsonDecode(raw) as Map));
+      final c = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      final perdidas = (c['operacionesPerdidas'] as int?) ?? 0;
+      c['operacionesPerdidas'] = perdidas > maxOperacionesIncidente ? maxOperacionesIncidente : perdidas; // contrato: <= 1000
+      await api.incidente(c);
       await seguro.delete(claveIncidentePendiente);
     } on ApiFallo {
-      // Sin red o servidor caído: la marca queda para el próximo ciclo.
+      // Sin red, servidor caído o 429: la marca queda para más tarde.
+    } on FormatException {
+      await seguro.delete(claveIncidentePendiente); // marca ilegible: no se puede enviar nunca
     }
   }
 
@@ -658,6 +721,7 @@ class SyncService implements Sincronizacion {
       return true;
     } on ApiFallo catch (f) {
       ultimoFallo = f;
+      estadoEnvio.add(EstadoEnvio.errorAlEnviar);
       if (f.tipo == FalloTipo.sinRed) enLinea = false;
       return false;
     }
@@ -670,7 +734,15 @@ class SyncService implements Sincronizacion {
     if (claves.isEmpty) return;
     for (final k in claves) {
       final i = k.indexOf(':');
-      if (i > 0) almacen.quitar(Col.values.byName(k.substring(0, i)), k.substring(i + 1));
+      if (i <= 0) continue;
+      final tipo = k.substring(0, i), id = k.substring(i + 1);
+      if (tipo == 'op') {
+        almacen.quitarOperacion(id); // una operación que no se puede leer no se puede enviar
+      } else if (tipo == 'conf') {
+        almacen.quitarConflicto(id);
+      } else if (Col.values.any((c) => c.name == tipo)) {
+        almacen.quitar(Col.values.byName(tipo), id);
+      }
     }
     final est = almacen.estado();
     est.cursor = null;
@@ -681,7 +753,10 @@ class SyncService implements Sincronizacion {
 
   /// Al pasar a primer plano con sesión: pull periódico cada 2 min (además de sincronizar al volver
   /// y al vencer `proximoIntento`).
+  bool _primerPlano = false;
+
   void iniciarPrimerPlano() {
+    _primerPlano = true;
     _timerPeriodico?.cancel();
     _timerPeriodico = temporizadores.periodico(intervaloPull, () {
       if (!_cerrado && rolActual() != null) unawaited(sincronizar());
@@ -689,6 +764,7 @@ class SyncService implements Sincronizacion {
   }
 
   void detenerPrimerPlano() {
+    _primerPlano = false;
     _timerPeriodico?.cancel();
     _timerPeriodico = null;
   }
@@ -698,7 +774,8 @@ class SyncService implements Sincronizacion {
   Future<void> detener() async {
     _cerrado = true;
     _timerReintento?.cancel();
-    detenerPrimerPlano();
+    _timerPeriodico?.cancel(); // se conserva `_primerPlano` para reanudar()
+    _timerPeriodico = null;
     for (final f in [_empujando, _completa]) {
       if (f == null) continue;
       try {
@@ -707,7 +784,11 @@ class SyncService implements Sincronizacion {
     }
   }
 
-  void reanudar() => _cerrado = false;
+  /// Tras borrar (cierre, otra persona) vuelve a funcionar; si estaba en primer plano reanuda el pull periódico (S1).
+  void reanudar() {
+    _cerrado = false;
+    if (_primerPlano) iniciarPrimerPlano();
+  }
 
   void dispose() {
     _timerReintento?.cancel();

@@ -38,9 +38,9 @@ void main() {
 
   test('M1: aplicar una página de 60 citas consulta la bandeja una sola vez, no por documento', () async {
     final alm = AlmacenContador();
-    final sync = SyncService(
+    final sync = SyncService.sinValidarIds(
       almacen: alm, api: AgendaApi(h.dio, dispositivoId: () async => 'd'), dispositivoId: () async => 'd',
-      rolActual: () => 'ASISTENTE', seguro: h.seguro, ahora: () => h.ahora, idsEstrictos: false,
+      rolActual: () => 'ASISTENTE', seguro: h.seguro, ahora: () => h.ahora,
     );
     alm.guardarEstado(EstadoSync(cursor: 'e:1', rolDatos: 'ASISTENTE'));
     h.adapter.rutas['GET /sync/cambios'] = (_) => json(200, {

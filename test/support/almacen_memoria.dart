@@ -27,6 +27,16 @@ class AlmacenMemoria implements AlmacenAgenda {
 
   Doc _clon(Doc d) => Map<String, dynamic>.from(jsonDecode(jsonEncode(d)) as Map);
 
+  /// Borra todo, como `LocalDb.borrarTodo`, y avisa a las pantallas.
+  void limpiar() {
+    _docs.clear();
+    _pend.clear();
+    _ops.clear();
+    _confs.clear();
+    _estado = EstadoSync();
+    _cambios.add(null);
+  }
+
   @override
   Stream<void> get cambios => _cambios.stream;
 

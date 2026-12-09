@@ -11,6 +11,7 @@ import 'package:dentapp_mobile/features/bloqueo/pin_store.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/agenda_harness.dart' show esperarHasta;
 import '../../support/fakes.dart';
 
 class BiometriaFalsa implements Biometria {
@@ -304,7 +305,7 @@ void main() {
       await c.read(authControllerProvider.notifier).iniciar();
       env.sync.pendientes = 3;
       await expectLater(c.read(dioProvider).get<dynamic>('/agenda/citas'), throwsA(anything));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await esperarHasta(() => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
       expect(env.datos.borrados, 1);
       expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
       expect(env.almacen.datos.containsKey('dueno_datos_id'), isFalse);
@@ -327,7 +328,7 @@ void main() {
     test('también al renovar la sesión: refresh con CUENTA_DESACTIVADA borra todo', () async {
       env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
       await c.read(authControllerProvider.notifier).iniciar();
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await esperarHasta(() => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
       expect(env.datos.borrados, 1);
       expect(c.read(avisoLoginProvider), AvisoLogin.cuentaDesactivada);
       expect(env.almacen.datos.containsKey('refresh_token'), isFalse);

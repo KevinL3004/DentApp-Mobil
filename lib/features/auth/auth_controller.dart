@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_error.dart';
+import '../agenda/data/agenda_datos.dart';
+import '../agenda/data/agenda_providers.dart';
 import '../bloqueo/bloqueo_controller.dart';
 import '../bloqueo/bloqueo_providers.dart';
 import 'auth_providers.dart';
@@ -51,6 +53,12 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthC
 
 class AuthController extends Notifier<AuthState> {
   bool _cerrando = false;
+
+  /// Tras borrar los datos locales las pantallas no pueden conservar lo anterior (O1).
+  void _olvidarDatosEnMemoria() {
+    ref.invalidate(datosAgendaProvider);
+    ref.invalidate(indiceBusquedaProvider);
+  }
 
   @override
   AuthState build() {
@@ -192,6 +200,7 @@ class AuthController extends Notifier<AuthState> {
         await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
       } catch (_) {}
     } finally {
+      _olvidarDatosEnMemoria();
       ref.read(avisoLoginProvider.notifier).state =
           borrado ? AvisoLogin.cuentaDesactivada : AvisoLogin.cuentaDesactivadaSinBorrar;
       state = const AuthState(estado: EstadoSesion.sinSesion);
@@ -235,6 +244,7 @@ class AuthController extends Notifier<AuthState> {
         final otraPersona = dueno != null && dueno != s.usuario.id;
         if (otraPersona || (dueno == null && await datos.hayDatos())) {
           await datos.borrarTodo();
+          _olvidarDatosEnMemoria();
           await ref.read(pinStoreProvider).borrar();
           ref.read(avisoLoginProvider.notifier).state = AvisoLogin.datosAnterioresBorrados;
         }
@@ -246,6 +256,7 @@ class AuthController extends Notifier<AuthState> {
         rethrow;
       }
       state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
+      ref.read(syncServiceProvider).iniciarPrimerPlano(); // S1: tras iniciar sesión vuelve el pull periódico
     } catch (_) {
       throw const ApiFallo(FalloTipo.desconocido);
     }
@@ -284,6 +295,7 @@ class AuthController extends Notifier<AuthState> {
       } finally {
         try {
           await ref.read(datosLocalesProvider).borrarTodo();
+          _olvidarDatosEnMemoria();
           await ref.read(pinStoreProvider).borrar();
           await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
         } catch (_) {}

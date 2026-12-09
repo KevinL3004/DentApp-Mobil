@@ -64,7 +64,7 @@ void main() {
       expect(t.periodico, isTrue);
       expect(t.espera, const Duration(minutes: 2));
       h.temporizadores.disparar(soloPeriodicos: true);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await esperarHasta(() => h.adapter.contar('GET /sync/cambios') >= 1);
       expect(h.adapter.contar('GET /sync/cambios'), 1);
       h.sync.detenerPrimerPlano();
       expect(h.temporizadores.vivos, isEmpty);
@@ -91,7 +91,7 @@ void main() {
       h.almacen.guardarEstado(EstadoSync(cursor: 'e1:1', rolDatos: 'ASISTENTE'));
       h.ahora = h.ahora.add(const Duration(minutes: 1));
       h.temporizadores.disparar(soloUnicos: true);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await esperarHasta(() => h.almacen.operaciones().isEmpty);
       expect(h.almacen.operaciones(), isEmpty);
     });
   });

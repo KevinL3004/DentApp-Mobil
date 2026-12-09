@@ -46,3 +46,9 @@ app.*.map.json
 .env
 .env.*
 .fvm/flutter_sdk
+
+# Librería nativa de ObjectBox que descarga el script de instalación (CI)
+/libobjectbox.so
+/libobjectbox.dylib
+/objectbox.dll
+/download/

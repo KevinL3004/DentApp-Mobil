@@ -27,6 +27,8 @@ String? _sinLibreria() {
 }
 
 void main() {
+  // Respaldo usa un canal de plataforma (debe funcionar sin nativo y no impedir abrir la base).
+  TestWidgetsFlutterBinding.ensureInitialized();
   final skip = _enCi ? null : _sinLibreria();
   late Directory base;
   late FakeAlmacen seguro;

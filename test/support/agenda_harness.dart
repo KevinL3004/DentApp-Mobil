@@ -19,7 +19,7 @@ class AgendaHarness {
   AgendaHarness({Rol rol = Rol.asistente, bool conSesion = true, String? rolActual = 'ASISTENTE', bool idsEstrictos = false}) : _rol = rol {
     Zona.inicializar();
     dio = Dio(BaseOptions(baseUrl: 'http://prueba.local'))..httpClientAdapter = adapter;
-    sync = SyncService(
+    sync = idsEstrictos ? SyncService(
       almacen: almacen,
       api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
       dispositivoId: () async => 'dispositivo-1',
@@ -27,7 +27,14 @@ class AgendaHarness {
       seguro: seguro,
       ahora: () => ahora,
       temporizadores: temporizadores,
-      idsEstrictos: idsEstrictos,
+    ) : SyncService.sinValidarIds(
+      almacen: almacen,
+      api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
+      dispositivoId: () async => 'dispositivo-1',
+      rolActual: () => conSesion && rolActual != null ? rolTexto : null,
+      seguro: seguro,
+      ahora: () => ahora,
+      temporizadores: temporizadores,
     );
     cmd = AgendaComandos(
       almacen: almacen,
@@ -159,4 +166,12 @@ class TimerFalso implements Timer {
   bool get isActive => _activo;
   @override
   int get tick => 0;
+}
+
+/// Espera (sin depender de la velocidad de la máquina) a que se cumpla una condición asíncrona.
+Future<void> esperarHasta(bool Function() condicion, {Duration limite = const Duration(seconds: 5)}) async {
+  final fin = DateTime.now().add(limite);
+  while (!condicion() && DateTime.now().isBefore(fin)) {
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+  }
 }

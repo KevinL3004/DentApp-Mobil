@@ -84,12 +84,16 @@ class FakeAlmacen implements AlmacenSeguro {
 
 class FakeDatosLocales implements DatosLocales {
   int borrados = 0;
+
+  /// Efecto del borrado en otros dobles (p. ej. vaciar el almacén en memoria).
+  void Function()? alBorrar;
   bool hay = false;
   bool falla = false;
   @override
   Future<void> borrarTodo() async {
     if (falla) throw StateError('no se pudo borrar');
     borrados++;
+    alBorrar?.call();
     hay = false;
   }
 
@@ -103,12 +107,16 @@ class FakeSincronizacion implements Sincronizacion {
   bool sincronizaOk;
   int sincronizaciones = 0;
 
+  /// Efecto lateral de sincronizar (p. ej. enviar los cambios aunque el pull falle).
+  void Function()? alSincronizar;
+
   @override
   Future<int?> cambiosPendientes() async => pendientes;
 
   @override
   Future<bool> sincronizar() async {
     sincronizaciones++;
+    alSincronizar?.call();
     if (sincronizaOk) pendientes = 0;
     return sincronizaOk;
   }

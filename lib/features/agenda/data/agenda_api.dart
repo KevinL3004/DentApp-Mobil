@@ -133,7 +133,7 @@ class AgendaApi {
   Future<List<Map<String, dynamic>>> buscarPacientes(String q) async {
     final o = await _opciones();
     return _llamar(
-        () => _dio.get<dynamic>('/pacientes', queryParameters: {'q': q, 'limite': 20}, options: o),
+        () => _dio.get<dynamic>('/pacientes', queryParameters: {'q': q.length > 50 ? q.substring(0, 50) : q, 'limite': 20}, options: o),
         (d) {
           final lista = d is List ? d : (d as Map)['pacientes'] as List? ?? (d)['items'] as List? ?? const [];
           return [for (final x in lista) Map<String, dynamic>.from(x as Map)];

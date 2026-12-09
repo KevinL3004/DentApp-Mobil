@@ -185,7 +185,9 @@ Future<bool> hojaCancelar(BuildContext context, WidgetRef ref, Cita c, DatosAgen
             if (anticipo != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(anticipo.estado == 'PAGADO' || pagadoDe(d, anticipo) > 0
+                child: Text(clinica
+                    ? 'El anticipo de ${quetzales(anticipo.monto)} no cambia: sirve para la siguiente cita del paciente.'
+                    : anticipo.estado == 'PAGADO' || pagadoDe(d, anticipo) > 0
                     ? 'El anticipo de ${quetzales(anticipo.monto)} ya está pagado. La clínica lo conserva: no se devuelve.'
                     : 'El anticipo pendiente de ${quetzales(anticipo.monto)} se anulará.'),
               ),

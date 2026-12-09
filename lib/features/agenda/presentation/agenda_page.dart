@@ -13,6 +13,7 @@ import '../../auth/presentation/widgets/auth_widgets.dart';
 import '../data/agenda_datos.dart';
 import '../data/agenda_providers.dart';
 import '../data/sync_service.dart';
+import '../domain/errores.dart' show textoError;
 import '../domain/espacios.dart';
 import '../domain/formato.dart';
 import '../domain/lista_dia.dart';
@@ -131,6 +132,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                         _BuscadorFalso(onTap: () => context.push('/agenda/buscar')),
                         const SizedBox(height: 8),
                         _BarraEnvio(sinConexion: sinConexion, pendientes: pend.operaciones),
+                        _AvisoDispositivos(),
                         _selector(),
                         _encabezado(zona.fechaLocal(_enfocado) == _enfocado ? _enfocado : _soloFecha(_enfocado), hoy),
                         _chipDoctor(datos, usuario?.id, rol),
@@ -462,6 +464,23 @@ class _BuscadorFalso extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Aviso cuando la cuenta ya está en 10 teléfonos (422 `DEMASIADOS_DISPOSITIVOS`): texto claro para la persona.
+class _AvisoDispositivos extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sync = ref.watch(syncServiceProvider);
+    return StreamBuilder<EstadoEnvio>(
+      stream: sync.estadoEnvio.stream,
+      builder: (c, _) => sync.ultimoFallo?.codigo == 'DEMASIADOS_DISPOSITIVOS'
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: BannerMensaje(textoError('DEMASIADOS_DISPOSITIVOS'), tipo: TipoBanner.error),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Barra de estado de envío (spec §1.3).

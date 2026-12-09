@@ -569,6 +569,18 @@ void main() {
       expect(env.datos.borrados, 0);
     });
 
+    testWidgets('S4: si solo falló el pull y ya no quedan cambios sin enviar, deja cerrar', (tester) async {
+      env.sync
+        ..pendientes = 2
+        ..sincronizaOk = false
+        ..alSincronizar = () => env.sync.pendientes = 0; // el push sí salió; falló solo la descarga
+      await irACerrar(tester);
+      await tester.tap(find.text('Esperar y sincronizar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No se pudieron enviar los cambios'), findsNothing);
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+    });
+
     testWidgets('cancelar no cierra la sesión', (tester) async {
       await irACerrar(tester);
       await tester.tap(find.text('Cancelar'));

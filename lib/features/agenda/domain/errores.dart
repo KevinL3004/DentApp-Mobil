@@ -73,6 +73,16 @@ String textoError(
       return 'Tienes muchos cambios por resolver. Revisa las alertas antes de seguir.';
     case 'TELEFONO_INVALIDO':
       return 'El teléfono debe tener 8 números.';
+    case 'FECHA_FUERA_DE_RANGO':
+      return 'Esa fecha está demasiado lejos. Elige una fecha dentro de los próximos 2 años.';
+    case 'RANGO_INVALIDO':
+      return 'El horario elegido no es válido. Revisa la hora de inicio y la de fin.';
+    case 'DEMASIADOS_DISPOSITIVOS':
+      return 'Esta cuenta ya se usa en 10 teléfonos, que es el máximo. Pide al doctor o a la encargada que cierre la sesión de un teléfono que ya no uses y vuelve a intentarlo.';
+    case 'CUERPO_DEMASIADO_GRANDE':
+      return 'Este cambio es demasiado grande para enviarlo. Hazlo de nuevo en partes más pequeñas.';
+    case 'ERROR_INTERNO':
+      return 'Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.';
     case 'DATOS_BORRADOS':
       return 'No se pudo guardar: la sesión terminó y los datos de este teléfono se están borrando.';
     case 'TIPO_NO_REAPLICABLE':

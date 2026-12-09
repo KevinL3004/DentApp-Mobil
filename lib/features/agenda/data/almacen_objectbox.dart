@@ -13,7 +13,10 @@ import 'almacen_agenda.dart';
 /// Implementación ObjectBox del almacén. Los campos sensibles se cifran uno por uno
 /// con AAD `coleccion|campo|id` (AG-94); `busqueda` nunca llega ni se guarda (H-09).
 class AlmacenObjectBox implements AlmacenAgenda {
-  AlmacenObjectBox(this._db);
+  AlmacenObjectBox(this._db) {
+    // Al terminar un borrado se avisa a las pantallas (no deben conservar datos).
+    _db.cambios.listen((_) => _avisar());
+  }
 
   final LocalDb _db;
   final _cambios = StreamController<void>.broadcast();
@@ -48,19 +51,33 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   bool get disponible => !_db.borrando;
 
+  /// Si hubo un borrado, vacía de golpe las cachés y los ilegibles (O1/S4).
+  void _alinear() {
+    if (_memoGeneracion != _db.generacion) {
+      _memo.clear();
+      _opsCache = null;
+      _ilegibles.clear();
+      _memoGeneracion = _db.generacion;
+    }
+  }
+
   // Caché de documentos ya descifrados (M1): todas las escrituras pasan por esta clase, así que
   // se actualiza en `guardar` y `quitar`; `borrarTodo` la invalida con `generacion`.
   final Map<String, Doc> _memo = {};
   int _memoGeneracion = 0;
 
+  /// Copia profunda: quien recibe un documento puede modificarlo sin tocar la caché.
+  static Object? _profunda(Object? v) => v is Map
+      ? {for (final e in v.entries) e.key as String: _profunda(e.value)}
+      : v is List
+          ? [for (final x in v) _profunda(x)]
+          : v;
+
   /// `null` si el documento no se puede leer: un dato dañado no rompe la pantalla.
   Doc? _aDoc(DocumentoLocal e) {
-    if (_memoGeneracion != _db.generacion) {
-      _memo.clear();
-      _memoGeneracion = _db.generacion;
-    }
+    _alinear();
     final hit = _memo[e.clave];
-    if (hit != null) return Map<String, dynamic>.from(hit)..['_pendiente'] = e.pendiente;
+    if (hit != null) return (_profunda(hit) as Map<String, dynamic>)..['_pendiente'] = e.pendiente;
     try {
       final doc = _cod.decodificar(
         e.coleccion,
@@ -68,7 +85,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
         Map<String, dynamic>.from(jsonDecode(e.plano) as Map),
         e.cifrado == null ? null : Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map),
       );
-      _memo[e.clave] = Map<String, dynamic>.from(doc);
+      _memo[e.clave] = _profunda(doc) as Map<String, dynamic>;
       doc['_pendiente'] = e.pendiente;
       return doc;
     } on CifradoInvalido {
@@ -170,9 +187,19 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   // --- bandeja de salida ---
 
-  Operacion _aOperacion(OperacionLocal e) {
-    final cuerpo = Map<String, dynamic>.from(
-        jsonDecode(_db.cifrado.descifrar('operacion', 'datos', e.opId, e.datosCifrado)) as Map);
+  /// `null` si no se puede descifrar: se reporta (`op:<id>`) y no rompe la bandeja (S4).
+  Operacion? _aOperacion(OperacionLocal e) {
+    final Map<String, dynamic> cuerpo;
+    try {
+      cuerpo = Map<String, dynamic>.from(
+          jsonDecode(_db.cifrado.descifrar('operacion', 'datos', e.opId, e.datosCifrado)) as Map);
+    } on CifradoInvalido {
+      _ilegibles.add('op:${e.opId}');
+      return null;
+    } on FormatException {
+      _ilegibles.add('op:${e.opId}');
+      return null;
+    }
     final antes = cuerpo['antes'] == null
         ? null
         : (cuerpo['antes'] as Map).map((k, v) => MapEntry(k as String, v == null ? null : Map<String, dynamic>.from(v as Map)));
@@ -222,12 +249,12 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   List<Operacion> operaciones() {
     if (_db.borrando) return const <Operacion>[]; // se están borrando los datos locales
+    _alinear();
     final cache = _opsCache;
-    if (cache != null && _opsGeneracion == _db.generacion) return List.of(cache);
-    _opsGeneracion = _db.generacion;
+    if (cache != null) return List.of(cache);
     final q = _ops.query().order(OperacionLocal_.orden).build();
     try {
-      return List.of(_opsCache = q.find().map(_aOperacion).toList());
+      return List.of(_opsCache = q.find().map(_aOperacion).whereType<Operacion>().toList());
     } finally {
       q.close();
     }
@@ -235,7 +262,6 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   // Caché de la bandeja descifrada: se invalida en cada escritura de operaciones (M1).
   List<Operacion>? _opsCache;
-  int _opsGeneracion = 0;
 
   @override
   void encolar(Operacion op) {
@@ -271,10 +297,15 @@ class AlmacenObjectBox implements AlmacenAgenda {
   // --- conflictos ---
 
   @override
-  List<ConflictoSync> conflictos() => _db.borrando ? const <ConflictoSync>[] : _confs.getAll().map((e) {
+  List<ConflictoSync> conflictos() {
+    if (_db.borrando) return const <ConflictoSync>[];
+    _alinear();
+    final out = <ConflictoSync>[];
+    for (final e in _confs.getAll()) {
+      try {
         final c = Map<String, dynamic>.from(
             jsonDecode(_db.cifrado.descifrar('conflicto', 'tuCambio', e.id, e.tuCambioCifrado)) as Map);
-        return ConflictoSync(
+        out.add(ConflictoSync(
           id: e.id,
           entidadCol: Col.values.byName(e.entidadCol),
           entidadId: e.entidadId,
@@ -282,8 +313,15 @@ class AlmacenObjectBox implements AlmacenAgenda {
           creadoEn: DateTime.fromMillisecondsSinceEpoch(e.creadoEnMs, isUtc: true),
           tuCambio: List<Map<String, dynamic>>.from((c['tuCambio'] as List).map((x) => Map<String, dynamic>.from(x as Map))),
           detalle: c['detalle'] == null ? null : Map<String, dynamic>.from(c['detalle'] as Map),
-        );
-      }).toList();
+        ));
+      } on CifradoInvalido {
+        _ilegibles.add('conf:${e.id}'); // se omite y se reporta; no rompe la campana (S4)
+      } on FormatException {
+        _ilegibles.add('conf:${e.id}');
+      }
+    }
+    return out;
+  }
 
   @override
   void guardarConflicto(ConflictoSync c) {
