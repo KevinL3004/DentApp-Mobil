@@ -52,3 +52,7 @@ app.*.map.json
 /libobjectbox.dylib
 /objectbox.dll
 /download/
+/lib/libobjectbox.so
+/lib/libobjectbox.dylib
+/lib/objectbox.dll
+/lib/download/
