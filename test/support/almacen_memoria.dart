@@ -21,8 +21,15 @@ class AlmacenMemoria implements AlmacenAgenda {
   @override
   int get ilegibles => 0;
 
+  /// Claves que `tomarIlegibles` devolverá (simula documentos o cambios que no descifran).
+  final List<String> ilegiblesPendientes = [];
+
   @override
-  List<String> tomarIlegibles() => const [];
+  List<String> tomarIlegibles() {
+    final l = List.of(ilegiblesPendientes);
+    ilegiblesPendientes.clear();
+    return l;
+  }
   final _cambios = StreamController<void>.broadcast();
 
   Doc _clon(Doc d) => Map<String, dynamic>.from(jsonDecode(jsonEncode(d)) as Map);
@@ -117,11 +124,11 @@ class AlmacenMemoria implements AlmacenAgenda {
 
   @override
   EstadoSync estado() => EstadoSync(
-      cursor: _estado.cursor, ventanaHasta: _estado.ventanaHasta, rolDatos: _estado.rolDatos, ultimaVentana: _estado.ultimaVentana);
+      cursor: _estado.cursor, ventanaHasta: _estado.ventanaHasta, rolDatos: _estado.rolDatos, ultimaVentana: _estado.ultimaVentana, descartadas: _estado.descartadas);
 
   @override
   void guardarEstado(EstadoSync e) => _estado = EstadoSync(
-      cursor: e.cursor, ventanaHasta: e.ventanaHasta, rolDatos: e.rolDatos, ultimaVentana: e.ultimaVentana);
+      cursor: e.cursor, ventanaHasta: e.ventanaHasta, rolDatos: e.rolDatos, ultimaVentana: e.ultimaVentana, descartadas: e.descartadas);
 
   @override
   bool hayDatos() => _docs.isNotEmpty || _ops.isNotEmpty || _confs.isNotEmpty;

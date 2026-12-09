@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/auth_providers.dart';
 import '../data/agenda_datos.dart';
+import '../data/agenda_providers.dart';
+import '../data/sync_service.dart' show SyncService;
 import '../data/almacen_agenda.dart';
 import '../domain/alertas.dart';
 import '../domain/espacios.dart' show EstadoDia;
@@ -13,8 +15,31 @@ import '../domain/modelos.dart';
 import 'widgets_agenda.dart';
 
 /// Campana: resumen de hoy y alertas calculadas con datos locales (HU-10, S4).
-class AlertasPage extends ConsumerWidget {
+class AlertasPage extends ConsumerStatefulWidget {
   const AlertasPage({super.key});
+
+  @override
+  ConsumerState<AlertasPage> createState() => _AlertasPageState();
+}
+
+class _AlertasPageState extends ConsumerState<AlertasPage> {
+  late final SyncService _sync;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync = ref.read(syncServiceProvider);
+  }
+
+  /// El aviso de cambios descartados se muestra una vez: al salir de la campana se da por visto.
+  @override
+  void dispose() {
+    _sync.limpiarAvisoDescartes();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const _ContenidoAlertas(grupos: _grupos);
 
   static const _grupos = {
     GrupoAlerta.conflictos: 'Conflictos',
@@ -23,6 +48,11 @@ class AlertasPage extends ConsumerWidget {
     GrupoAlerta.avisos: 'Avisos',
     GrupoAlerta.configuracion: 'Configuración',
   };
+}
+
+class _ContenidoAlertas extends ConsumerWidget {
+  const _ContenidoAlertas({required this.grupos});
+  final Map<GrupoAlerta, String> grupos;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -62,7 +92,7 @@ class AlertasPage extends ConsumerWidget {
           ),
         for (final g in GrupoAlerta.values)
           if (alertas.any((a) => a.grupo == g)) ...[
-            Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Semantics(header: true, child: Text(_grupos[g]!, style: Theme.of(context).textTheme.titleMedium))),
+            Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Semantics(header: true, child: Text(grupos[g]!, style: Theme.of(context).textTheme.titleMedium))),
             for (final a in alertas.where((a) => a.grupo == g))
               Semantics(
                 label: '${a.titulo}. ${a.subtitulo}.${a.ruta != null ? ' Toca para abrir.' : ''}',
@@ -99,5 +129,6 @@ class AlertasPage extends ConsumerWidget {
         TipoAlerta.avisarPaciente => Icons.chat_outlined,
         TipoAlerta.posibleRepetido => Icons.people_outline,
         TipoAlerta.horarioProvisional => Icons.settings_outlined,
+        TipoAlerta.cambioDescartado => Icons.report_gmailerrorred_outlined,
       };
 }

@@ -115,10 +115,12 @@ class ConflictoSync {
 
 /// Estado de sincronización guardado en el teléfono.
 class EstadoSync {
-  EstadoSync({this.cursor, this.ventanaHasta, this.rolDatos, this.ultimaVentana});
+  EstadoSync({this.cursor, this.ventanaHasta, this.rolDatos, this.ultimaVentana, this.descartadas = 0});
   String? cursor; // "epoca:valor"
   DateTime? ventanaHasta;
   String? rolDatos;
+  /// Cambios guardados en el teléfono que no se pudieron leer y se descartaron (aviso en la campana).
+  int descartadas;
   DateTime? ultimaVentana; // última vez que se refrescó la ventana (una vez al día)
 }
 

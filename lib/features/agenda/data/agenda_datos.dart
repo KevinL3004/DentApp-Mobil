@@ -134,5 +134,6 @@ final alertasProvider = Provider<List<Alerta>>((ref) {
         ),
     ],
     clinica: d.clinica,
+    cambiosDescartados: a.estado().descartadas,
   );
 });

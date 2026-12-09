@@ -701,7 +701,21 @@ class SyncService implements Sincronizacion {
     try {
       await _enviarIncidente();
       _repararIlegibles();
-      final push = await empujar(forzar: forzar);
+      ResumenPush push;
+      try {
+        push = await empujar(forzar: forzar);
+      } on ApiFallo catch (f) {
+        if (f.tipo != FalloTipo.accesoDenegado) rethrow;
+        // Un 403 del lote suele ser un cambio de rol: el pull lo detecta (`rolDatos`) y rehace la
+        // carga inicial; por eso se deja correr. Las operaciones siguen pendientes (M-A).
+        try {
+          await descargar();
+        } on ApiFallo {
+          // el 403 es lo que se informa
+        }
+        ultimoFallo = f;
+        return false;
+      }
       if (push.huboFalloDeTransporte) return false;
       if (almacen.operaciones().isNotEmpty) return false;
       await descargar();
@@ -732,12 +746,14 @@ class SyncService implements Sincronizacion {
   void _repararIlegibles() {
     final claves = almacen.tomarIlegibles();
     if (claves.isEmpty) return;
+    var descartadas = 0;
     for (final k in claves) {
       final i = k.indexOf(':');
       if (i <= 0) continue;
       final tipo = k.substring(0, i), id = k.substring(i + 1);
       if (tipo == 'op') {
         almacen.quitarOperacion(id); // una operación que no se puede leer no se puede enviar
+        descartadas++; // y la persona debe enterarse: era un cambio suyo (M-B)
       } else if (tipo == 'conf') {
         almacen.quitarConflicto(id);
       } else if (Col.values.any((c) => c.name == tipo)) {
@@ -746,6 +762,15 @@ class SyncService implements Sincronizacion {
     }
     final est = almacen.estado();
     est.cursor = null;
+    est.descartadas += descartadas;
+    almacen.guardarEstado(est);
+  }
+
+  /// La persona ya vio el aviso de cambios descartados (al salir de la campana).
+  void limpiarAvisoDescartes() {
+    final est = almacen.estado();
+    if (est.descartadas == 0) return;
+    est.descartadas = 0;
     almacen.guardarEstado(est);
   }
 

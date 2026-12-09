@@ -20,6 +20,7 @@ enum TipoAlerta {
   avisarPaciente,
   posibleRepetido,
   horarioProvisional,
+  cambioDescartado,
 }
 
 class Alerta {
@@ -67,6 +68,7 @@ List<Alerta> calcularAlertas({
   required int conflictosSync,
   required List<({String id, String cita})> conflictosSyncDetalle,
   required ClinicaCfg clinica,
+  int cambiosDescartados = 0,
 }) {
   final nombres = {for (final p in pacientes) p.id: p.nombreCompleto};
   String quien(String id) => nombres[id] ?? 'Paciente';
@@ -81,6 +83,11 @@ List<Alerta> calcularAlertas({
   final out = <Alerta>[];
   final futuras = citas.where((c) => c.activa && c.fin.isAfter(ahora)).toList();
 
+  if (cambiosDescartados > 0) {
+    out.add(const Alerta(TipoAlerta.cambioDescartado, GrupoAlerta.avisos,
+        'Un cambio guardado en este teléfono no se pudo leer y se descartó',
+        'Revisa que lo último que hiciste esté en la agenda y repítelo si falta.', null));
+  }
   for (final k in conflictosSyncDetalle) {
     out.add(Alerta(TipoAlerta.cambioNoAplicado, GrupoAlerta.conflictos, 'Tu cambio no se pudo aplicar',
         '${k.cita}. Revisa qué hacer.', '/agenda/cambios/${k.id}'));

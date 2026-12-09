@@ -622,7 +622,9 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> corregirEstado(String id, {required String estadoNuevo, required String motivo}) {
+  /// Al pasar a CANCELADA hay que decir quién canceló (`canceladaPor`, contrato §5.2): si es la clínica
+  /// no hay cobro y el anticipo no cambia (igual que `cancelarCita`).
+  Future<ResultadoComando> corregirEstado(String id, {required String estadoNuevo, required String motivo, bool canceladaPorClinica = false}) {
     _exigirGestor();
     final c = _cita(id);
     return _ejecutar(
@@ -630,13 +632,18 @@ class AgendaComandos {
       col: Col.cita,
       entidadId: id,
       versionEsperada: c.version,
-      datos: {'estadoNuevo': estadoNuevo, 'motivo': motivo.trim()},
+      datos: {
+        'estadoNuevo': estadoNuevo,
+        'motivo': motivo.trim(),
+        if (estadoNuevo == 'CANCELADA') 'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
+      },
       cambios: (opId) {
         final r = <String, Doc?>{
           claveDoc(Col.cita, id): _sube(c.j, {
             'estado': estadoNuevo,
             'estadoCambiadoEn': _iso(_ahoraUtc),
             'correccionMotivo': motivo.trim(),
+            if (estadoNuevo == 'CANCELADA') 'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
           }),
         };
         // Salir de NO_ASISTIO o CANCELADA anula el cobro de cancelación pendiente (S8).
@@ -650,7 +657,15 @@ class AgendaComandos {
             }
           }
         }
-        if (estadoNuevo == 'NO_ASISTIO' || estadoNuevo == 'CANCELADA') _perderAnticipo(id, r);
+        // Entrar en CANCELADA (por el paciente) o NO_ASISTIO genera el cobro como el flujo normal.
+        if (estadoNuevo == 'NO_ASISTIO' || (estadoNuevo == 'CANCELADA' && !canceladaPorClinica)) {
+          final cid = cargoIdDe(opId);
+          r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
+            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
+            origen: estadoNuevo == 'NO_ASISTIO' ? 'NO_ASISTIO' : 'CANCELACION_PACIENTE', monto: _clinica.montoCancelacion,
+          );
+        }
+        if (estadoNuevo == 'NO_ASISTIO' || (estadoNuevo == 'CANCELADA' && !canceladaPorClinica)) _perderAnticipo(id, r);
         return r;
       },
     );
@@ -988,7 +1003,7 @@ class AgendaComandos {
       case 'CITA_AVISO':
         return avisarCita(id, medio: d['medio'] as String, sinConsentimientoWhatsapp: d['sinConsentimientoWhatsapp'] == true);
       case 'CITA_CORREGIR_ESTADO':
-        return corregirEstado(id, estadoNuevo: d['estadoNuevo'] as String, motivo: d['motivo'] as String);
+        return corregirEstado(id, estadoNuevo: d['estadoNuevo'] as String, motivo: d['motivo'] as String, canceladaPorClinica: d['canceladaPor'] == 'CLINICA');
       case 'CITA_REVALIDAR':
         return revalidarCita(id, sobrecupoMotivo: sobrecupo, confirmarFueraDeHorario: fuera);
     }

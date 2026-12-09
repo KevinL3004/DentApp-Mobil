@@ -201,6 +201,7 @@ Future<bool> hojaCancelar(BuildContext context, WidgetRef ref, Cita c, DatosAgen
 
 Future<bool> hojaCorregirEstado(BuildContext context, WidgetRef ref, Cita c) async {
   String? nuevo;
+  bool? clinica; // quién canceló, solo al pasar a CANCELADA
   final motivo = TextEditingController();
   String? error;
   final r = await hojaInferior<bool>(context, titulo: 'Corregir estado', cuerpo: (ctx) => StatefulBuilder(builder: (ctx, set) {
@@ -209,8 +210,9 @@ Future<bool> hojaCorregirEstado(BuildContext context, WidgetRef ref, Cita c) asy
           error: error,
           alGuardar: () async {
             if (nuevo == null) return set(() => error = 'Elige el estado nuevo.');
+            if (nuevo == 'CANCELADA' && clinica == null) return set(() => error = 'Elige quién canceló.');
             if (motivo.text.trim().isEmpty) return set(() => error = 'Escribe el motivo de la corrección.');
-            final ok = await ejecutarYAvisar(ctx, ref, () => ref.read(comandosProvider).corregirEstado(c.id, estadoNuevo: nuevo!, motivo: motivo.text),
+            final ok = await ejecutarYAvisar(ctx, ref, () => ref.read(comandosProvider).corregirEstado(c.id, estadoNuevo: nuevo!, motivo: motivo.text, canceladaPorClinica: clinica == true),
                 exito: 'Estado corregido.', alError: (t) => set(() => error = t));
             if (ok && ctx.mounted) Navigator.pop(ctx, true);
           },
@@ -219,6 +221,12 @@ Future<bool> hojaCorregirEstado(BuildContext context, WidgetRef ref, Cita c) asy
             for (final e in const ['AGENDADA', 'CONFIRMADA', 'ATENDIDA', 'NO_ASISTIO', 'CANCELADA'])
               if (e != c.estado)
                 ListTile(minVerticalPadding: 12, leading: Icon(nuevo == e ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: Text(estadoVisual(e).$2), onTap: () => set(() => nuevo = e)),
+            if (nuevo == 'CANCELADA') ...[
+              const Text('¿Quién canceló?'),
+              ListTile(minVerticalPadding: 12, leading: Icon(clinica == false ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('El paciente'), onTap: () => set(() => clinica = false)),
+              ListTile(minVerticalPadding: 12, leading: Icon(clinica == true ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('La clínica'), onTap: () => set(() => clinica = true)),
+              Text(clinica == true ? 'No se cobra cuando cancela la clínica y el anticipo no cambia.' : 'Se generará el cobro por cancelación.'),
+            ],
             TextField(controller: motivo, maxLength: 200, decoration: const InputDecoration(labelText: 'Motivo de la corrección (obligatorio)', helperText: 'Queda registrado para auditoría.')),
             if (c.estado == 'NO_ASISTIO' || c.estado == 'CANCELADA') const Text('El cobro pendiente de esta cita se anulará.'),
           ],

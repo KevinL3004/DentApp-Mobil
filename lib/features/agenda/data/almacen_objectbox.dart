@@ -377,6 +377,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
         ventanaHasta: _valor('ventanaHasta') == null ? null : DateTime.parse(_valor('ventanaHasta')!),
         rolDatos: _valor('rolDatos'),
         ultimaVentana: _valor('ultimaVentana') == null ? null : DateTime.parse(_valor('ultimaVentana')!),
+        descartadas: int.tryParse(_valor('descartadas') ?? '') ?? 0,
       );
 
   @override
@@ -386,6 +387,7 @@ class AlmacenObjectBox implements AlmacenAgenda {
     _poner('ventanaHasta', e.ventanaHasta?.toUtc().toIso8601String());
     _poner('rolDatos', e.rolDatos);
     _poner('ultimaVentana', e.ultimaVentana?.toUtc().toIso8601String());
+    _poner('descartadas', e.descartadas > 0 ? '${e.descartadas}' : null);
   }
 
   @override
