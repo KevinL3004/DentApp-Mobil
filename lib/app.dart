@@ -6,7 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/app_colors.dart';
+import 'features/agenda/data/agenda_providers.dart';
 import 'features/auth/auth_controller.dart';
+import 'features/bloqueo/bloqueo_controller.dart';
+import 'features/bloqueo/bloqueo_providers.dart';
 
 class DentApp extends ConsumerStatefulWidget {
   const DentApp({super.key});
@@ -21,7 +25,11 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Arranque: decide entre login y agenda (UX-2).
-    Future.microtask(() => ref.read(authControllerProvider.notifier).iniciar());
+    Future.microtask(() async {
+      await ref.read(bloqueoControllerProvider.notifier).iniciar(); // el bloqueo va antes (H-10)
+      await ref.read(authControllerProvider.notifier).iniciar();
+      ref.read(syncServiceProvider).iniciarPrimerPlano(); // pull cada 2 min en primer plano
+    });
   }
 
   @override
@@ -33,8 +41,25 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
   /// Al volver a primer plano se intenta renovar sin bloquear la UI (UX-2).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
+    // Capa opaca de marca mientras la app no está activa: tapa la vista previa en "recientes".
+    final cubierta = ref.read(cubiertaProvider.notifier);
+    switch (state) {
+      case AppLifecycleState.inactive:
+        cubierta.state = true;
+      case AppLifecycleState.paused:
+      case AppLifecycleState.hidden:
+        cubierta.state = true;
+        ref.read(bloqueoControllerProvider.notifier).alPausar();
+        ref.read(syncServiceProvider).detenerPrimerPlano();
+      case AppLifecycleState.resumed:
+        unawaited(ref.read(bloqueoControllerProvider.notifier).alReanudar().then((_) => cubierta.state = false));
+        unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
+        // Al volver a primer plano: sincroniza ya y reanuda el pull periódico.
+        final sync = ref.read(syncServiceProvider);
+        if (ref.read(authControllerProvider).autenticada) unawaited(sync.sincronizar());
+        sync.iniciarPrimerPlano();
+      case AppLifecycleState.detached:
+        break;
     }
   }
 
@@ -48,6 +73,33 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       locale: const Locale('es', 'GT'),
       supportedLocales: const [Locale('es', 'GT'), Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => Stack(
+        children: [
+          child ?? const SizedBox.shrink(),
+          if (ref.watch(cubiertaProvider)) const _CapaDeMarca(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Capa opaca (logo sobre el fondo de marca) que se pinta al pasar a segundo plano.
+class _CapaDeMarca extends StatelessWidget {
+  const _CapaDeMarca();
+
+  @override
+  Widget build(BuildContext context) {
+    const base = TextStyle(fontSize: 32, color: AppColors.ink, decoration: TextDecoration.none);
+    return Positioned.fill(
+      child: ColoredBox(
+        color: AppColors.background,
+        child: Center(
+          child: Text.rich(TextSpan(children: [
+            TextSpan(text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
+            TextSpan(text: 'App', style: base.copyWith(color: AppColors.primary)),
+          ])),
+        ),
+      ),
     );
   }
 }

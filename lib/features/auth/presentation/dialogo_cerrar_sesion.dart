@@ -72,6 +72,18 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
       ok = false;
     }
     if (!mounted) return;
+    // Un fallo solo del pull (nada que enviar) no impide cerrar: lo que importa es que no queden
+    // cambios sin enviar (S4).
+    if (!ok) {
+      int? quedan;
+      try {
+        quedan = await widget.sincronizacion.cambiosPendientes();
+      } catch (_) {
+        quedan = null;
+      }
+      if (!mounted) return;
+      if (quedan == 0) ok = true;
+    }
     if (!ok) {
       setState(() {
         _sincronizando = false;

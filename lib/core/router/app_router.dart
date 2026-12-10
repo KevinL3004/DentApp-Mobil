@@ -3,6 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/agenda/presentation/agenda_page.dart';
+import '../../features/agenda/presentation/alertas_page.dart';
+import '../../features/agenda/presentation/aviso_page.dart';
+import '../../features/agenda/presentation/bloqueo_page.dart';
+import '../../features/agenda/presentation/cita_detalle_page.dart';
+import '../../features/agenda/presentation/cita_form_page.dart';
+import '../../features/agenda/presentation/conflictos_pages.dart';
+import '../../features/agenda/presentation/pacientes_pages.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/mfa_flow.dart';
 import '../../features/auth/presentation/cambiar_password_page.dart';
@@ -10,6 +17,9 @@ import '../../features/auth/presentation/codigos_recuperacion_page.dart';
 import '../../features/auth/presentation/login_page.dart';
 import '../../features/auth/presentation/mfa_configurar_page.dart';
 import '../../features/auth/presentation/mfa_verificar_page.dart';
+import '../../features/bloqueo/bloqueo_controller.dart';
+import '../../features/bloqueo/presentation/bloqueo_page.dart';
+import '../../features/bloqueo/presentation/configurar_pin_page.dart';
 import '../../features/cuenta/presentation/cuenta_page.dart';
 import '../../features/cuenta/presentation/sesiones_page.dart';
 
@@ -17,8 +27,14 @@ const rutaCambiarPassword = '/cambiar-password-temporal';
 
 /// Decide a dónde ir según la sesión y el paso de MFA (UX-2: con sesión guardada
 /// se abre la agenda aunque no haya red; solo `SESION_INVALIDA` lleva a login).
-String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo) {
-  if (auth.estado == EstadoSesion.iniciando) return ruta == '/cargando' ? null : '/cargando';
+String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo, [BloqueoState? bloqueo]) {
+  // El bloqueo va antes que todo lo demás (también antes del chequeo del tope, sin red).
+  if (bloqueo != null && (auth.autenticada || auth.estado == EstadoSesion.iniciando)) {
+    if (bloqueo.estado == EstadoBloqueo.bloqueada) return ruta == '/bloqueo' ? null : '/bloqueo';
+  }
+  if (bloqueo?.estado == EstadoBloqueo.desconocido || auth.estado == EstadoSesion.iniciando) {
+    return ruta == '/cargando' ? null : '/cargando';
+  }
   if (!auth.autenticada) {
     switch (ruta) {
       case '/login':
@@ -34,6 +50,12 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo) {
         return '/login';
     }
   }
+  if (bloqueo != null) {
+    if (bloqueo.estado == EstadoBloqueo.configurarPin) {
+      return ruta == '/bloqueo/configurar' ? null : '/bloqueo/configurar';
+    }
+    if (ruta.startsWith('/bloqueo')) return '/agenda';
+  }
   if (auth.debeCambiarPassword) return ruta == rutaCambiarPassword ? null : rutaCambiarPassword;
   const soloSinSesion = ['/login', '/cargando', rutaCambiarPassword];
   if (soloSinSesion.contains(ruta) || ruta.startsWith('/mfa/')) return '/agenda';
@@ -44,6 +66,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final cambios = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (_, __) => cambios.value++);
   ref.listen(mfaFlowProvider, (_, __) => cambios.value++);
+  ref.listen(bloqueoControllerProvider, (_, __) => cambios.value++);
   ref.onDispose(cambios.dispose);
 
   final router = GoRouter(
@@ -53,6 +76,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       state.matchedLocation,
       ref.read(authControllerProvider),
       ref.read(mfaFlowProvider),
+      ref.read(bloqueoControllerProvider),
     ),
     routes: [
       GoRoute(path: '/cargando', builder: (_, __) => const _Cargando()),
@@ -64,7 +88,46 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: rutaCambiarPassword,
         builder: (_, __) => const CambiarPasswordPage(obligatorio: true),
       ),
-      GoRoute(path: '/agenda', builder: (_, __) => const AgendaPage()),
+      GoRoute(path: '/bloqueo', builder: (_, __) => const DesbloqueoPage()),
+      GoRoute(path: '/bloqueo/configurar', builder: (_, __) => const ConfigurarPinPage()),
+      GoRoute(
+        path: '/agenda',
+        builder: (_, __) => const AgendaPage(),
+        routes: [
+          GoRoute(path: 'buscar', builder: (_, st) => BuscadorPage(elegir: st.uri.queryParameters['modo'] == 'elegir')),
+          GoRoute(path: 'alertas', builder: (_, __) => const AlertasPage()),
+          GoRoute(
+            path: 'citas/nueva',
+            builder: (_, st) => CitaFormPage(
+              modo: ModoCita.nueva,
+              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')?.toUtc(),
+              doctorId: st.uri.queryParameters['doctor'],
+              fecha: fechaDeParametro(st.uri.queryParameters['fecha']),
+              pacienteId: st.uri.queryParameters['pacienteId'],
+            ),
+          ),
+          GoRoute(path: 'citas/:id', builder: (_, st) => CitaDetallePage(citaId: st.pathParameters['id']!), routes: [
+            GoRoute(path: 'editar', builder: (_, st) => CitaFormPage(modo: ModoCita.editar, citaId: st.pathParameters['id'])),
+            GoRoute(path: 'reprogramar', builder: (_, st) => CitaFormPage(modo: ModoCita.reprogramar, citaId: st.pathParameters['id'])),
+            GoRoute(path: 'conflicto', builder: (_, st) => ConflictoCitaPage(citaId: st.pathParameters['id']!)),
+            GoRoute(path: 'avisar', builder: (_, st) => AvisarPage(citaId: st.pathParameters['id']!)),
+          ]),
+          GoRoute(path: 'cambios/:id', builder: (_, st) => ConflictoSyncPage(conflictoId: st.pathParameters['id']!)),
+          GoRoute(
+            path: 'bloqueos/nuevo',
+            builder: (_, st) => BloqueoPage(
+              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')?.toUtc(),
+              fin: DateTime.tryParse(st.uri.queryParameters['fin'] ?? '')?.toUtc(),
+              fecha: fechaDeParametro(st.uri.queryParameters['fecha']),
+            ),
+          ),
+          GoRoute(path: 'bloqueos/:id', builder: (_, st) => BloqueoPage(bloqueoId: st.pathParameters['id'])),
+        ],
+      ),
+      GoRoute(path: '/pacientes/nuevo', builder: (_, __) => const PacienteFormPage()),
+      GoRoute(path: '/pacientes/:id', builder: (_, st) => FichaPacientePage(pacienteId: st.pathParameters['id']!), routes: [
+        GoRoute(path: 'editar', builder: (_, st) => PacienteFormPage(pacienteId: st.pathParameters['id'])),
+      ]),
       GoRoute(path: '/cuenta', builder: (_, __) => const CuentaPage()),
       GoRoute(
         path: '/cuenta/password',

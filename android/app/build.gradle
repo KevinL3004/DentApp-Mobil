@@ -26,7 +26,7 @@ if (flutterVersionName == null) {
 android {
     namespace = "com.dentapp.dentapp_mobile"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    ndkVersion = "30.0.14904198" // los plugins nuevos (local_auth, url_launcher) piden NDK >= 25; es el instalado
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8

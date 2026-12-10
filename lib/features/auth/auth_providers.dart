@@ -6,6 +6,7 @@ import '../../core/db/local_db.dart';
 import '../../core/network/api_client.dart';
 import '../../core/network/auth_interceptor.dart';
 import '../../core/storage/secure_storage.dart';
+import '../agenda/data/agenda_providers.dart';
 import 'data/auth_repository.dart';
 import 'data/sesion_manager.dart';
 import 'data/token_store.dart';
@@ -18,10 +19,13 @@ final httpAdapterProvider = Provider<HttpClientAdapter?>((_) => null);
 /// Se sobrescribe en `main.dart` con la base ya abierta.
 final localDbProvider = Provider<LocalDb>((_) => throw UnimplementedError('localDbProvider'));
 
-final datosLocalesProvider =
-    Provider<DatosLocales>((ref) => DatosLocalesObjectBox(ref.watch(localDbProvider)));
+final datosLocalesProvider = Provider<DatosLocales>((ref) {
+  final sync = ref.watch(syncServiceProvider);
+  return DatosLocalesObjectBox(ref.watch(localDbProvider), antesDeBorrar: sync.detener, despuesDeBorrar: sync.reanudar);
+});
 
-final sincronizacionProvider = Provider<Sincronizacion>((_) => const SincronizacionSinPendientes());
+/// La sincronización real de la agenda (las pruebas de auth la sustituyen por un doble).
+final sincronizacionProvider = Provider<Sincronizacion>((ref) => ref.watch(syncServiceProvider));
 
 /// Reloj inyectable (pruebas del tope sin red).
 final relojProvider = Provider<DateTime Function()>((_) => DateTime.now);

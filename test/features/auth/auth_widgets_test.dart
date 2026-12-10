@@ -1,5 +1,6 @@
 import 'package:dentapp_mobile/app.dart';
 import 'package:dentapp_mobile/core/router/app_router.dart';
+import 'package:dentapp_mobile/features/agenda/presentation/agenda_page.dart';
 import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:dentapp_mobile/features/auth/domain/textos.dart';
 import 'package:dentapp_mobile/features/auth/mfa_flow.dart';
@@ -225,7 +226,8 @@ void main() {
       await tester.enterText(campo('Repite la contraseña nueva'), 'una frase muy larga y propia');
       await tester.tap(boton('Guardar contraseña'));
       await tester.pumpAndSettle();
-      expect(env.adapter.peticiones.last.data,
+      // Al abrir la agenda arranca la sincronización: se busca la última petición de contraseña.
+      expect(env.adapter.peticiones.lastWhere((p) => p.path == '/auth/password').data,
           {'actual': 'Temporal-12345', 'nueva': 'una frase muy larga y propia'});
       expect(find.text('Agenda'), findsOneWidget);
     });
@@ -406,7 +408,7 @@ void main() {
       env.sesionGuardada();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.byType(AgendaPage), findsOneWidget);
       expect(find.textContaining('Sin conexión'), findsOneWidget);
     });
 
@@ -433,11 +435,11 @@ void main() {
       // Mientras se decide: spinner y texto de estado, nada de agenda ni de login.
       expect(find.text('Comprobando la conexión…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Aquí verás tus citas.'), findsNothing);
+      expect(find.byType(AgendaPage), findsNothing);
       expect(find.text('Agenda'), findsNothing);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
-      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.byType(AgendaPage), findsOneWidget);
     });
 
     testWidgets('M5: con el tope vigente la agenda se abre sin pantalla de comprobación', (tester) async {
@@ -445,7 +447,7 @@ void main() {
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
       expect(find.text('Comprobando la conexión…'), findsNothing);
-      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.byType(AgendaPage), findsOneWidget);
     });
 
     testWidgets('tope: 49 h sin red muestra login con el aviso; 47 h abre la agenda', (tester) async {
@@ -461,7 +463,7 @@ void main() {
       env.sesionGuardada(hace: const Duration(hours: 47));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.byType(AgendaPage), findsOneWidget);
       expect(find.textContaining('Sin conexión'), findsOneWidget);
     });
 
@@ -469,7 +471,7 @@ void main() {
       env.sesionGuardada(hace: const Duration(hours: 1));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.text('Aquí verás tus citas.'), findsOneWidget);
+      expect(find.byType(AgendaPage), findsOneWidget);
       env.ahora = env.ahora.add(const Duration(hours: 49));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -565,6 +567,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('No se pudieron enviar los cambios'), findsOneWidget);
       expect(env.datos.borrados, 0);
+    });
+
+    testWidgets('S4: si solo falló el pull y ya no quedan cambios sin enviar, deja cerrar', (tester) async {
+      env.sync
+        ..pendientes = 2
+        ..sincronizaOk = false
+        ..alSincronizar = () => env.sync.pendientes = 0; // el push sí salió; falló solo la descarga
+      await irACerrar(tester);
+      await tester.tap(find.text('Esperar y sincronizar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No se pudieron enviar los cambios'), findsNothing);
+      expect(find.text('¿Cerrar sesión?'), findsOneWidget);
     });
 
     testWidgets('cancelar no cierra la sesión', (tester) async {

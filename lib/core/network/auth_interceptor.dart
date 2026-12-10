@@ -16,11 +16,14 @@ class AuthInterceptor extends Interceptor {
 
   static const _rutasPublicas = ['/auth/login', '/auth/mfa/', '/auth/refresh'];
   static const _extraReintentado = 'reintentado';
+  static const _extraGeneracion = 'generacionSesion';
 
   bool _esPublica(String path) => _rutasPublicas.any(path.startsWith);
 
   @override
   Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+    // Generación de la sesión con la que sale la petición: una respuesta tardía de otra sesión no actúa.
+    options.extra.putIfAbsent(_extraGeneracion, () => sesiones.generacion);
     if (!_esPublica(options.path)) {
       final token = await store.accessToken();
       if (token != null) options.headers['Authorization'] = 'Bearer $token';
@@ -31,6 +34,12 @@ class AuthInterceptor extends Interceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final req = err.requestOptions;
+    if (err.response?.statusCode == 401 && ApiFallo.desde(err).tipo == FalloTipo.cuentaDesactivada) {
+      // Baja de la cuenta: borrado local inmediato, sin renovar ni reintentar (H-10). Solo si la
+      // petición salió con la sesión vigente (B4): si entre tanto cambió la sesión, se ignora.
+      if (req.extra[_extraGeneracion] == sesiones.generacion) sesiones.onCuentaDesactivada?.call();
+      return handler.next(err);
+    }
     final esSesionInvalida = err.response?.statusCode == 401 &&
         ApiFallo.desde(err).tipo == FalloTipo.sesionInvalida;
     if (!esSesionInvalida ||

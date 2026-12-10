@@ -9,18 +9,29 @@ abstract class DatosLocales {
 }
 
 class DatosLocalesObjectBox implements DatosLocales {
-  DatosLocalesObjectBox(this._db);
+  DatosLocalesObjectBox(this._db, {this.antesDeBorrar, this.despuesDeBorrar});
 
   final LocalDb _db;
 
+  /// Se llama antes de borrar: detiene y espera la sincronización en vuelo (I5).
+  final Future<void> Function()? antesDeBorrar;
+  final void Function()? despuesDeBorrar;
+
   @override
-  Future<void> borrarTodo() async => _db.borrarTodo();
+  Future<void> borrarTodo() async {
+    await antesDeBorrar?.call();
+    try {
+      await _db.borrarTodo();
+    } finally {
+      despuesDeBorrar?.call();
+    }
+  }
 
   @override
   Future<bool> hayDatos() async => _db.hayDatos();
 }
 
-/// Punto de extensión con la sincronización (aún no existe: llegará con la Agenda).
+/// Sincronización de la agenda (la implementación real vive en `features/agenda/data`).
 abstract class Sincronizacion {
   /// Cambios guardados solo en el teléfono. `null` si no se puede saber.
   Future<int?> cambiosPendientes();
@@ -29,7 +40,7 @@ abstract class Sincronizacion {
   Future<bool> sincronizar();
 }
 
-/// Mientras no haya entidades sincronizables, no hay nada pendiente.
+/// Sin agenda (o en pruebas de auth): no hay nada pendiente.
 class SincronizacionSinPendientes implements Sincronizacion {
   const SincronizacionSinPendientes();
 

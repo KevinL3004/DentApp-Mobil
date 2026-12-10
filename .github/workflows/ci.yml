@@ -20,4 +20,10 @@ jobs:
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
       - run: flutter analyze
+      # Librería nativa de ObjectBox para Linux (script oficial de objectbox-dart fijado al commit de la etiqueta v4.0.3,
+      # igual que el paquete). Sin ella, las pruebas de integración de test/integracion fallan en CI.
+      - name: Instalar libobjectbox (4.0.3)
+        run: bash <(curl -fsSL https://raw.githubusercontent.com/objectbox/objectbox-dart/b7a47fc9146f4e2b5bfd0c4b8b0db78de92e9023/install.sh) --quiet
       - run: flutter test
+        env:
+          CI: 'true'

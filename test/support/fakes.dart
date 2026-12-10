@@ -4,9 +4,13 @@ import 'dart:typed_data';
 
 import 'package:dentapp_mobile/core/db/datos_locales.dart';
 import 'package:dentapp_mobile/core/storage/secure_storage.dart';
+import 'package:dentapp_mobile/features/agenda/data/agenda_providers.dart';
 import 'package:dentapp_mobile/features/auth/auth_providers.dart';
+import 'package:dentapp_mobile/features/bloqueo/bloqueo_controller.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'almacen_memoria.dart';
 
 typedef Manejador = FutureOr<ResponseBody> Function(RequestOptions o);
 
@@ -80,12 +84,16 @@ class FakeAlmacen implements AlmacenSeguro {
 
 class FakeDatosLocales implements DatosLocales {
   int borrados = 0;
+
+  /// Efecto del borrado en otros dobles (p. ej. vaciar el almacén en memoria).
+  void Function()? alBorrar;
   bool hay = false;
   bool falla = false;
   @override
   Future<void> borrarTodo() async {
     if (falla) throw StateError('no se pudo borrar');
     borrados++;
+    alBorrar?.call();
     hay = false;
   }
 
@@ -99,27 +107,32 @@ class FakeSincronizacion implements Sincronizacion {
   bool sincronizaOk;
   int sincronizaciones = 0;
 
+  /// Efecto lateral de sincronizar (p. ej. enviar los cambios aunque el pull falle).
+  void Function()? alSincronizar;
+
   @override
   Future<int?> cambiosPendientes() async => pendientes;
 
   @override
   Future<bool> sincronizar() async {
     sincronizaciones++;
+    alSincronizar?.call();
     if (sincronizaOk) pendientes = 0;
     return sincronizaOk;
   }
 }
 
-Map<String, dynamic> usuarioJson({String id = 'u1', bool debeCambiar = false}) => {
+Map<String, dynamic> usuarioJson({String id = 'u1', bool debeCambiar = false, String rol = 'ASISTENTE'}) => {
       'id': id,
       'nombre': 'Ana Pérez',
       'correo': 'ana@clinica.gt',
-      'rol': 'ASISTENTE',
+      'rol': rol,
       'clinicaId': 'c1',
       'debeCambiarPassword': debeCambiar,
     };
 
 Map<String, dynamic> sesionJson({
+  String rol = 'ASISTENTE',
   String access = 'access-1',
   String refresh = 'refresh-1',
   String id = 'u1',
@@ -129,7 +142,7 @@ Map<String, dynamic> sesionJson({
       'accessToken': access,
       'accessExpiraEn': '2030-01-01T00:00:00.000Z',
       'refreshToken': refresh,
-      'usuario': usuarioJson(id: id, debeCambiar: debeCambiar),
+      'usuario': usuarioJson(id: id, debeCambiar: debeCambiar, rol: rol),
     };
 
 Map<String, dynamic> errorJson(int status, String codigo) =>
@@ -137,8 +150,10 @@ Map<String, dynamic> errorJson(int status, String codigo) =>
 
 /// Todo lo que las pruebas necesitan para armar un contenedor de Riverpod.
 class Entorno {
-  Entorno({FakeSincronizacion? sync})
-      : sync = sync ?? FakeSincronizacion();
+  Entorno({FakeSincronizacion? sync, this.bloqueoReal = false}) : sync = sync ?? FakeSincronizacion();
+
+  /// `true` para probar el bloqueo con PIN; por defecto la app arranca desbloqueada.
+  final bool bloqueoReal;
 
   /// Hora simulada; las pruebas del tope sin red la adelantan.
   DateTime ahora = DateTime.utc(2026, 12, 2, 12);
@@ -148,12 +163,17 @@ class Entorno {
   final datos = FakeDatosLocales();
   final FakeSincronizacion sync;
 
+  /// Réplica local de la agenda (en memoria).
+  final almacenAgenda = AlmacenMemoria();
+
   List<Override> get overrides => [
         httpAdapterProvider.overrideWithValue(adapter),
         almacenSeguroProvider.overrideWithValue(almacen),
         datosLocalesProvider.overrideWithValue(datos),
         sincronizacionProvider.overrideWithValue(sync),
         relojProvider.overrideWithValue(() => ahora),
+        if (!bloqueoReal) bloqueoControllerProvider.overrideWith(BloqueoAbierto.new),
+        almacenAgendaProvider.overrideWithValue(almacenAgenda),
       ];
 
   ProviderContainer contenedor() {
@@ -167,13 +187,24 @@ class Entorno {
     String refresh = 'refresh-viejo',
     String id = 'u1',
     Duration? hace = const Duration(hours: 1),
+    String rol = 'ASISTENTE',
   }) {
     if (hace != null) {
       almacen.datos['ultima_renovacion'] = ahora.subtract(hace).toIso8601String();
     }
     almacen.datos['access_token'] = access;
     almacen.datos['refresh_token'] = refresh;
-    almacen.datos['usuario'] = jsonEncode(usuarioJson(id: id));
+    almacen.datos['usuario'] = jsonEncode(usuarioJson(id: id, rol: rol));
     almacen.datos['dueno_datos_id'] = id;
   }
+}
+
+/// Bloqueo siempre abierto: las pruebas de auth no ejercitan el PIN.
+class BloqueoAbierto extends BloqueoController {
+  @override
+  BloqueoState build() => const BloqueoState(EstadoBloqueo.desbloqueada);
+  @override
+  Future<void> iniciar() async {}
+  @override
+  Future<void> sesionIniciada() async {}
 }

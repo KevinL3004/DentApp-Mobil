@@ -21,6 +21,10 @@ class SesionManager {
   /// Se llama cuando el servidor confirma que la sesión ya no sirve.
   void Function()? onSesionPerdida;
 
+  /// El servidor dio de baja la cuenta (401 `CUENTA_DESACTIVADA`, H-10): borrar llave,
+  /// base local y tokens, sin enviar pendientes.
+  void Function()? onCuentaDesactivada;
+
   /// Se llama tras una renovación exitosa (ya persistida y vigente).
   void Function(SesionIniciada)? onRenovada;
 
@@ -86,6 +90,10 @@ class SesionManager {
         if (fallo.tipo == FalloTipo.refreshConcurrente) {
           if (intento == 0 && gen == _generacion) continue;
           throw fallo; // fallo no fatal: tokens intactos
+        }
+        if (fallo.tipo == FalloTipo.cuentaDesactivada && gen == _generacion) {
+          onCuentaDesactivada?.call();
+          throw fallo;
         }
         if (fallo.tipo == FalloTipo.sesionInvalida && gen == _generacion) {
           // UX-3: se borran los tokens, no los datos locales.

@@ -47,3 +47,10 @@ Se subió desde la plantilla de Flutter 3.22 (AGP 7.3 / Gradle 7.6) porque Gradl
 - Android: `usesCleartextTraffic=false` (http solo en debug hacia el emulador), `FLAG_SECURE` en las pantallas de clave del MFA y códigos de recuperación.
 - Base ObjectBox en Application Support; el marcador de primera ejecución descarta tokens heredados tras una reinstalación.
 - Pendiente: bloqueo con biometría/PIN, bloqueo de capturas en iOS, exclusión de la base del respaldo de iOS y cifrado de ObjectBox (ver nota en el README raíz).
+
+## Agenda (Fase 1a)
+Pantalla principal sin red: calendario Mes / 2 semanas / Semana, lista del día con espacios libres, buscador, alta rápida, citas, cobros, campana, aviso por WhatsApp o llamada, bloqueo rápido y bloqueo de la app con PIN o biometría. Diseño en `CLAUDE.md`.
+- Paquetes nuevos con versión exacta: `uuid` 4.5.3, `url_launcher` 6.3.1, `table_calendar` 3.1.3, `pointycastle` 3.9.1, `timezone` 0.10.1, `local_auth` 2.3.0.
+- Los casos compartidos de espacios libres están en `docs/agenda/espacios-casos.json`.
+- Pruebas: `flutter test` (sin API real: dio simulado y almacén en memoria). La base ObjectBox real se prueba en un dispositivo o emulador.
+- Android: `ndkVersion` fijo en `android/app/build.gradle`; `flutter build apk --debug` compila con Flutter 3.22.3.
