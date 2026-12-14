@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../auth/presentation/widgets/auth_widgets.dart';
+import '../../auth/auth_providers.dart' show relojProvider;
 import '../bloqueo_controller.dart';
 
 /// Pantalla de desbloqueo (§14.1-2): biometría opcional y PIN de respaldo.
@@ -53,7 +54,7 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(bloqueoControllerProvider);
-    final espera = s.esperaHasta == null ? Duration.zero : s.esperaHasta!.difference(DateTime.now());
+    final espera = s.esperaHasta == null ? Duration.zero : s.esperaHasta!.difference(ref.read(relojProvider)());
     final enEspera = espera > Duration.zero;
     return AuthScaffold(
       children: [

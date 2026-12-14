@@ -130,7 +130,7 @@ class _TarjetaSesion extends ConsumerWidget {
           Text(nombre),
           if (sesion.ip != null) Text('Dirección IP: ${sesion.ip}'),
           Text('Inició: ${fmt.format(sesion.creadoEn.toLocal())}'),
-          if (actividad != null) Text('Última actividad: ${haceCuanto(actividad, DateTime.now())}'),
+          if (actividad != null) Text('Última actividad: ${haceCuanto(actividad, ref.read(relojProvider)())}'),
           if (!sesion.actual)
             Align(
               alignment: Alignment.centerRight,

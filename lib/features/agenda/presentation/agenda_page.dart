@@ -33,7 +33,9 @@ class AgendaPage extends ConsumerStatefulWidget {
 
 class _AgendaPageState extends ConsumerState<AgendaPage> {
   CalendarFormat _formato = CalendarFormat.week; // por defecto Semana (UA-1)
-  DateTime _enfocado = DateTime.now();
+  /// Día enfocado del calendario. Sale del reloj inyectado (`relojProvider`) y de la zona de la
+  /// clínica, nunca de `DateTime.now()` (las pruebas y "hoy" deben ser deterministas).
+  late DateTime _enfocado;
   DateTime? _seleccionado;
   String? _doctor; // null = Todos
   bool _doctorInicializado = false;
@@ -42,6 +44,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   @override
   void initState() {
     super.initState();
+    _enfocado = _hoyLocal();
     _cargarVista();
     // Sincroniza al abrir y refresca la hora de referencia cada minuto.
     Future.microtask(() => unawaited(ref.read(syncServiceProvider).sincronizar()));
@@ -69,6 +72,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       await ref.read(almacenSeguroProvider).write(_claveVista, f.name);
     } catch (_) {}
   }
+
+  DateTime _hoyLocal() => ref.read(datosAgendaProvider).zona.fechaLocal(ref.read(relojProvider)().toUtc());
 
   DateTime _soloFecha(DateTime d) => DateTime.utc(d.year, d.month, d.day);
 
@@ -188,7 +193,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       ),
       TextButton(
         onPressed: () => setState(() {
-          _enfocado = DateTime.now();
+          _enfocado = hoy;
           _seleccionado = hoy;
         }),
         child: const Text('Hoy'),
