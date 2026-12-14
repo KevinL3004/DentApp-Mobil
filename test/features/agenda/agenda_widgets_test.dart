@@ -38,12 +38,12 @@ void sembrar(Entorno env) {
   });
 }
 
-Future<void> abrir(WidgetTester tester, Entorno env, {String rol = 'ASISTENTE', String? ruta}) async {
+Future<void> abrir(WidgetTester tester, Entorno env, {String rol = 'ASISTENTE', String? ruta, DateTime? ahora}) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const SizedBox());
-  env.ahora = DateTime.utc(2026, 12, 10, 14);
+  env.ahora = ahora ?? DateTime.utc(2026, 12, 10, 14);
   env.sesionGuardada(rol: rol);
   sembrar(env);
   env.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson(rol: rol));
@@ -83,6 +83,16 @@ void main() {
       final etiqueta = tester.getSemantics(resumen).label;
       expect(etiqueta, contains('jueves 10 de diciembre, hoy, 1 cita, quedan espacios libres'));
       expect(etiqueta, contains('sábado 12 de diciembre, sin citas, cerrado'));
+      handle.dispose();
+    });
+
+    testWidgets('"hoy" sale del reloj inyectado, no del real: en otro día el calendario y el resumen cambian', (tester) async {
+      await abrir(tester, env, ahora: DateTime.utc(2027, 3, 3, 15)); // miércoles
+      final handle = tester.ensureSemantics();
+      final etiqueta = tester.getSemantics(find.bySemanticsLabel(RegExp(r'Ocupación de los días de la semana'))).label;
+      expect(etiqueta, contains('miércoles 3 de marzo, hoy, sin citas'));
+      expect(etiqueta, isNot(contains('10 de diciembre')));
+      expect(find.textContaining('miércoles 3 de marzo'), findsWidgets);
       handle.dispose();
     });
 
