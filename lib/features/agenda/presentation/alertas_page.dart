@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/estado_vista.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -82,14 +84,7 @@ class _ContenidoAlertas extends ConsumerWidget {
                   : 'Primer espacio libre: ${hora12(d.zona.local(r.primerLibre!.inicio))} (${d.nombreDoctor(r.primerLibre!.doctorId)})'),
         ]),
         if (alertas.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Column(children: [
-              Icon(Icons.check_circle_outline, size: 48, color: AppColors.primary),
-              SizedBox(height: 8),
-              Text('No tienes alertas. Todo al día.'),
-            ]),
-          ),
+          const EstadoVista.vacio(mensaje: 'No tienes alertas. Todo al día.', icono: Icons.check_circle_outline),
         for (final g in GrupoAlerta.values)
           if (alertas.any((a) => a.grupo == g)) ...[
             Padding(padding: const EdgeInsets.only(top: 8, bottom: 4), child: Semantics(header: true, child: Text(grupos[g]!, style: Theme.of(context).textTheme.titleMedium))),
@@ -100,9 +95,9 @@ class _ContenidoAlertas extends ConsumerWidget {
                 excludeSemantics: true,
                 child: ListTile(
                   minVerticalPadding: 12,
-                  leading: Icon(_icono(a.tipo), color: g == GrupoAlerta.conflictos ? AppColors.alert : AppColors.primary),
+                  leading: Icon(_icono(a.tipo), color: g == GrupoAlerta.conflictos ? context.dc.warning : context.dc.primary),
                   title: Text(a.titulo, style: const TextStyle(fontWeight: FontWeight.w500)),
-                  subtitle: Text(a.subtitulo, style: const TextStyle(color: AppColors.inkMuted)),
+                  subtitle: Text(a.subtitulo, style: TextStyle(color: context.dc.textMuted)),
                   trailing: a.ruta == null ? null : const Icon(Icons.chevron_right),
                   onTap: a.ruta == null ? null : () => context.push(a.ruta!),
                 ),

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/widgets/estado_vista.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -7,7 +9,6 @@ import '../../auth/auth_providers.dart';
 import '../../auth/domain/modelos.dart';
 import '../../auth/domain/textos.dart';
 import '../../auth/presentation/dialogo_cerrar_sesion.dart';
-import '../../auth/presentation/widgets/auth_widgets.dart';
 
 final sesionesProvider = FutureProvider.autoDispose<List<SesionInfo>>((ref) async {
   try {
@@ -47,7 +48,15 @@ class _SesionesPageState extends ConsumerState<SesionesPage> {
         content: const Text('Quien la esté usando tendrá que iniciar sesión de nuevo.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Cerrar sesión')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(96, 48),
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Cerrar sesión'),
+          ),
         ],
       ),
     );
@@ -67,21 +76,10 @@ class _SesionesPageState extends ConsumerState<SesionesPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Mis sesiones')),
       body: sesiones.when(
-        loading: () => Semantics(
-          liveRegion: true,
-          label: 'Cargando…',
-          child: const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator()),
-        ),
-        error: (e, _) => Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            BannerMensaje(Textos.fallo(e is ApiFallo ? e.tipo : FalloTipo.desconocido), tipo: TipoBanner.error),
-            const SizedBox(height: 8),
-            FilledButton.tonal(
-              onPressed: () => ref.invalidate(sesionesProvider),
-              child: const Text('Reintentar'),
-            ),
-          ]),
+        loading: () => const EstadoVista.cargando(),
+        error: (e, _) => EstadoVista.error(
+          mensaje: Textos.fallo(e is ApiFallo ? e.tipo : FalloTipo.desconocido),
+          alAccion: () => ref.invalidate(sesionesProvider),
         ),
         data: (lista) => ListView(
           padding: const EdgeInsets.all(16),

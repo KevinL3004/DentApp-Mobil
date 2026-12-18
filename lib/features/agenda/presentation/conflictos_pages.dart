@@ -88,7 +88,7 @@ class ConflictoSyncPage extends ConsumerWidget {
         const SizedBox(height: 12),
         TarjetaSeccion(titulo: 'Tu cambio', children: [
           for (final l in tuCambio.take(8)) Text(l),
-          if (c.tuCambio.length > 1) Text('Tu cambio y ${c.tuCambio.length - 1} más sobre esta cita.', style: const TextStyle(color: AppColors.inkMuted)),
+          if (c.tuCambio.length > 1) Text('Tu cambio y ${c.tuCambio.length - 1} más sobre esta cita.', style: TextStyle(color: context.dc.textMuted)),
         ]),
         if (actual.isNotEmpty) TarjetaSeccion(titulo: 'Lo que quedó guardado', children: [for (final l in actual) Text(l)]),
         const SizedBox(height: 8),

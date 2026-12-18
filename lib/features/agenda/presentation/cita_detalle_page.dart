@@ -112,7 +112,7 @@ class CitaDetallePage extends ConsumerWidget {
         TarjetaSeccion(titulo: 'Paciente', children: [
           InkWell(
             onTap: () => context.push('/pacientes/${cita.pacienteId}'),
-            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(paciente?.nombreCompleto ?? 'Paciente', style: const TextStyle(fontSize: 18, color: AppColors.primary))),
+            child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(paciente?.nombreCompleto ?? 'Paciente', style: TextStyle(fontSize: 18, color: context.dc.primary))),
           ),
           if (paciente != null) Text(telefonoCompleto(paciente.telefono)),
           if (paciente?.esNuevo == true) const Padding(padding: EdgeInsets.only(top: 4), child: ChipAgenda('Paciente nuevo', Icons.fiber_new)),
@@ -144,7 +144,8 @@ class CitaDetallePage extends ConsumerWidget {
 
   List<Widget> _botones(BuildContext context, WidgetRef ref, Cita c, AccionesCita a, Rol rol, DatosAgenda d, Future<void> Function() atender) {
     final w = <Widget>[];
-    void primario(String t, VoidCallback f) => w.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: FilledButton(onPressed: f, child: Text(t))));
+    var rellenos = 0; // una sola acción rellena por pantalla; las demás, outline
+    void primario(String t, VoidCallback f) => w.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: rellenos++ == 0 ? FilledButton(onPressed: f, child: Text(t)) : OutlinedButton(onPressed: f, child: Text(t))));
     void secundario(String t, VoidCallback f) => w.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: f, child: Text(t))));
     if (a.puede(Accion.confirmar)) primario('Confirmar cita', () => hojaConfirmarCita(context, ref, c));
     if (a.puede(Accion.atender)) primario('Marcar como atendida', atender);
@@ -161,12 +162,12 @@ class CitaDetallePage extends ConsumerWidget {
       });
     }
     if (c.activa) {
-      if (a.atenderDesde != null) w.add(Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('Podrás marcarla como atendida desde las ${hora12(d.zona.local(a.atenderDesde!))}', style: const TextStyle(color: AppColors.inkMuted))));
-      if (a.noAsistioDesde != null) w.add(Text('Podrás marcar «No asistió» desde las ${hora12(d.zona.local(a.noAsistioDesde!))}', style: const TextStyle(color: AppColors.inkMuted)));
+      if (a.atenderDesde != null) w.add(Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('Podrás marcarla como atendida desde las ${hora12(d.zona.local(a.atenderDesde!))}', style: TextStyle(color: context.dc.textMuted))));
+      if (a.noAsistioDesde != null) w.add(Text('Podrás marcar «No asistió» desde las ${hora12(d.zona.local(a.noAsistioDesde!))}', style: TextStyle(color: context.dc.textMuted)));
     } else {
       primario('Agendar nueva cita', () => context.push('/agenda/citas/nueva?pacienteId=${c.pacienteId}'));
       if (a.puede(Accion.corregirEstado)) secundario('Corregir estado', () => hojaCorregirEstado(context, ref, c));
-      w.add(const Text('Esta cita ya terminó. Para cambiarla, agenda una nueva.', style: TextStyle(color: AppColors.inkMuted)));
+      w.add(Text('Esta cita ya terminó. Para cambiarla, agenda una nueva.', style: TextStyle(color: context.dc.textMuted)));
     }
     return w;
   }
@@ -183,16 +184,16 @@ class _TarjetaAviso extends ConsumerWidget {
       final en = cita.avisoEn == null ? '' : ' el ${fechaCorta(d.zona.local(cita.avisoEn!))} a las ${hora12(d.zona.local(cita.avisoEn!))}';
       return Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: Row(children: [const Icon(Icons.check_circle_outline, color: AppColors.primary), const SizedBox(width: 8), Expanded(child: Text('Paciente avisado por $medio$en.'))]),
+        child: Row(children: [Icon(Icons.check_circle_outline, color: context.dc.primary), const SizedBox(width: 8), Expanded(child: Text('Paciente avisado por $medio$en.'))]),
       );
     }
     final texto = cita.avisoMotivo == 'REPROGRAMACION' ? 'Falta avisar al paciente que se movió su cita.' : 'Falta avisar al paciente que se canceló su cita.';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [const Icon(Icons.warning_amber, color: AppColors.alert), const SizedBox(width: 8), Expanded(child: Text(texto))]),
+        Row(children: [Icon(Icons.warning_amber, color: context.dc.warning), const SizedBox(width: 8), Expanded(child: Text(texto))]),
         const SizedBox(height: 8),
-        FilledButton.icon(onPressed: () => context.push('/agenda/citas/${cita.id}/avisar'), icon: const Icon(Icons.chat), label: const Text('Avisar al paciente')),
+        OutlinedButton.icon(onPressed: () => context.push('/agenda/citas/${cita.id}/avisar'), icon: const Icon(Icons.chat), label: const Text('Avisar al paciente')),
       ]),
     );
   }
@@ -228,14 +229,14 @@ class _TarjetaCargo extends ConsumerWidget {
       Text('${quetzales(cargo.monto)}${pagadoV > 0 ? ' · Pagado ${quetzales(pagadoV)}${falta > 0 ? ' · Falta ${quetzales(falta)}' : ''}' : ''}'
           '${falta < 0 ? ' · Saldo a favor ${quetzales(-falta)}' : ''}'),
       if (cargo.estado == 'EXONERADO' && rol.esGestor && cargo.exoneradoMotivo != null) Text('Exonerado: ${cargo.exoneradoMotivo}'),
-      if (cargo.montoSugerido != cargo.monto && rol.esGestor) Text('Monto sugerido de la clínica: ${quetzales(cargo.montoSugerido)}', style: const TextStyle(color: AppColors.inkMuted)),
+      if (cargo.montoSugerido != cargo.monto && rol.esGestor) Text('Monto sugerido de la clínica: ${quetzales(cargo.montoSugerido)}', style: TextStyle(color: context.dc.textMuted)),
       for (final p in pagos)
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Row(children: [
             Expanded(
               child: Text('${fechaCorta(d.zona.local(p.pagadoEn))} · ${_medio(p.medio)} · ${quetzales(p.monto)}${p.anulado ? ' · Anulado' : ''}',
-                  style: TextStyle(color: p.anulado ? AppColors.inkMuted : AppColors.ink)),
+                  style: TextStyle(color: p.anulado ? context.dc.textMuted : context.dc.text)),
             ),
             if (rol.esGestor && !p.anulado)
               TextButton(
@@ -247,11 +248,11 @@ class _TarjetaCargo extends ConsumerWidget {
               ),
           ]),
         ),
-      if (pagos.isNotEmpty && !rol.esGestor) const Text('Si te equivocaste, el doctor o la encargada pueden anular el pago.', style: TextStyle(color: AppColors.inkMuted)),
+      if (pagos.isNotEmpty && !rol.esGestor) Text('Si te equivocaste, el doctor o la encargada pueden anular el pago.', style: TextStyle(color: context.dc.textMuted)),
       if (abierto) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => hojaRegistrarPago(context, ref, cargo, d, rol), child: const Text('Registrar pago')),
+          OutlinedButton(onPressed: () => hojaRegistrarPago(context, ref, cargo, d, rol), child: const Text('Registrar pago')),
           if (rol.esGestor) OutlinedButton(onPressed: () => hojaCambiarMonto(context, ref, cargo), child: const Text('Cambiar monto')),
           if (rol.esGestor && pagadoV == 0)
             OutlinedButton(
@@ -263,7 +264,7 @@ class _TarjetaCargo extends ConsumerWidget {
             ),
         ]),
       ],
-      if (retenido) const Text('No es abono ni saldo a favor.', style: TextStyle(color: AppColors.inkMuted)),
+      if (retenido) Text('No es abono ni saldo a favor.', style: TextStyle(color: context.dc.textMuted)),
     ]);
   }
 

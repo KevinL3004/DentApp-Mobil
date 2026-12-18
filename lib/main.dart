@@ -11,6 +11,8 @@ import 'core/config/env.dart';
 import 'core/db/local_db.dart';
 import 'core/storage/primera_ejecucion.dart';
 import 'core/storage/secure_storage.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/tema_provider.dart';
 import 'core/time/zona.dart';
 import 'features/agenda/data/sync_service.dart' show claveIncidentePendiente;
 import 'features/agenda/presentation/pantalla_descarte.dart';
@@ -32,6 +34,7 @@ Future<void> main() async {
   // respaldos salvo que se marque `isExcludedFromBackup` (pendiente, código nativo).
   final base = await getApplicationSupportDirectory();
   const seguro = SecureStorage();
+  final tema = await leerTema(seguro); // antes de pintar: sin parpadeo de tema
   await verificarPrimeraEjecucionSegura(base, TokenStore(seguro), seguro: seguro);
   final apertura = await LocalDb.abrir(base, seguro);
   final descarte = apertura.descarte;
@@ -40,6 +43,7 @@ Future<void> main() async {
     // queda la marca del incidente para enviarla al servidor (auditoría) cuando haya red.
     runApp(PantallaDescarte(
       descarte: descarte,
+      themeMode: tema,
       alContinuar: () async {
         // Un borrado a medias (BORRADO_PENDIENTE) no es una llave perdida: no se reporta como tal.
         if (descarte.motivo != 'BORRADO_PENDIENTE') {
@@ -53,17 +57,17 @@ Future<void> main() async {
           );
         }
         await apertura.db.borrarTodo();
-        _abrirApp(apertura.db);
+        _abrirApp(apertura.db, tema);
       },
     ));
     return;
   }
-  _abrirApp(apertura.db);
+  _abrirApp(apertura.db, tema);
 }
 
-void _abrirApp(LocalDb db) {
+void _abrirApp(LocalDb db, ThemeMode tema) {
   runApp(ProviderScope(
-    overrides: [localDbProvider.overrideWithValue(db)],
+    overrides: [localDbProvider.overrideWithValue(db), temaInicialProvider.overrideWithValue(tema)],
     child: const DentApp(),
   ));
 }
@@ -76,6 +80,8 @@ class _ErrorConfiguracion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       home: Scaffold(
         body: Center(
           child: Padding(

@@ -208,7 +208,7 @@ class _BloqueoPageState extends ConsumerState<BloqueoPage> {
                 ),
               if (b != null)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.alert),
+                  style: TextButton.styleFrom(foregroundColor: context.dc.warning),
                   onPressed: () async {
                     final ok = await confirmar(context, 'Eliminar bloqueo', 'El horario volverá a estar disponible.', si: 'Eliminar');
                     if (!ok || !context.mounted) return;
