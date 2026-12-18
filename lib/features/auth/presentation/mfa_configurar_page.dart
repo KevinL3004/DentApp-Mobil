@@ -144,7 +144,7 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
         else if (_errorCarga != null) ...[
           BannerMensaje(_errorCarga!, tipo: TipoBanner.error),
           const SizedBox(height: 8),
-          FilledButton.tonal(onPressed: _cargar, child: const Text('Reintentar')),
+          OutlinedButton(onPressed: _cargar, child: const Text('Reintentar')),
         ] else
           ..._pasos(context),
         const SizedBox(height: 16),

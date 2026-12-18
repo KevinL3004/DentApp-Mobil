@@ -83,7 +83,7 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(s.mensaje!, style: const TextStyle(color: AppColors.alert), textAlign: TextAlign.center),
+              child: Text(s.mensaje!, style: TextStyle(color: context.dc.warning), textAlign: TextAlign.center),
             ),
           ),
         if (enEspera)
@@ -92,7 +92,7 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
             child: Semantics(
               liveRegion: true,
               child: Text('Demasiados intentos. Espera ${espera.inSeconds + 1} s para volver a intentar.',
-                  style: const TextStyle(color: AppColors.alert), textAlign: TextAlign.center),
+                  style: TextStyle(color: context.dc.warning), textAlign: TextAlign.center),
             ),
           ),
         const SizedBox(height: 16),

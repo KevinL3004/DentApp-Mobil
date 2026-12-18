@@ -6,10 +6,13 @@ import '../../../core/theme/app_theme.dart';
 /// Se muestra antes de la app cuando los datos locales no se pueden leer (llave perdida o
 /// canario inválido, H-09): informa cuántos cambios sin enviar se perderán y pide continuar.
 class PantallaDescarte extends StatefulWidget {
-  const PantallaDescarte({super.key, required this.descarte, required this.alContinuar});
+  const PantallaDescarte({super.key, required this.descarte, required this.alContinuar, this.themeMode = ThemeMode.system});
 
   final DescarteDatos descarte;
   final Future<void> Function() alContinuar;
+
+  /// Preferencia de tema ya leída en `main()` (esta pantalla corre antes de Riverpod).
+  final ThemeMode themeMode;
 
   @override
   State<PantallaDescarte> createState() => _PantallaDescarteState();
@@ -41,6 +44,8 @@ class _PantallaDescarteState extends State<PantallaDescarte> {
     final n = widget.descarte.operacionesPerdidas;
     return MaterialApp(
       theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: widget.themeMode,
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         body: SafeArea(

@@ -118,7 +118,7 @@ class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObse
         Semantics(
           container: true,
           label: 'Mensaje que se enviará',
-          child: Card(color: AppColors.surface, child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(msg))),
+          child: Card(color: context.dc.surface, child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(msg))),
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
