@@ -1,7 +1,7 @@
 # DentApp — Móvil (Flutter)
 
 App para doctores y asistentes; la agenda es la pantalla principal.
-**Flutter 3.22.3 / Dart 3.4.4** (fijado en `pubspec.yaml` y `.fvmrc`) + **ObjectBox 4.0.3** para trabajar sin red.
+**Flutter 3.22.3 / Dart 3.4.4** (fijado en `pubspec.yaml` y `.fvmrc`) + **ObjectBox 4.1.0** para trabajar sin red.
 
 ## Arranque
 ```bash

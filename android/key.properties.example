@@ -1,0 +1,10 @@
+# Plantilla de la firma de release. COPIAR a `android/key.properties` (ese archivo NO se sube a git)
+# y rellenar con los datos de la llave de subida. Ver docs/play-store.md.
+#
+# Alternativa (CI): en vez de este archivo se pueden definir variables de entorno
+#   DENTAPP_KEYSTORE_FILE, DENTAPP_KEYSTORE_PASSWORD, DENTAPP_KEY_ALIAS y DENTAPP_KEY_PASSWORD.
+storePassword=CAMBIAR
+keyPassword=CAMBIAR
+keyAlias=upload
+# Ruta del .jks relativa a la carpeta `android/app/` (o absoluta). Guárdalo FUERA del repositorio.
+storeFile=/ruta/segura/dentapp-upload.jks
