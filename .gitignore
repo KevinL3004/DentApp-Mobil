@@ -56,3 +56,9 @@ app.*.map.json
 /lib/libobjectbox.dylib
 /lib/objectbox.dll
 /lib/download/
+
+# Firma de Android: nunca al repositorio
+*.jks
+*.keystore
+android/key.properties
+*.aab
