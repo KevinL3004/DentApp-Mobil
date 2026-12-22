@@ -16,6 +16,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/agenda_harness.dart' show esperarHasta;
 import '../../support/fakes.dart';
 
 void main() {
@@ -434,7 +435,7 @@ void main() {
       };
       final repo = c.read(authRepositoryProvider);
       final f = repo.listarSesiones(); // sale con "Bearer viejo"
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await esperarHasta(() => env.adapter.contar('GET /auth/sesiones') >= 1); // ya salió (no depende de la carga)
       // Mientras vuela, otra llamada ya renovó y guardó el access nuevo.
       await c.read(tokenStoreProvider).guardarSesion(SesionIniciada.fromJson(sesionJson(access: 'nuevo', refresh: 'r2')));
       expect(await f, isEmpty);
@@ -914,7 +915,8 @@ void pruebasGeneracionBaja() {
     };
     await c.read(authControllerProvider.notifier).iniciar();
     final llamada = c.read(dioProvider).get<dynamic>('/agenda/citas');
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    // Se espera a que la petición haya salido (con la generación de la sesión anterior) antes de cambiar de sesión.
+    await esperarHasta(() => env.adapter.contar('GET /agenda/citas') >= 1);
     await c.read(sesionManagerProvider).establecer(SesionIniciada.fromJson(sesionJson(id: 'u2')));
     liberar.complete();
     await expectLater(llamada, throwsA(anything));
