@@ -215,7 +215,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
           const Text('● No quedan espacios libres.'),
           const Text('⊘ Cerrado o bloqueado.'),
           const SizedBox(height: 16),
-          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendido')),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.pop(c), child: const Text('Entendido')),
         ]));
   }
 

@@ -244,6 +244,7 @@ class BotonEnvio extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: enviando ? null : onPressed,
           child: Text(enviando ? textoEnviando : texto),
         ),

@@ -94,6 +94,7 @@ class ConflictoSyncPage extends ConsumerWidget {
         const SizedBox(height: 8),
         if (puedeReaplicar && ref.read(comandosProvider).esReaplicable(c))
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: () async {
               final r = await ref.read(comandosProvider).reaplicar(c);
               if (!context.mounted) return;
@@ -176,7 +177,7 @@ class ConflictoCitaPage extends ConsumerWidget {
         _MiniCita('Esta cita', cita, d),
         if (otra != null) _MiniCita('La otra cita', otra, d, alTocar: () => context.push('/agenda/citas/${otra.id}')),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => context.push('/agenda/citas/$citaId/reprogramar'), child: const Text('Reprogramar esta cita')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => context.push('/agenda/citas/$citaId/reprogramar'), child: const Text('Reprogramar esta cita')),
         if (causa == 'SOLAPE_SILLON') OutlinedButton(onPressed: () => context.push('/agenda/citas/$citaId/editar'), child: const Text('Cambiar de sillón')),
         if (otra != null) OutlinedButton(onPressed: () => context.push('/agenda/citas/${otra.id}/reprogramar'), child: const Text('Reprogramar la otra cita')),
         if (rol.esGestor && causa == 'SOLAPE_DOCTOR')

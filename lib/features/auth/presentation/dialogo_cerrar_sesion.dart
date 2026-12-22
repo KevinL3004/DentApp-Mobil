@@ -168,6 +168,7 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
           child: const Text('Cerrar sesión y perder los cambios'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
           autofocus: true,
           onPressed: _sincronizando ? null : _esperarYSincronizar,
           child: const Text('Esperar y sincronizar'),

@@ -98,7 +98,7 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
             onChanged: (v) => setState(() => _biometria = v),
           ),
         const SizedBox(height: 16),
-        FilledButton(onPressed: _guardando ? null : _guardar, child: Text(_guardando ? 'Guardando…' : 'Guardar PIN')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _guardando ? null : _guardar, child: Text(_guardando ? 'Guardando…' : 'Guardar PIN')),
       ],
     );
   }

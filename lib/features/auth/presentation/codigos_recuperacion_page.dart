@@ -100,6 +100,7 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
           ],
           const SizedBox(height: 8),
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _guardados && !_enviando ? _continuar : null,
             child: const Text('Continuar'),
           ),

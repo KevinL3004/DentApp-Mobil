@@ -413,6 +413,7 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: _guardando ? null : () => _guardar(d, rol, ahora),
               child: Text(_guardando ? 'Guardando…' : switch (widget.modo) { ModoCita.nueva => 'Guardar cita', ModoCita.editar => 'Guardar cambios', ModoCita.reprogramar => 'Reprogramar' }),
             ),

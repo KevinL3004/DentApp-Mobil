@@ -68,7 +68,7 @@ abstract final class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: c.primary,
           disabledForegroundColor: c.text.withOpacity(0.6),
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: forma,
           side: BorderSide(color: c.primary),
           textStyle: textoBoton,
@@ -83,7 +83,7 @@ abstract final class AppTheme {
         style: FilledButton.styleFrom(
           backgroundColor: c.primary,
           foregroundColor: c.onPrimary,
-          minimumSize: const Size.fromHeight(48),
+          minimumSize: const Size(64, 48),
           shape: forma,
           textStyle: textoBoton,
         ),
