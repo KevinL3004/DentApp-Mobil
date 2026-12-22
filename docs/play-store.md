@@ -11,25 +11,22 @@ Lo que sigue son los pasos que dependen de ti. Fecha de la investigación: 2026-
 | targetSdk | Apps nuevas y actualizaciones deben apuntar a **Android 16 (API 36)** desde el **31/08/2026** ([Play Console, API level](https://support.google.com/googleplay/android-developer/answer/11926878)) | `compileSdk = 36`, `targetSdk = 36` |
 | AGP / Gradle | AGP 8.10 soporta API 36; pide Gradle 8.11.1, JDK 17 ([notas de AGP 8.10](https://developer.android.com/build/releases/past-releases/agp-8-10-0-release-notes)) | AGP **8.10.1** + Gradle **8.11.1** (antes 8.3.2 y 8.7). Kotlin 1.9.24 sin cambios |
 | Flutter | La Mac no puede subir de **Flutter 3.22.3**; **no se cambió** | Verificado: `flutter build apk --debug` y `flutter build appbundle --release` compilan con 3.22.3 + AGP 8.10.1 + Gradle 8.11.1 + API 36 |
-| 16 KB | Las apps que apuntan a Android 15+ deben soportar páginas de 16 KB; desde el **01/02/2027** no se podrán publicar actualizaciones que no cumplan ([Android, 16 KB](https://developer.android.com/guide/practices/page-sizes)) | AGP ≥ 8.5.1 empaqueta las librerías alineadas; `tool/verificar_16kb.sh` revisa cada `.so` y se ejecuta en el workflow (ver §0.1: hoy falla por ObjectBox) |
+| 16 KB | Las apps que apuntan a Android 15+ deben soportar páginas de 16 KB; desde el **01/02/2027** no se podrán publicar actualizaciones que no cumplan ([Android, 16 KB](https://developer.android.com/guide/practices/page-sizes)) | AGP ≥ 8.5.1 empaqueta las librerías alineadas; `tool/verificar_16kb.sh` revisa cada `.so` y se ejecuta en el workflow (ver §0.1) |
 | Prueba cerrada | Cuentas **personales** creadas después del 13/11/2023: **12 testers** en prueba cerrada durante **14 días seguidos** antes de pedir producción ([Play Console](https://support.google.com/googleplay/android-developer/answer/14151465)) | Ver §6 |
 
-### 0.1 BLOQUEANTE antes del 01/02/2027: `libobjectbox-jni.so` no está alineada a 16 KB
-Resultado real de `tool/verificar_16kb.sh` sobre el `.aab` de release (Flutter 3.22.3, ObjectBox 4.0.3):
+### 0.1 16 KB: resuelto subiendo ObjectBox a 4.1.0
+Con ObjectBox 4.0.3 el `.aab` de release tenía `libobjectbox-jni.so` **sin alinear (4 KB)**. El equipo de ObjectBox confirma que
+**4.1.0 y posteriores** soportan páginas de 16 KB ([issue #1178](https://github.com/objectbox/objectbox-java/issues/1178)).
+4.1.0 es además la última cuyo generador admite Dart 3.4 (`objectbox_generator` 4.2.0+ exige Dart ^3.5), así que se fijaron
+`objectbox`, `objectbox_flutter_libs` y `objectbox_generator` en **4.1.0**. Resultado real de `tool/verificar_16kb.sh`
+sobre el `.aab` de release (Flutter 3.22.3):
 ```
-ALINEADA    (65536) base/lib/arm64-v8a/libapp.so
-ALINEADA    (65536) base/lib/arm64-v8a/libflutter.so
-SIN ALINEAR  (4096) base/lib/arm64-v8a/libobjectbox-jni.so      (igual en x86_64)
+ALINEADA (65536) libapp.so · ALINEADA (65536) libflutter.so · ALINEADA (16384) libobjectbox-jni.so   (arm64-v8a y x86_64)
+Librerías 64 bits revisadas: 6; sin alinear a 16 KB: 0
 ```
-Es decir, **Flutter 3.22.3 sí cumple; el problema es ObjectBox 4.0.3**. Hasta el 01/02/2027 Google solo avisa; desde esa
-fecha **no dejará publicar actualizaciones** (ni nuevas versiones del primer lanzamiento) con esa librería.
-- Opción recomendada: subir `objectbox`, `objectbox_flutter_libs` y `objectbox_generator` a una versión con librería
-  de 16 KB **que siga siendo compatible con Flutter 3.22.3**. ObjectBox 4.2.0 declara requerir "Dart 3.4 / Flutter 3.22"
-  ([CHANGELOG](https://github.com/objectbox/objectbox-dart/blob/main/objectbox/CHANGELOG.md)); 4.3.1 ya exige Dart 3.7.
-  **No pude comprobar cuál versión trae la librería alineada** (la descarga del `.aar` de Maven fue bloqueada por el modo
-  automático): se prueba subiendo la versión en una rama y mirando el paso «Verificar firma y alineación» del workflow.
-- Si ninguna 4.x compatible sirve, queda subir Flutter (el release se puede construir en GitHub Actions; la Mac no cambia).
-  Eso es una decisión aparte y **no se hizo**.
+El workflow vuelve a ejecutar esta verificación y **falla** si alguna librería se desalinea. Sobre las fechas: Google exige el
+soporte de 16 KB a las apps que apuntan a Android 15+; la fecha de la página oficial para impedir publicar actualizaciones
+que no lo cumplan es el **01/02/2027** ([Android](https://developer.android.com/guide/practices/page-sizes)), y se cumple desde ya.
 
 ## 1. Cuenta de Play Console
 1. Crea la cuenta de desarrollador en <https://play.google.com/console> (pago único de **USD 25**).

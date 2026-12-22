@@ -80,10 +80,8 @@ jobs:
           jarsigner -verify -verbose -certs "$aab" | tee /tmp/firma.txt | tail -5
           if grep -qi "CN=Android Debug" /tmp/firma.txt; then echo "::error::El .aab está firmado con la llave de depuración"; exit 1; fi
 
-      # Requisito de Google Play desde el 01/02/2027. Hoy libobjectbox-jni.so (ObjectBox 4.0.3) no cumple
-      # (docs/play-store.md §0.1): se avisa sin bloquear el .aab. Quitar `continue-on-error` al corregirlo.
+      # Requisito de Google Play (apps que apuntan a Android 15+): todas las librerías de 64 bits alineadas a 16 KB.
       - name: Verificar alineación a 16 KB de las librerías nativas
-        continue-on-error: true
         run: tool/verificar_16kb.sh build/app/outputs/bundle/release/app-release.aab
 
       - name: Borrar la llave de subida del runner
