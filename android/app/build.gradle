@@ -13,6 +13,25 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+// Firma de release: `android/key.properties` (fuera de git; plantilla en key.properties.example) o, en CI,
+// las variables de entorno DENTAPP_KEYSTORE_FILE, DENTAPP_KEYSTORE_PASSWORD, DENTAPP_KEY_ALIAS y
+// DENTAPP_KEY_PASSWORD. Nunca se escriben contraseñas en este archivo.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader("UTF-8") { reader -> keystoreProperties.load(reader) }
+}
+def firma = { String clave, String entorno -> keystoreProperties.getProperty(clave) ?: System.getenv(entorno) }
+def firmaStoreFile = firma("storeFile", "DENTAPP_KEYSTORE_FILE")
+def firmaStorePassword = firma("storePassword", "DENTAPP_KEYSTORE_PASSWORD")
+def firmaKeyAlias = firma("keyAlias", "DENTAPP_KEY_ALIAS")
+def firmaKeyPassword = firma("keyPassword", "DENTAPP_KEY_PASSWORD")
+def hayFirmaRelease = firmaStoreFile && firmaStorePassword && firmaKeyAlias && firmaKeyPassword
+// En CI (CI=true) o con -Pdentapp.exigirFirma, un build de release SIN llave falla: nunca se firma con la
+// llave de depuración algo que podría subirse a Play.
+def exigirFirma = System.getenv("CI") == "true" || project.hasProperty("dentapp.exigirFirma")
+def pideRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+
 def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
 if (flutterVersionCode == null) {
     flutterVersionCode = "1"
@@ -25,8 +44,10 @@ if (flutterVersionName == null) {
 
 android {
     namespace = "com.dentapp.dentapp_mobile"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = "30.0.14904198" // los plugins nuevos (local_auth, url_launcher) piden NDK >= 25; es el instalado
+    compileSdk = 36
+    // NDK: el de la Mac de desarrollo por defecto; en CI se fija con DENTAPP_NDK_VERSION. Ninguna librería
+    // nativa se compila aquí (solo se usa para los símbolos), así que la versión no afecta a la alineación.
+    ndkVersion = System.getenv("DENTAPP_NDK_VERSION") ?: "30.0.14904198"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
@@ -38,21 +59,45 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.dentapp.dentapp_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://docs.flutter.dev/deployment/android#reviewing-the-gradle-build-configuration.
+        // applicationId DEFINITIVO, confirmado por Kevin el 2026-12-23. No se puede cambiar tras la primera
+        // subida a Play, por eso ya no se puede sobrescribir por variable de entorno ni propiedad.
+        applicationId = "com.dentapp.app"
         minSdk = 23 // flutter_secure_storage (EncryptedSharedPreferences)
-        targetSdk = flutter.targetSdkVersion
+        // Google Play exige targetSdk 36 (Android 16) a las apps nuevas desde el 31/08/2026.
+        targetSdk = 36
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
     }
 
+    signingConfigs {
+        if (hayFirmaRelease) {
+            release {
+                storeFile = file(firmaStoreFile)
+                storePassword = firmaStorePassword
+                keyAlias = firmaKeyAlias
+                keyPassword = firmaKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            if (hayFirmaRelease) {
+                signingConfig = signingConfigs.release
+            } else if (exigirFirma && pideRelease) {
+                throw new GradleException("Falta la llave de release (key.properties o DENTAPP_KEYSTORE_*) y este build la exige (CI=true o dentapp.exigirFirma). No se firma con la llave de depuración.")
+            } else {
+                // Sin llave de subida el build sigue funcionando en local con la llave de depuración,
+                // pero Play rechaza un .aab firmado así. El workflow de CI comprueba que no ocurra.
+                logger.warn("ATENCIÓN: sin llave de release (key.properties o DENTAPP_KEYSTORE_*): se firma con la llave de DEPURACIÓN.")
+                signingConfig = signingConfigs.debug
+            }
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE" // símbolos de las librerías nativas para Play Console
+            }
         }
     }
 }
