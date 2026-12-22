@@ -27,6 +27,10 @@ def firmaStorePassword = firma("storePassword", "DENTAPP_KEYSTORE_PASSWORD")
 def firmaKeyAlias = firma("keyAlias", "DENTAPP_KEY_ALIAS")
 def firmaKeyPassword = firma("keyPassword", "DENTAPP_KEY_PASSWORD")
 def hayFirmaRelease = firmaStoreFile && firmaStorePassword && firmaKeyAlias && firmaKeyPassword
+// En CI (CI=true) o con -Pdentapp.exigirFirma, un build de release SIN llave falla: nunca se firma con la
+// llave de depuración algo que podría subirse a Play.
+def exigirFirma = System.getenv("CI") == "true" || project.hasProperty("dentapp.exigirFirma")
+def pideRelease = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
 
 def flutterVersionCode = localProperties.getProperty("flutter.versionCode")
 if (flutterVersionCode == null) {
@@ -55,10 +59,9 @@ android {
     }
 
     defaultConfig {
-        // <PAQUETE>: id definitivo propuesto, PENDIENTE DE CONFIRMAR POR KEVIN. Es PERMANENTE: no se
-        // puede cambiar después de la primera subida a Play. Se puede forzar con la variable
-        // DENTAPP_APPLICATION_ID o con -Pdentapp.applicationId (ver docs/play-store.md §2).
-        applicationId = System.getenv("DENTAPP_APPLICATION_ID") ?: (project.findProperty("dentapp.applicationId") ?: "com.dentapp.app")
+        // applicationId DEFINITIVO, confirmado por Kevin el 2026-12-23. No se puede cambiar tras la primera
+        // subida a Play, por eso ya no se puede sobrescribir por variable de entorno ni propiedad.
+        applicationId = "com.dentapp.app"
         minSdk = 23 // flutter_secure_storage (EncryptedSharedPreferences)
         // Google Play exige targetSdk 36 (Android 16) a las apps nuevas desde el 31/08/2026.
         targetSdk = 36
@@ -81,6 +84,8 @@ android {
         release {
             if (hayFirmaRelease) {
                 signingConfig = signingConfigs.release
+            } else if (exigirFirma && pideRelease) {
+                throw new GradleException("Falta la llave de release (key.properties o DENTAPP_KEYSTORE_*) y este build la exige (CI=true o dentapp.exigirFirma). No se firma con la llave de depuración.")
             } else {
                 // Sin llave de subida el build sigue funcionando en local con la llave de depuración,
                 // pero Play rechaza un .aab firmado así. El workflow de CI comprueba que no ocurra.

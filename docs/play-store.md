@@ -34,11 +34,9 @@ que no lo cumplan es el **01/02/2027** ([Android](https://developer.android.com/
    las de organización piden verificación (D-U-N-S) pero no esa prueba.
 3. Verifica tu identidad (documento y teléfono) y acepta el acuerdo de distribución.
 
-## 2. applicationId (PERMANENTE) — `<PAQUETE>`
-El id actual propuesto es **`com.dentapp.app`**. **Confírmalo antes de la primera subida**: no se puede cambiar
-después. Si prefieres otro (por ejemplo con un dominio tuyo, `gt.tudominio.dentapp`), se cambia sin tocar código:
-- local/CI: variable `DENTAPP_APPLICATION_ID=gt.tudominio.dentapp` o `-Pdentapp.applicationId=…`;
-- o editando el valor por defecto en `android/app/build.gradle` (`applicationId`).
+## 2. applicationId (PERMANENTE): `com.dentapp.app`
+Confirmado por Kevin el 2026-12-23. **No se puede cambiar después de la primera subida a Play.** Está fijo en `android/app/build.gradle`
+(ya no se puede sobrescribir por variable de entorno).
 
 ## 3. Llave de subida y Play App Signing
 Google guarda la llave **de firma** definitiva (Play App Signing); tú firmas con una llave **de subida** que se
@@ -58,11 +56,23 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dentapp-upload.jks \
 ## 4. Generar el .aab
 - **CI (recomendado)**: Actions → *Android release (AAB firmado)* → Run workflow → `api_url` de producción
   (`https://…/api/v1`) y, opcional, `build_number`. El `.aab` queda como artefacto (14 días). **No se publica solo.**
+- **Sin llave el build de release FALLA** si `CI=true` o si pasas `-Pdentapp.exigirFirma`; en tu Mac, sin llave, se firma con la de depuración y Play lo rechazará.
 - **Local**: `flutter build appbundle --release --dart-define=API_URL=https://…/api/v1 --obfuscate --split-debug-info=build/simbolos`
   (con `android/key.properties` listo). Sin llave, el build se firma con la de depuración y **Play lo rechaza**.
+- **Cada subida necesita un `versionCode` MAYOR** que el anterior (Play rechaza repetidos): sube el número tras el `+` de `pubspec.yaml` o pasa `build_number` al workflow **antes de cada .aab**, aunque sea una prueba interna.
 - **Versionado**: `version: 1.0.0+1` en `pubspec.yaml` → `versionName 1.0.0`, `versionCode 1`. Cada subida debe tener un
   `versionCode` **mayor** (sube el número tras el `+` o usa `build_number`).
 - Guarda `build/simbolos` (símbolos de Dart de esa versión) para interpretar errores ofuscados.
+
+### 4.1 Prueba de humo OBLIGATORIA del .aab minificado (antes de subirlo)
+R8 reduce y renombra clases; un error de reglas solo aparece en el release. Instala el `.aab` (con `bundletool build-apks --connected-device`
+o una `.apk` universal firmada) en un teléfono o emulador **de 64 bits** y comprueba, en este orden:
+1. La app **abre** sin cerrarse.
+2. **ObjectBox**: crear un paciente y una cita, cerrar la app del todo y volver a abrir: siguen ahí.
+3. **Almacén seguro**: iniciar sesión, cerrar y abrir la app (con red y sin ella): la sesión se conserva (Keystore/Tink).
+4. **Bloqueo**: crear el PIN, activar la huella o el rostro, mandar la app al fondo 5 min y desbloquear con huella y con PIN.
+5. Opcional: el aviso por WhatsApp abre `wa.me` y la llamada abre el marcador.
+Si algo falla, **no subas**: revisa `build/app/outputs/mapping/release/` y las reglas de `android/app/proguard-rules.pro`.
 
 ## 5. Ficha de la tienda (es-GT)
 - **Nombre**: DentApp (máx. 30). **Descripción corta** (máx. 80): "Agenda de citas y pacientes para tu clínica dental."
@@ -113,7 +123,7 @@ Fuente: [Data safety](https://support.google.com/googleplay/android-developer/an
 - **Permisos**: solo `INTERNET` y `USE_BIOMETRIC` (más `<queries>` para abrir WhatsApp y el marcador). No hay permisos sensibles.
 
 ## 10. Antes de pulsar «Publicar» (lista de verificación)
-- [ ] `applicationId` confirmado (§2) y subido el primer `.aab` a prueba interna.
+- [x] `applicationId` `com.dentapp.app` confirmado (§2). Falta subir el primer `.aab` a prueba interna.
 - [ ] `API_URL` de producción con HTTPS y certificado válido.
 - [ ] Llave de subida respaldada y secretos del CI creados.
 - [ ] Política de privacidad publicada y enlazada (ficha + app).

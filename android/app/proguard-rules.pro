@@ -9,3 +9,35 @@
 -dontwarn com.google.errorprone.annotations.CheckReturnValue
 -dontwarn com.google.errorprone.annotations.Immutable
 -dontwarn com.google.errorprone.annotations.RestrictedApi
+
+# ---------------------------------------------------------------------------------------------
+# Reglas -keep DEFENSIVAS. Los AAR de estas librerías ya traen sus "consumer rules", pero una
+# regla perdida solo se nota en el .aab minificado (cierre al abrir, base que no abre, sesión que
+# no se descifra), así que se repiten aquí. Se prueba con la prueba de humo de docs/play-store.md.
+# ---------------------------------------------------------------------------------------------
+
+# Atributos que usan las anotaciones y la reflexión de estas librerías.
+-keepattributes *Annotation*, Signature, InnerClasses, EnclosingMethod
+
+# Métodos nativos (JNI): R8 no puede renombrarlos ni quitarlos.
+-keepclasseswithmembernames class * {
+    native <methods>;
+}
+
+# ObjectBox (objectbox_flutter_libs): clases JNI de io.objectbox que carga libobjectbox-jni.so por
+# nombre. Las entidades generadas (`objectbox.g.dart`) son Dart y no pasan por R8.
+-keep class io.objectbox.** { *; }
+-dontwarn io.objectbox.**
+
+# flutter_secure_storage + Tink + EncryptedSharedPreferences (llave de datos, PIN y tokens).
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
+-keep class androidx.security.crypto.** { *; }
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
+
+# local_auth (bloqueo con huella o rostro) y androidx.biometric (BiometricPrompt).
+-keep class io.flutter.plugins.localauth.** { *; }
+-keep class androidx.biometric.** { *; }
+
+# Flutter incluye referencias opcionales a Play Core (componentes diferidos) que esta app no usa.
+-dontwarn com.google.android.play.core.**
