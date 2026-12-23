@@ -116,7 +116,7 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
               minVerticalPadding: 12,
               selected: m == _minutos,
               title: Text(horaDeMinutos(m)),
-              trailing: estado.isEmpty ? null : Text(estado, style: TextStyle(color: estado == 'Libre' ? AppColors.primary : AppColors.alert)),
+              trailing: estado.isEmpty ? null : Text(estado, style: TextStyle(color: estado == 'Libre' ? context.dc.primary : context.dc.warning)),
               onTap: () => Navigator.pop(c, m),
             );
           },
@@ -413,6 +413,7 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: _guardando ? null : () => _guardar(d, rol, ahora),
               child: Text(_guardando ? 'Guardando…' : switch (widget.modo) { ModoCita.nueva => 'Guardar cita', ModoCita.editar => 'Guardar cambios', ModoCita.reprogramar => 'Reprogramar' }),
             ),

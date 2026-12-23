@@ -215,7 +215,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
           const Text('● No quedan espacios libres.'),
           const Text('⊘ Cerrado o bloqueado.'),
           const SizedBox(height: 16),
-          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendido')),
+          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => Navigator.pop(c), child: const Text('Entendido')),
         ]));
   }
 
@@ -283,7 +283,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       onPageChanged: (f) => _enfocado = f,
       onFormatChanged: (_) {},
       calendarBuilders: CalendarBuilders(
-        dowBuilder: (c, d) => Center(child: Text('LMXJVSD'[d.weekday - 1], style: const TextStyle(color: AppColors.inkMuted))),
+        dowBuilder: (c, d) => Center(child: Text('LMXJVSD'[d.weekday - 1], style: TextStyle(color: context.dc.textMuted))),
         defaultBuilder: (c, d, f) => _celda(d, hoy, sel, resumen(d), false),
         todayBuilder: (c, d, f) => _celda(d, hoy, sel, resumen(d), false),
         selectedBuilder: (c, d, f) => _celda(d, hoy, sel, resumen(d), false),
@@ -316,7 +316,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final (icono, _) = _simbolo(v);
     final n = v.citasActivas;
     final etiqueta = etiquetaDia(d, hoy, v);
-    final colorTexto = esSel ? Colors.white : (fuera ? AppColors.inkMuted : AppColors.ink);
+    final colorTexto = esSel ? context.dc.onPrimary : (fuera ? context.dc.textMuted : context.dc.text);
     return Semantics(
       label: etiqueta,
       button: true,
@@ -325,9 +325,9 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       child: Container(
         margin: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          color: esSel ? AppColors.primary : null,
+          color: esSel ? context.dc.primary : null,
           shape: BoxShape.circle,
-          border: esHoy ? Border.all(color: AppColors.primary, width: 2) : null,
+          border: esHoy ? Border.all(color: context.dc.primary, width: 2) : null,
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           Text('${d.day}', style: TextStyle(fontSize: 14, color: colorTexto)),
@@ -354,7 +354,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Semantics(header: true, child: Text(fechaLarga(sel) + (esHoy ? ' (hoy)' : ''), style: Theme.of(context).textTheme.titleLarge)),
-            Semantics(liveRegion: true, child: Text(resumen, style: const TextStyle(color: AppColors.inkMuted))),
+            Semantics(liveRegion: true, child: Text(resumen, style: TextStyle(color: context.dc.textMuted))),
           ]),
         ),
         if (rol.esGestor)
@@ -395,10 +395,10 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
             ItemPausa(:final tramo) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(children: [
-                  const Icon(Icons.free_breakfast_outlined, color: AppColors.inkMuted, size: 20),
+                  Icon(Icons.free_breakfast_outlined, color: context.dc.textMuted, size: 20),
                   const SizedBox(width: 8),
                   Text('Pausa de ${rangoHoras(z.local(tramo.inicio), z.local(tramo.fin)).replaceFirst(' a ', ' a ')}',
-                      style: const TextStyle(color: AppColors.inkMuted)),
+                      style: TextStyle(color: context.dc.textMuted)),
                 ]),
               ),
           },
@@ -420,7 +420,7 @@ class RadioGroupLista extends StatelessWidget {
         for (final o in opciones)
           ListTile(
             minVerticalPadding: 12,
-            leading: Icon(o.$2 == valor ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary),
+            leading: Icon(o.$2 == valor ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary),
             title: Text(o.$1),
             selected: o.$2 == valor,
             onTap: () => Navigator.pop(context, o.$2),
@@ -436,7 +436,7 @@ class _PrimeraDescarga extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(sinConexion ? Icons.cloud_off_outlined : Icons.cloud_download_outlined, size: 48, color: AppColors.primary),
+            Icon(sinConexion ? Icons.cloud_off_outlined : Icons.cloud_download_outlined, size: 48, color: context.dc.primary),
             const SizedBox(height: 16),
             Text(sinConexion ? 'Necesitas internet para cargar la agenda por primera vez.' : 'Preparando tu agenda',
                 style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
@@ -464,7 +464,7 @@ class _BuscadorFalso extends StatelessWidget {
           child: Container(
             height: 48,
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: const Color(0xFFB8C7CA)), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(color: context.dc.surface, border: Border.all(color: context.dc.border), borderRadius: BorderRadius.circular(12)),
             child: const Row(children: [Icon(Icons.search), SizedBox(width: 8), Text('Buscar paciente')]),
           ),
         ),
@@ -553,8 +553,8 @@ class _TarjetaCita extends StatelessWidget {
       button: true,
       excludeSemantics: true,
       child: Material(
-        color: final_ ? AppColors.background : AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFD5E0E2))),
+        color: final_ ? context.dc.bg : context.dc.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.dc.divider)),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => context.push('/agenda/citas/${cita.id}'),
@@ -564,17 +564,17 @@ class _TarjetaCita extends StatelessWidget {
               SizedBox(
                 width: 72,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(hora12(ini), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: final_ ? AppColors.inkMuted : AppColors.ink)),
-                  Text(hora12(fin), style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                  Text(hora12(ini), style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: final_ ? context.dc.textMuted : context.dc.text)),
+                  Text(hora12(fin), style: TextStyle(fontSize: 12, color: context.dc.textMuted)),
                 ]),
               ),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(nombre, maxLines: 2, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: final_ ? AppColors.inkMuted : AppColors.ink)),
-                  Text('$doctor${sillon != null ? ' · $sillon' : ''} · ${duracion(cita.duracionMin)}', style: const TextStyle(color: AppColors.inkMuted)),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: final_ ? context.dc.textMuted : context.dc.text)),
+                  Text('$doctor${sillon != null ? ' · $sillon' : ''} · ${duracion(cita.duracionMin)}', style: TextStyle(color: context.dc.textMuted)),
                   if (cita.motivo != null && cita.motivo!.isNotEmpty)
-                    Text(cita.motivo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.inkMuted)),
+                    Text(cita.motivo!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: context.dc.textMuted)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 6, runSpacing: 6, children: [
                     ChipEstado(cita.estado),
@@ -619,14 +619,14 @@ class _TarjetaLibre extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.inkMuted), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(border: Border.all(color: context.dc.textMuted), borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            const Icon(Icons.circle_outlined, size: 18, color: AppColors.inkMuted),
+            Icon(Icons.circle_outlined, size: 18, color: context.dc.textMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${rangoHoras(ini, fin)} · Libre ($dur)'),
-                Text(doctorIds.length > 1 ? 'Libre: $quienes' : quienes, style: const TextStyle(color: AppColors.inkMuted, fontSize: 13)),
+                Text(doctorIds.length > 1 ? 'Libre: $quienes' : quienes, style: TextStyle(color: context.dc.textMuted, fontSize: 13)),
               ]),
             ),
             if (esGestor)
@@ -663,14 +663,14 @@ class _TarjetaBloqueo extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.background, border: Border.all(color: const Color(0xFFD5E0E2)), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: context.dc.bg, border: Border.all(color: context.dc.divider), borderRadius: BorderRadius.circular(12)),
           child: Row(children: [
-            const Icon(Icons.lock_outline, color: AppColors.inkMuted),
+            Icon(Icons.lock_outline, color: context.dc.textMuted),
             const SizedBox(width: 8),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(texto),
-                Text(alcance, style: const TextStyle(color: AppColors.inkMuted)),
+                Text(alcance, style: TextStyle(color: context.dc.textMuted)),
                 if (bloqueo.conflicto) const Padding(padding: EdgeInsets.only(top: 4), child: ChipAgenda('Conflicto de horario', Icons.event_busy, alerta: true)),
                 if (bloqueo.pendiente) const Padding(padding: EdgeInsets.only(top: 4), child: ChipAgenda('Pendiente de enviar', Icons.cloud_upload_outlined, primario: true)),
               ]),

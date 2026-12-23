@@ -160,8 +160,8 @@ class _BuscadorPageState extends ConsumerState<BuscadorPage> {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: FilledButton.tonal(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () async {
                 final id = await context.push<String>('/pacientes/nuevo');
                 if (id != null && widget.elegir && context.mounted) context.pop(id);
@@ -214,8 +214,9 @@ class FichaPacientePage extends ConsumerWidget {
             TarjetaSeccion(titulo: 'Contacto', children: [
               Semantics(label: 'Teléfono ${telefonoAgrupado(p.telefono)}', child: Text('Teléfono: ${telefonoCompleto(p.telefono)}')),
               const SizedBox(height: 8),
-              Wrap(spacing: 8, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
                   icon: const Icon(Icons.call),
                   label: const Text('Llamar'),
                   onPressed: () async {
@@ -225,6 +226,7 @@ class FichaPacientePage extends ConsumerWidget {
                   },
                 ),
                 OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
                   icon: const Icon(Icons.chat),
                   label: const Text('WhatsApp'),
                   onPressed: () async {
@@ -236,7 +238,7 @@ class FichaPacientePage extends ConsumerWidget {
               ]),
               const SizedBox(height: 8),
               Text('Acepta mensajes por WhatsApp: ${p.aceptaWhatsapp == null ? 'Sin preguntar' : p.aceptaWhatsapp! ? 'Sí' : 'No'}'),
-              if (p.aceptaWhatsapp == false) const Text('El paciente no aceptó mensajes por WhatsApp. Es mejor llamarle.', style: TextStyle(color: AppColors.alert)),
+              if (p.aceptaWhatsapp == false) Text('El paciente no aceptó mensajes por WhatsApp. Es mejor llamarle.', style: TextStyle(color: context.dc.warning)),
             ]),
             TarjetaSeccion(titulo: 'Datos', children: [
               if (p.fechaNacimiento != null) FilaDato('Fecha de nacimiento', _fechaNac(p.fechaNacimiento!)),
@@ -268,7 +270,7 @@ class FichaPacientePage extends ConsumerWidget {
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: FilledButton(onPressed: () => context.push('/agenda/citas/nueva?pacienteId=${p.id}'), child: const Text('Agendar cita')),
+            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => context.push('/agenda/citas/nueva?pacienteId=${p.id}'), child: const Text('Agendar cita')),
           ),
         ),
       ]),
@@ -443,7 +445,7 @@ class _PacienteFormPageState extends ConsumerState<PacienteFormPage> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(d.paciente(id)!.nombreCompleto),
                   subtitle: Text(telefonoEnmascarado(d.paciente(id)!.telefono)),
-                  trailing: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pop(c, id), child: const Text('Usar a este paciente')),
+                  trailing: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), onPressed: () => Navigator.pop(c, id), child: const Text('Usar a este paciente')),
                 ),
             TextButton(onPressed: () => Navigator.pop(c, '__nuevo'), child: const Text('Es otra persona, guardar')),
             TextButton(onPressed: () => Navigator.pop(c), child: const Text('Revisar los datos')),
@@ -507,7 +509,7 @@ class _PacienteFormPageState extends ConsumerState<PacienteFormPage> {
                 selected: _whatsapp == null ? {} : {_whatsapp!},
                 onSelectionChanged: (s) => setState(() => _whatsapp = s.isEmpty ? null : s.first),
               ),
-              const Padding(padding: EdgeInsets.only(top: 4), child: Text('Pregúntale al paciente antes de marcar «Sí».', style: TextStyle(color: AppColors.inkMuted))),
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text('Pregúntale al paciente antes de marcar «Sí».', style: TextStyle(color: context.dc.textMuted))),
               ExpansionTile(
                 title: const Text('Más datos (opcional)'),
                 tilePadding: EdgeInsets.zero,
@@ -515,7 +517,7 @@ class _PacienteFormPageState extends ConsumerState<PacienteFormPage> {
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(_nacimiento == null ? 'Fecha de nacimiento' : 'Nacimiento: ${fechaCorta(_nacimiento!)}'),
-                    subtitle: _errores['nac'] == null ? null : Text(_errores['nac']!, style: const TextStyle(color: AppColors.alert)),
+                    subtitle: _errores['nac'] == null ? null : Text(_errores['nac']!, style: TextStyle(color: context.dc.warning)),
                     trailing: const Icon(Icons.event),
                     onTap: () async {
                       final r = await showDatePicker(context: context, initialDate: _nacimiento ?? DateTime(2000), firstDate: DateTime(1900), lastDate: DateTime.now(), locale: const Locale('es', 'GT'));
@@ -532,6 +534,7 @@ class _PacienteFormPageState extends ConsumerState<PacienteFormPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: _guardando ? null : () => _guardar(d, ahora),
               child: Text(_guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Guardar paciente'),
             ),

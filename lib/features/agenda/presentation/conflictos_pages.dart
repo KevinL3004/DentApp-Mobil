@@ -88,12 +88,13 @@ class ConflictoSyncPage extends ConsumerWidget {
         const SizedBox(height: 12),
         TarjetaSeccion(titulo: 'Tu cambio', children: [
           for (final l in tuCambio.take(8)) Text(l),
-          if (c.tuCambio.length > 1) Text('Tu cambio y ${c.tuCambio.length - 1} más sobre esta cita.', style: const TextStyle(color: AppColors.inkMuted)),
+          if (c.tuCambio.length > 1) Text('Tu cambio y ${c.tuCambio.length - 1} más sobre esta cita.', style: TextStyle(color: context.dc.textMuted)),
         ]),
         if (actual.isNotEmpty) TarjetaSeccion(titulo: 'Lo que quedó guardado', children: [for (final l in actual) Text(l)]),
         const SizedBox(height: 8),
         if (puedeReaplicar && ref.read(comandosProvider).esReaplicable(c))
           FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: () async {
               final r = await ref.read(comandosProvider).reaplicar(c);
               if (!context.mounted) return;
@@ -176,7 +177,7 @@ class ConflictoCitaPage extends ConsumerWidget {
         _MiniCita('Esta cita', cita, d),
         if (otra != null) _MiniCita('La otra cita', otra, d, alTocar: () => context.push('/agenda/citas/${otra.id}')),
         const SizedBox(height: 8),
-        FilledButton(onPressed: () => context.push('/agenda/citas/$citaId/reprogramar'), child: const Text('Reprogramar esta cita')),
+        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => context.push('/agenda/citas/$citaId/reprogramar'), child: const Text('Reprogramar esta cita')),
         if (causa == 'SOLAPE_SILLON') OutlinedButton(onPressed: () => context.push('/agenda/citas/$citaId/editar'), child: const Text('Cambiar de sillón')),
         if (otra != null) OutlinedButton(onPressed: () => context.push('/agenda/citas/${otra.id}/reprogramar'), child: const Text('Reprogramar la otra cita')),
         if (rol.esGestor && causa == 'SOLAPE_DOCTOR')

@@ -112,7 +112,11 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 48),
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('Cerrar sesión'),
           ),
@@ -164,6 +168,7 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
           child: const Text('Cerrar sesión y perder los cambios'),
         ),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
           autofocus: true,
           onPressed: _sincronizando ? null : _esperarYSincronizar,
           child: const Text('Esperar y sincronizar'),

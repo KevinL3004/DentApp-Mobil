@@ -21,18 +21,18 @@ class ChipAgenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = alerta ? AppColors.alert : (primario ? AppColors.primary : AppColors.inkMuted);
+    final color = alerta ? context.dc.warning : (primario ? context.dc.primary : context.dc.textMuted);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         border: Border.all(color: color),
         borderRadius: BorderRadius.circular(8),
-        color: AppColors.surface,
+        color: context.dc.surface,
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icono, size: 16, color: color),
         const SizedBox(width: 4),
-        Flexible(child: Text(texto, style: const TextStyle(fontSize: 13, color: AppColors.ink))),
+        Flexible(child: Text(texto, style: TextStyle(fontSize: 13, color: context.dc.text))),
       ]),
     );
   }
@@ -77,9 +77,9 @@ class TarjetaSeccion extends StatelessWidget {
       container: true,
       child: Card(
         margin: const EdgeInsets.only(bottom: 12),
-        color: AppColors.surface,
+        color: context.dc.surface,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: Color(0xFFD5E0E2))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.dc.divider)),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -101,7 +101,7 @@ class FilaDato extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$etiqueta: ', style: const TextStyle(color: AppColors.inkMuted)),
+          TextSpan(text: '$etiqueta: ', style: TextStyle(color: context.dc.textMuted)),
           TextSpan(text: valor),
         ])),
       );

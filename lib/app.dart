@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/app_colors.dart';
+import 'core/theme/tema_provider.dart';
 import 'features/agenda/data/agenda_providers.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/bloqueo/bloqueo_controller.dart';
@@ -69,6 +70,8 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       title: 'DentApp',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: ref.watch(temaProvider),
       routerConfig: ref.watch(routerProvider),
       locale: const Locale('es', 'GT'),
       supportedLocales: const [Locale('es', 'GT'), Locale('es')],
@@ -89,14 +92,15 @@ class _CapaDeMarca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const base = TextStyle(fontSize: 32, color: AppColors.ink, decoration: TextDecoration.none);
+    final c = context.dc;
+    final base = TextStyle(fontSize: 32, color: c.text, decoration: TextDecoration.none);
     return Positioned.fill(
       child: ColoredBox(
-        color: AppColors.background,
+        color: c.bg,
         child: Center(
           child: Text.rich(TextSpan(children: [
             TextSpan(text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
-            TextSpan(text: 'App', style: base.copyWith(color: AppColors.primary)),
+            TextSpan(text: 'App', style: base.copyWith(color: c.primary)),
           ])),
         ),
       ),

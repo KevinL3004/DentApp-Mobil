@@ -20,6 +20,7 @@ import '../../features/auth/presentation/mfa_verificar_page.dart';
 import '../../features/bloqueo/bloqueo_controller.dart';
 import '../../features/bloqueo/presentation/bloqueo_page.dart';
 import '../../features/bloqueo/presentation/configurar_pin_page.dart';
+import '../../features/cuenta/presentation/apariencia_page.dart';
 import '../../features/cuenta/presentation/cuenta_page.dart';
 import '../../features/cuenta/presentation/sesiones_page.dart';
 
@@ -133,6 +134,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/cuenta/password',
         builder: (_, __) => const CambiarPasswordPage(obligatorio: false),
       ),
+      GoRoute(path: '/cuenta/apariencia', builder: (_, __) => const AparienciaPage()),
       GoRoute(path: '/cuenta/sesiones', builder: (_, __) => const SesionesPage()),
     ],
   );

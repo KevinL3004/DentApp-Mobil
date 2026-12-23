@@ -57,7 +57,7 @@ class _Hoja extends StatelessWidget {
         if (error != null) Padding(padding: const EdgeInsets.only(top: 8), child: BannerMensaje(error!, tipo: TipoBanner.error)),
         const SizedBox(height: 16),
         FilledButton(
-          style: peligro ? FilledButton.styleFrom(backgroundColor: AppColors.alert) : null,
+          style: peligro ? FilledButton.styleFrom(backgroundColor: context.dc.error, foregroundColor: Theme.of(context).colorScheme.onError) : null,
           onPressed: alGuardar,
           child: Text(boton),
         ),
@@ -96,7 +96,7 @@ Future<bool> hojaConfirmarCita(BuildContext context, WidgetRef ref, Cita c) asyn
             for (final m in const [('LLAMADA', 'Llamada'), ('WHATSAPP', 'WhatsApp'), ('EN_PERSONA', 'En persona')])
               ListTile(
                 minVerticalPadding: 12,
-                leading: Icon(medio == m.$1 ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary),
+                leading: Icon(medio == m.$1 ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary),
                 title: Text(m.$2),
                 onTap: () => set(() => medio = m.$1),
               ),
@@ -160,15 +160,15 @@ Future<bool> hojaCancelar(BuildContext context, WidgetRef ref, Cita c, DatosAgen
           },
           hijos: [
             const Text('¿Quién cancela?'),
-            ListTile(minVerticalPadding: 12, leading: Icon(!clinica ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('El paciente'), onTap: () => set(() => clinica = false)),
+            ListTile(minVerticalPadding: 12, leading: Icon(!clinica ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: const Text('El paciente'), onTap: () => set(() => clinica = false)),
             if (rol.esGestor)
-              ListTile(minVerticalPadding: 12, leading: Icon(clinica ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('La clínica'), onTap: () => set(() { clinica = true; sinCobro = false; })),
+              ListTile(minVerticalPadding: 12, leading: Icon(clinica ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: const Text('La clínica'), onTap: () => set(() { clinica = true; sinCobro = false; })),
             const SizedBox(height: 8),
             const Text('Motivo'),
             for (final m in motivos)
-              ListTile(minVerticalPadding: 12, leading: Icon(motivoId == m.id ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: Text(m.nombre), onTap: () => set(() => motivoId = m.id)),
+              ListTile(minVerticalPadding: 12, leading: Icon(motivoId == m.id ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: Text(m.nombre), onTap: () => set(() => motivoId = m.id)),
             if (esOtro) TextField(controller: texto, maxLength: 200, decoration: const InputDecoration(labelText: 'Cuéntanos el motivo')),
-            const Text('Anota solo la razón de la cancelación, sin datos de salud.', style: TextStyle(color: AppColors.inkMuted)),
+            Text('Anota solo la razón de la cancelación, sin datos de salud.', style: TextStyle(color: context.dc.textMuted)),
             const SizedBox(height: 12),
             Semantics(
               liveRegion: true,
@@ -220,11 +220,11 @@ Future<bool> hojaCorregirEstado(BuildContext context, WidgetRef ref, Cita c) asy
             Text('La cita está en «${estadoVisual(c.estado).$2}». ¿A cuál quieres pasarla?'),
             for (final e in const ['AGENDADA', 'CONFIRMADA', 'ATENDIDA', 'NO_ASISTIO', 'CANCELADA'])
               if (e != c.estado)
-                ListTile(minVerticalPadding: 12, leading: Icon(nuevo == e ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: Text(estadoVisual(e).$2), onTap: () => set(() => nuevo = e)),
+                ListTile(minVerticalPadding: 12, leading: Icon(nuevo == e ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: Text(estadoVisual(e).$2), onTap: () => set(() => nuevo = e)),
             if (nuevo == 'CANCELADA') ...[
               const Text('¿Quién canceló?'),
-              ListTile(minVerticalPadding: 12, leading: Icon(clinica == false ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('El paciente'), onTap: () => set(() => clinica = false)),
-              ListTile(minVerticalPadding: 12, leading: Icon(clinica == true ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: const Text('La clínica'), onTap: () => set(() => clinica = true)),
+              ListTile(minVerticalPadding: 12, leading: Icon(clinica == false ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: const Text('El paciente'), onTap: () => set(() => clinica = false)),
+              ListTile(minVerticalPadding: 12, leading: Icon(clinica == true ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: const Text('La clínica'), onTap: () => set(() => clinica = true)),
               Text(clinica == true ? 'No se cobra cuando cancela la clínica y el anticipo no cambia.' : 'Se generará el cobro por cancelación.'),
             ],
             TextField(controller: motivo, maxLength: 200, decoration: const InputDecoration(labelText: 'Motivo de la corrección (obligatorio)', helperText: 'Queda registrado para auditoría.')),
@@ -272,7 +272,7 @@ Future<bool> hojaRegistrarPago(BuildContext context, WidgetRef ref, Cargo cargo,
             const SizedBox(height: 8),
             const Text('¿Cómo pagó?'),
             for (final o in const [('EFECTIVO', 'Efectivo'), ('TRANSFERENCIA', 'Transferencia'), ('DEPOSITO', 'Depósito'), ('TARJETA', 'Tarjeta'), ('OTRO', 'Otro')])
-              ListTile(minVerticalPadding: 8, leading: Icon(medio == o.$1 ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: AppColors.primary), title: Text(o.$2), onTap: () => set(() => medio = o.$1)),
+              ListTile(minVerticalPadding: 8, leading: Icon(medio == o.$1 ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: context.dc.primary), title: Text(o.$2), onTap: () => set(() => medio = o.$1)),
             TextField(
               controller: ref_,
               maxLength: 60,

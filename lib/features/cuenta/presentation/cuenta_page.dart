@@ -31,6 +31,11 @@ class CuentaPage extends ConsumerWidget {
             onTap: () => context.push('/cuenta/password'),
           ),
           ListTile(
+            leading: const Icon(Icons.brightness_6_outlined),
+            title: const Text('Apariencia'),
+            onTap: () => context.push('/cuenta/apariencia'),
+          ),
+          ListTile(
             leading: const Icon(Icons.devices),
             title: const Text('Mis sesiones'),
             onTap: () => context.push('/cuenta/sesiones'),

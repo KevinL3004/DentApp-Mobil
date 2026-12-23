@@ -208,7 +208,7 @@ class _BloqueoPageState extends ConsumerState<BloqueoPage> {
                 ),
               if (b != null)
                 TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.alert),
+                  style: TextButton.styleFrom(foregroundColor: context.dc.warning),
                   onPressed: () async {
                     final ok = await confirmar(context, 'Eliminar bloqueo', 'El horario volverá a estar disponible.', si: 'Eliminar');
                     if (!ok || !context.mounted) return;
@@ -224,7 +224,7 @@ class _BloqueoPageState extends ConsumerState<BloqueoPage> {
           ),
           Padding(
             padding: const EdgeInsets.all(16),
-            child: FilledButton(onPressed: _guardando ? null : () => _guardar(d, ahora), child: Text(_guardando ? 'Guardando…' : 'Guardar bloqueo')),
+            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _guardando ? null : () => _guardar(d, ahora), child: Text(_guardando ? 'Guardando…' : 'Guardar bloqueo')),
           ),
         ]),
       ),

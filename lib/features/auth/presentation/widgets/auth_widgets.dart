@@ -44,14 +44,14 @@ class _Marca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const base = TextStyle(fontSize: 28, color: AppColors.ink);
+    final base = TextStyle(fontSize: 28, color: context.dc.text);
     return Semantics(
       label: 'DentApp',
       excludeSemantics: true,
       child: Text.rich(
         TextSpan(children: [
           TextSpan(text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
-          TextSpan(text: 'App', style: base.copyWith(color: AppColors.primary)),
+          TextSpan(text: 'App', style: base.copyWith(color: context.dc.primary)),
         ]),
         textAlign: TextAlign.center,
       ),
@@ -69,7 +69,7 @@ class Titulo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       header: true,
-      child: Text(texto, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppColors.ink)),
+      child: Text(texto, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: context.dc.text)),
     );
   }
 }
@@ -86,10 +86,10 @@ class BannerMensaje extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icono, color) = switch (tipo) {
-      TipoBanner.error => (Icons.error_outline, AppColors.alert),
-      TipoBanner.aviso => (Icons.warning_amber_rounded, AppColors.alert),
-      TipoBanner.exito => (Icons.check_circle_outline, AppColors.primary),
-      TipoBanner.info => (Icons.info_outline, AppColors.primary),
+      TipoBanner.error => (Icons.error_outline, context.dc.warning),
+      TipoBanner.aviso => (Icons.warning_amber_rounded, context.dc.warning),
+      TipoBanner.exito => (Icons.check_circle_outline, context.dc.primary),
+      TipoBanner.info => (Icons.info_outline, context.dc.primary),
     };
     return Semantics(
       liveRegion: true,
@@ -106,7 +106,7 @@ class BannerMensaje extends StatelessWidget {
           children: [
             Icon(icono, color: color),
             const SizedBox(width: 12),
-            Expanded(child: Text(texto, style: const TextStyle(color: AppColors.ink))),
+            Expanded(child: Text(texto, style: TextStyle(color: context.dc.text))),
           ],
         ),
       ),
@@ -244,6 +244,7 @@ class BotonEnvio extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           onPressed: enviando ? null : onPressed,
           child: Text(enviando ? textoEnviando : texto),
         ),
