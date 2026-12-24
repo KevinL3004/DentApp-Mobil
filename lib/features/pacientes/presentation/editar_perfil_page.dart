@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/platform/pantalla_segura.dart';
 import '../../../core/network/api_error.dart';
 import '../../agenda/domain/modelos.dart';
 import '../../agenda/presentation/widgets_agenda.dart';
@@ -66,7 +67,14 @@ class _FormPerfilState extends ConsumerState<_FormPerfil> {
   Map<String, dynamic>? _duplicado;
 
   @override
+  void initState() {
+    super.initState();
+    PantallaSegura.activar();
+  }
+
+  @override
   void dispose() {
+    PantallaSegura.desactivar();
     _dpi.dispose();
     _correo.dispose();
     _ocupacion.dispose();

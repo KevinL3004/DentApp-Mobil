@@ -151,7 +151,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         ]),
         GoRoute(path: 'notas', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'notas'), routes: [
           GoRoute(path: 'nueva', builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!)),
-          GoRoute(path: 'editar', builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!, nota: st.extra is Nota ? st.extra as Nota : null)),
+          GoRoute(
+            path: 'editar',
+            // Sin la nota en `extra` (restauración o deep link) no se abre «Nueva nota».
+            redirect: (_, st) => st.extra is Nota ? null : '/pacientes/${st.pathParameters['id']}/notas',
+            builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!, nota: st.extra as Nota),
+          ),
         ]),
       ]),
       GoRoute(path: '/cuenta', builder: (_, __) => const CuentaPage()),

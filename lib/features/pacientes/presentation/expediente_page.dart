@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/pantalla_segura.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../agenda/data/agenda_datos.dart';
 import '../../agenda/domain/cobros.dart';
@@ -43,6 +44,7 @@ class _ExpedientePageState extends ConsumerState<ExpedientePage>
   @override
   void initState() {
     super.initState();
+    PantallaSegura.activar(); // alertas médicas y DPI en la cabecera
     final i = pestanasExpediente.indexOf(widget.pestana ?? 'datos');
     _tabs = TabController(
         length: pestanasExpediente.length,
@@ -52,6 +54,7 @@ class _ExpedientePageState extends ConsumerState<ExpedientePage>
 
   @override
   void dispose() {
+    PantallaSegura.desactivar();
     _tabs.dispose();
     super.dispose();
   }

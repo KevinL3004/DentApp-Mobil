@@ -38,9 +38,7 @@ class _NotaFormPageState extends ConsumerState<NotaFormPage> {
       TextEditingController(text: widget.nota?.diastolica?.toString() ?? '');
   late final _pulso =
       TextEditingController(text: widget.nota?.pulso?.toString() ?? '');
-  late Visibilidad _vis = widget.nota?.visibilidad == Visibilidad.soloDoctores
-      ? Visibilidad.soloDoctores
-      : Visibilidad.equipo;
+  late Visibilidad _vis = widget.nota?.visibilidad ?? Visibilidad.equipo;
   late String _fecha = widget.nota?.fechaAtencion ?? _hoy();
   late int _version = widget.nota?.version ?? 1;
   final _clave = GlobalKey<FormState>();
@@ -115,12 +113,20 @@ class _NotaFormPageState extends ConsumerState<NotaFormPage> {
       final comentario = _comentario.text.trim();
       if (_esEdicion) {
         final o = widget.nota!;
+        final cambiaPiezas = piezas.join(',') != o.piezas.join(',');
+        final cambiaVis = _vis != o.visibilidad;
+        if (comentario == o.comentario && !cambiaPiezas && !cambiaVis) {
+          if (!mounted) return;
+          setState(() => _enviando = false);
+          avisar(context, 'No hay cambios que guardar.');
+          return;
+        }
         n = await api.editarNota(
           o.id,
           versionEsperada: _version,
           comentario: comentario != o.comentario ? comentario : null,
-          piezas: piezas.join(',') != o.piezas.join(',') ? piezas : null,
-          visibilidad: _vis != o.visibilidad ? _vis : null,
+          piezas: cambiaPiezas ? piezas : null,
+          visibilidad: cambiaVis ? _vis : null,
         );
       } else {
         final cuerpo = {
@@ -278,18 +284,25 @@ class _NotaFormPageState extends ConsumerState<NotaFormPage> {
             ),
             const SizedBox(height: 8),
             Semantics(header: true, child: const Text('Visibilidad')),
-            for (final o in const [
-              Visibilidad.equipo,
-              Visibilidad.soloDoctores
-            ])
-              RadioListTile<Visibilidad>(
-                contentPadding: EdgeInsets.zero,
-                value: o,
-                groupValue: _vis,
-                title: Text(textoVisibilidad(o)),
-                onChanged:
-                    _enviando ? null : (v) => setState(() => _vis = v ?? _vis),
-              ),
+            if (_vis == Visibilidad.compartida)
+              const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                      'Nota compartida con el paciente. Deja de compartirla desde la lista para cambiar su visibilidad.'))
+            else
+              for (final o in const [
+                Visibilidad.equipo,
+                Visibilidad.soloDoctores
+              ])
+                RadioListTile<Visibilidad>(
+                  contentPadding: EdgeInsets.zero,
+                  value: o,
+                  groupValue: _vis,
+                  title: Text(textoVisibilidad(o)),
+                  onChanged: _enviando
+                      ? null
+                      : (v) => setState(() => _vis = v ?? _vis),
+                ),
             const SizedBox(height: 16),
             FilledButton(
               style: FilledButton.styleFrom(

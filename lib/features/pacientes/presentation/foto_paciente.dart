@@ -6,6 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/expediente_providers.dart';
 
+/// Una sola copia y un solo `MemoryImage` por respuesta (se asocia a la lista de bytes recibida).
+final _imagenes = Expando<MemoryImage>();
+MemoryImage _imagenDe(List<int> bytes) => _imagenes[bytes] ??=
+    MemoryImage(bytes is Uint8List ? bytes : Uint8List.fromList(bytes));
+
 /// Foto de perfil (40 px) o iniciales. Los bytes viven solo en memoria; si la imagen no carga,
 /// se muestran las iniciales (no se bloquea el expediente por una foto).
 class FotoPaciente extends ConsumerWidget {
@@ -32,9 +37,7 @@ class FotoPaciente extends ConsumerWidget {
         ? null
         : ref.watch(fotoProvider(archivoId!)).valueOrNull;
     final avatar = bytes != null && bytes.isNotEmpty
-        ? CircleAvatar(
-            radius: tamano / 2,
-            backgroundImage: MemoryImage(Uint8List.fromList(bytes)))
+        ? CircleAvatar(radius: tamano / 2, backgroundImage: _imagenDe(bytes))
         : CircleAvatar(
             radius: tamano / 2,
             backgroundColor: c.surfaceAlt,

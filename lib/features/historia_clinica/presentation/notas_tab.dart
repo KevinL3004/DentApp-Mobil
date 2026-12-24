@@ -73,8 +73,11 @@ class _NotasTabState extends ConsumerState<NotasTab>
     super.dispose();
   }
 
+  int _peticion = 0;
+
   Future<void> _cargar({bool mas = false}) async {
     if (mas ? _cargandoMas : false) return;
+    final mia = mas ? _peticion : ++_peticion;
     setState(() {
       if (mas) {
         _cargandoMas = true;
@@ -86,7 +89,7 @@ class _NotasTabState extends ConsumerState<NotasTab>
     try {
       final p = await ref.read(historiaApiProvider).notas(widget.pacienteId,
           pieza: _pieza, doctorId: _doctorId, cursor: mas ? _cursor : null);
-      if (!mounted) return;
+      if (!mounted || mia != _peticion) return;
       setState(() {
         _items = mas ? [..._items, ...p.items] : p.items;
         _cursor = p.siguienteCursor;
@@ -98,7 +101,7 @@ class _NotasTabState extends ConsumerState<NotasTab>
       });
     } catch (e) {
       final f = ApiFallo.desde(e);
-      if (!mounted) return;
+      if (!mounted || mia != _peticion) return;
       if (mas && f.tipo == FalloTipo.cursorInvalido) return _cargar();
       setState(() {
         _fallo = f;
@@ -111,8 +114,11 @@ class _NotasTabState extends ConsumerState<NotasTab>
   void _filtrarPieza() {
     final t = _piezaCtrl.text.trim();
     if (t.isEmpty) {
-      setState(() => _errorPieza = null);
-      _pieza = null;
+      setState(() {
+        _errorPieza = null;
+        _pieza = null;
+      });
+      _cargar();
       return;
     }
     final l = parsearPiezas(t);

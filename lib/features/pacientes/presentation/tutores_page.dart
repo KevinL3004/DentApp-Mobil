@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/platform/pantalla_segura.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../agenda/domain/modelos.dart';
@@ -90,7 +91,14 @@ class _FormTutoresState extends ConsumerState<_FormTutores> {
       !_esGestor && _p.tutores.any((t) => (t.dpi ?? '').isNotEmpty);
 
   @override
+  void initState() {
+    super.initState();
+    PantallaSegura.activar();
+  }
+
+  @override
   void dispose() {
+    PantallaSegura.desactivar();
     for (final t in _tutores) {
       t.dispose();
     }
