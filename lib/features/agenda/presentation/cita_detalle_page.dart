@@ -76,13 +76,13 @@ class CitaDetallePage extends ConsumerWidget {
             tooltip: 'Más acciones',
             onSelected: (v) {
               if (v == 'editar') context.push('/agenda/citas/${cita.id}/editar');
-              if (v == 'ficha') context.push('/pacientes/${cita.pacienteId}');
+              if (v == 'ficha') context.push('/pacientes/${cita.pacienteId}/datos');
               if (v == 'corregir') hojaCorregirEstado(context, ref, cita);
             },
             itemBuilder: (_) => [
               if (acciones.puede(Accion.editar)) const PopupMenuItem(value: 'editar', child: Text('Editar')),
               if (acciones.puede(Accion.corregirEstado)) const PopupMenuItem(value: 'corregir', child: Text('Corregir estado')),
-              const PopupMenuItem(value: 'ficha', child: Text('Ver ficha')),
+              const PopupMenuItem(value: 'ficha', child: Text('Ver expediente')),
             ],
           ),
         ],
@@ -111,8 +111,16 @@ class CitaDetallePage extends ConsumerWidget {
         const SizedBox(height: 12),
         TarjetaSeccion(titulo: 'Paciente', children: [
           InkWell(
-            onTap: () => context.push('/pacientes/${cita.pacienteId}'),
+            onTap: () => context.push('/pacientes/${cita.pacienteId}/datos'),
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(paciente?.nombreCompleto ?? 'Paciente', style: TextStyle(fontSize: 18, color: context.dc.primary))),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: () => context.push('/pacientes/${cita.pacienteId}/datos'),
+              child: const Text('Ver expediente'),
+            ),
           ),
           if (paciente != null) Text(telefonoCompleto(paciente.telefono)),
           if (paciente?.esNuevo == true) const Padding(padding: EdgeInsets.only(top: 4), child: ChipAgenda('Paciente nuevo', Icons.fiber_new)),

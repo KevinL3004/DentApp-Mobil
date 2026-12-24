@@ -23,6 +23,13 @@ import '../../features/bloqueo/presentation/configurar_pin_page.dart';
 import '../../features/cuenta/presentation/apariencia_page.dart';
 import '../../features/cuenta/presentation/cuenta_page.dart';
 import '../../features/cuenta/presentation/sesiones_page.dart';
+import '../../features/historia_clinica/domain/nota.dart';
+import '../../features/historia_clinica/presentation/historia_form_page.dart';
+import '../../features/historia_clinica/presentation/historia_tab.dart';
+import '../../features/historia_clinica/presentation/nota_form_page.dart';
+import '../../features/pacientes/presentation/editar_perfil_page.dart';
+import '../../features/pacientes/presentation/expediente_page.dart';
+import '../../features/pacientes/presentation/tutores_page.dart';
 
 const rutaCambiarPassword = '/cambiar-password-temporal';
 
@@ -126,8 +133,31 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/pacientes/nuevo', builder: (_, __) => const PacienteFormPage()),
-      GoRoute(path: '/pacientes/:id', builder: (_, st) => FichaPacientePage(pacienteId: st.pathParameters['id']!), routes: [
+      GoRoute(path: '/pacientes/:id', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!), routes: [
         GoRoute(path: 'editar', builder: (_, st) => PacienteFormPage(pacienteId: st.pathParameters['id'])),
+        // Pestañas del expediente: la ruta solo decide cuál se abre primero.
+        for (final t in const ['datos', 'citas', 'plan', 'cuenta'])
+          GoRoute(path: t, builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: t)),
+        GoRoute(path: 'perfil/editar', builder: (_, st) => EditarPerfilPage(pacienteId: st.pathParameters['id']!)),
+        GoRoute(path: 'tutores', builder: (_, st) => TutoresPage(pacienteId: st.pathParameters['id']!)),
+        GoRoute(path: 'historia', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'historia'), routes: [
+          GoRoute(path: 'editar', builder: (_, st) => HistoriaFormPage(pacienteId: st.pathParameters['id']!)),
+          GoRoute(path: 'versiones', builder: (_, st) => VersionesHistoriaPage(pacienteId: st.pathParameters['id']!), routes: [
+            GoRoute(
+              path: ':v',
+              builder: (_, st) => VersionHistoriaPage(pacienteId: st.pathParameters['id']!, version: int.tryParse(st.pathParameters['v'] ?? '') ?? 0),
+            ),
+          ]),
+        ]),
+        GoRoute(path: 'notas', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'notas'), routes: [
+          GoRoute(path: 'nueva', builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!)),
+          GoRoute(
+            path: 'editar',
+            // Sin la nota en `extra` (restauración o deep link) no se abre «Nueva nota».
+            redirect: (_, st) => st.extra is Nota ? null : '/pacientes/${st.pathParameters['id']}/notas',
+            builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!, nota: st.extra as Nota),
+          ),
+        ]),
       ]),
       GoRoute(path: '/cuenta', builder: (_, __) => const CuentaPage()),
       GoRoute(
