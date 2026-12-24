@@ -15,13 +15,9 @@ import '../data/agenda_providers.dart';
 import '../data/almacen_agenda.dart';
 import '../data/comandos.dart';
 import '../domain/busqueda.dart' show minimoBusqueda;
-import '../domain/cobros.dart';
 import '../domain/errores.dart';
 import '../domain/formato.dart';
-import '../domain/mensajes.dart';
 import '../domain/modelos.dart';
-import 'aviso_page.dart';
-import 'hojas_cita.dart';
 import 'widgets_agenda.dart';
 
 /// Buscador de pacientes (AG-10…13). Con `elegir` devuelve el id al formulario de cita.
@@ -171,130 +167,6 @@ class _BuscadorPageState extends ConsumerState<BuscadorPage> {
           ),
         ),
       ]),
-    );
-  }
-}
-
-/// Ficha básica (P14): datos, cobros, citas y botón "Agendar cita".
-class FichaPacientePage extends ConsumerWidget {
-  const FichaPacientePage({super.key, required this.pacienteId});
-  final String pacienteId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final d = ref.watch(datosAgendaProvider);
-    final rol = ref.watch(rolActualProvider) ?? Rol.asistente;
-    final ahora = ref.watch(relojProvider)().toUtc();
-    final p = d.paciente(pacienteId);
-    if (p == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Paciente')), body: const Center(child: Text('No encontramos a este paciente.')));
-    }
-    final cargos = d.cargosDePaciente(p.id);
-    final pagos = d.pagos();
-    final saldo = saldoPaciente(cargos, pagos);
-    final citas = d.citasDePaciente(p.id);
-    final proximas = citas.where((c) => c.inicio.isAfter(ahora) && c.activa).toList();
-    final anteriores = (citas.where((c) => !proximas.contains(c)).toList()..sort((a, b) => b.inicio.compareTo(a.inicio))).take(50).toList();
-    final origen = d.entrada(p.origenId);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Paciente'),
-        actions: [IconButton(tooltip: 'Editar datos', icon: const Icon(Icons.edit), onPressed: () => context.push('/pacientes/${p.id}/editar'))],
-      ),
-      body: Column(children: [
-        Expanded(
-          child: ListView(padding: const EdgeInsets.all(16), children: [
-            Semantics(header: true, child: Text(p.nombreCompleto, style: Theme.of(context).textTheme.headlineSmall)),
-            const SizedBox(height: 4),
-            Wrap(spacing: 6, children: [
-              if (p.esNuevo) const ChipAgenda('Paciente nuevo', Icons.fiber_new),
-              if (p.pendiente) const ChipAgenda('Pendiente de enviar', Icons.cloud_upload_outlined, primario: true),
-            ]),
-            const SizedBox(height: 12),
-            TarjetaSeccion(titulo: 'Contacto', children: [
-              Semantics(label: 'Teléfono ${telefonoAgrupado(p.telefono)}', child: Text('Teléfono: ${telefonoCompleto(p.telefono)}')),
-              const SizedBox(height: 8),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
-                  icon: const Icon(Icons.call),
-                  label: const Text('Llamar'),
-                  onPressed: () async {
-                    final u = enlaceLlamada(p.telefono);
-                    if (u == null) return avisar(context, 'Teléfono no válido.');
-                    if (!await ref.read(lanzadorProvider)(u) && context.mounted) avisar(context, 'No se pudo abrir el teléfono. Marca el número a mano: ${telefonoCompleto(p.telefono)}.');
-                  },
-                ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(120, 48)),
-                  icon: const Icon(Icons.chat),
-                  label: const Text('WhatsApp'),
-                  onPressed: () async {
-                    final u = enlaceWhatsapp(p.telefono, '');
-                    if (u == null) return avisar(context, 'Teléfono no válido.');
-                    if (!await ref.read(lanzadorProvider)(u) && context.mounted) avisar(context, 'No se pudo abrir WhatsApp. Instálalo o llama al paciente.');
-                  },
-                ),
-              ]),
-              const SizedBox(height: 8),
-              Text('Acepta mensajes por WhatsApp: ${p.aceptaWhatsapp == null ? 'Sin preguntar' : p.aceptaWhatsapp! ? 'Sí' : 'No'}'),
-              if (p.aceptaWhatsapp == false) Text('El paciente no aceptó mensajes por WhatsApp. Es mejor llamarle.', style: TextStyle(color: context.dc.warning)),
-            ]),
-            TarjetaSeccion(titulo: 'Datos', children: [
-              if (p.fechaNacimiento != null) FilaDato('Fecha de nacimiento', _fechaNac(p.fechaNacimiento!)),
-              if (origen != null) FilaDato('Cómo nos conoció', origen.pideTexto && (p.origenTexto ?? '').isNotEmpty ? '${origen.nombre}: ${p.origenTexto}' : origen.nombre),
-              if ((p.campanaOrigen ?? '').isNotEmpty) FilaDato('Campaña', p.campanaOrigen!),
-              if ((p.nota ?? '').isNotEmpty) FilaDato('Nota', p.nota!),
-              if (p.creadoEn != null) FilaDato('Registrado el', fechaCorta(d.zona.local(p.creadoEn!))),
-            ]),
-            if (cargos.any((c) => c.estado == 'PENDIENTE' || c.estado == 'PAGADO' && saldo != 0))
-              TarjetaSeccion(titulo: 'Cobros', children: [
-                Text(textoSaldo(saldo, quetzales), style: const TextStyle(fontWeight: FontWeight.w600)),
-                for (final c in cargos.where((c) => c.estado == 'PENDIENTE'))
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(tituloCargo(c)),
-                    subtitle: Text('${quetzales(c.monto)} · Falta ${quetzales(faltaDe(c, pagos))}'),
-                    trailing: TextButton(onPressed: () => hojaRegistrarPago(context, ref, c, d, rol), child: const Text('Registrar pago')),
-                  ),
-              ]),
-            TarjetaSeccion(titulo: 'Citas', children: [
-              if (citas.isEmpty) const Text('Todavía no tiene citas.'),
-              if (proximas.isNotEmpty) const Text('Próximas', style: TextStyle(fontWeight: FontWeight.w600)),
-              for (final c in proximas) _FilaCita(c, d),
-              if (anteriores.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Anteriores', style: TextStyle(fontWeight: FontWeight.w600))),
-              for (final c in anteriores) _FilaCita(c, d),
-            ]),
-          ]),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: () => context.push('/agenda/citas/nueva?pacienteId=${p.id}'), child: const Text('Agendar cita')),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  String _fechaNac(String iso) {
-    final f = DateTime.tryParse(iso);
-    return f == null ? iso : fechaCorta(f);
-  }
-}
-
-class _FilaCita extends StatelessWidget {
-  const _FilaCita(this.c, this.d);
-  final Cita c;
-  final DatosAgenda d;
-  @override
-  Widget build(BuildContext context) {
-    final l = d.zona.local(c.inicio);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      minVerticalPadding: 12,
-      title: Text('${diaLista(l)} · ${hora12(l)} · ${d.nombreDoctor(c.doctorId)} · ${estadoVisual(c.estado).$2}'),
-      onTap: () => context.push('/agenda/citas/${c.id}'),
     );
   }
 }
