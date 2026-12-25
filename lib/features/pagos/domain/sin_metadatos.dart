@@ -6,9 +6,11 @@ import 'abono.dart' show tipoImagen;
 /// textos). Es una defensa en el cliente: el control principal es la recodificación del backend.
 ///
 /// - JPEG: conserva solo los segmentos de imagen, el perfil de color (APP2 ICC), APP0 y APP14;
-///   descarta APP1 (EXIF y XMP), APP3-APP13, APP15 y comentarios. Si la foto traía orientación,
+///   descarta APP1 (EXIF y XMP), APP3-APP13, APP15 y comentarios, también los que haya entre
+///   escaneos (JPEG progresivo), y todo lo posterior al primer EOI. Si la foto traía orientación,
 ///   se escribe un EXIF mínimo que solo la contiene (sin ella, la foto vertical se vería girada).
-/// - PNG: descarta `eXIf` y los textos (`tEXt`, `zTXt`, `iTXt`) y lo que haya tras `IEND`.
+/// - PNG: lista blanca de chunks (IHDR, PLTE, IDAT, IEND, tRNS, gAMA, cHRM, sRGB, iCCP, pHYs) y
+///   nada tras `IEND`.
 /// - Otro formato: se devuelve igual (la validación de tipo lo rechaza después).
 ///
 /// Lanza [FormatException] si la estructura está dañada: es mejor no subir la imagen que subirla
@@ -37,22 +39,39 @@ Uint8List _limpiarJpeg(Uint8List b) {
       i++; // relleno
       continue;
     }
-    // Inicio del escaneo o fin: el resto es la imagen comprimida, tal cual.
-    if (marcador == 0xDA || marcador == 0xD9) {
-      out.add(Uint8List.sublistView(b, i));
+    // Primer fin de imagen: lo que venga después (MPF, miniaturas, remolques) se descarta.
+    if (marcador == 0xD9) {
+      out.add(const [0xFF, 0xD9]);
       break;
+    }
+    if (marcador == 0x00) throw const FormatException('JPEG dañado');
+    // Marcadores sin largo (TEM, reinicios): no llevan datos.
+    if (marcador == 0x01 || (marcador >= 0xD0 && marcador <= 0xD7)) {
+      out.add(Uint8List.sublistView(b, i, i + 2));
+      i += 2;
+      continue;
     }
     if (i + 3 >= b.length) throw const FormatException('JPEG incompleto');
     final largo = _u16(b, i + 2);
     final fin = i + 2 + largo;
     if (largo < 2 || fin > b.length) throw const FormatException('JPEG dañado');
-    final segmento = Uint8List.sublistView(b, i, fin);
     final datos = Uint8List.sublistView(b, i + 4, fin);
-    if (marcador == 0xE1) {
-      orientacion ??= _orientacionExif(datos);
-    }
-    if (_conservar(marcador, datos)) out.add(segmento);
+    if (marcador == 0xE1) orientacion ??= _orientacionExif(datos);
+    if (_conservar(marcador, datos)) out.add(Uint8List.sublistView(b, i, fin));
     i = fin;
+    if (marcador == 0xDA) {
+      // Datos comprimidos del escaneo: hasta el siguiente marcador real. En un JPEG progresivo
+      // entre escaneos puede haber segmentos APPn, que se filtran en la siguiente vuelta.
+      var j = i;
+      while (j + 1 < b.length) {
+        final m = b[j + 1];
+        if (b[j] == 0xFF && m != 0x00 && !(m >= 0xD0 && m <= 0xD7)) break;
+        j++;
+      }
+      if (j + 1 >= b.length) throw const FormatException('JPEG incompleto');
+      out.add(Uint8List.sublistView(b, i, j));
+      i = j;
+    }
   }
   final limpio = out.takeBytes();
   if (orientacion == null || orientacion == 1) return limpio;
@@ -114,7 +133,12 @@ List<int> _exifSoloOrientacion(int o) => [
     ];
 
 Uint8List _limpiarPng(Uint8List b) {
-  const descartados = {'eXIf', 'tEXt', 'zTXt', 'iTXt'};
+  // Lista blanca: solo lo necesario para dibujar la imagen. Todo lo demás (eXIf, textos, tIME,
+  // chunks privados o desconocidos) se descarta.
+  const permitidos = {
+    'IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP',
+    'pHYs', //
+  };
   final out = BytesBuilder(copy: false)..add(Uint8List.sublistView(b, 0, 8));
   var i = 8;
   while (i + 12 <= b.length) {
@@ -122,7 +146,7 @@ Uint8List _limpiarPng(Uint8List b) {
     final fin = i + 12 + largo;
     if (largo < 0 || fin > b.length) throw const FormatException('PNG dañado');
     final tipo = String.fromCharCodes(b.sublist(i + 4, i + 8));
-    if (!descartados.contains(tipo)) out.add(Uint8List.sublistView(b, i, fin));
+    if (permitidos.contains(tipo)) out.add(Uint8List.sublistView(b, i, fin));
     i = fin;
     if (tipo == 'IEND') return out.takeBytes();
   }
