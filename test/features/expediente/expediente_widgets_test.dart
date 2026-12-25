@@ -189,10 +189,16 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('Plan y Cuenta son «Próximamente»', (tester) async {
+    testWidgets('Plan y Cuenta ya no son «Próximamente»: piden sus datos al API',
+        (tester) async {
       rutasBase();
+      env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) => json(200, []);
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] =
+          (_) => json(200, {'movimientos': [], 'saldo': '0.00'});
       await abrir(tester, env, rol: 'DOCTOR', ruta: '/pacientes/pac1/plan');
-      expect(find.textContaining('próximamente'), findsOneWidget);
+      expect(find.textContaining('próximamente'), findsNothing);
+      expect(find.text('Este paciente no tiene plan de tratamiento.'),
+          findsOneWidget);
     });
 
     testWidgets(
