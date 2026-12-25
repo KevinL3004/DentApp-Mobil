@@ -60,6 +60,8 @@ class _AbonoPageState extends ConsumerState<AbonoPage> {
   @override
   void dispose() {
     PantallaSegura.desactivar();
+    _imagen =
+        null; // el comprobante solo vive en memoria mientras el formulario esté abierto
     _monto.dispose();
     _referencia.dispose();
     super.dispose();
@@ -166,7 +168,10 @@ class _AbonoPageState extends ConsumerState<AbonoPage> {
             referencia: referencia);
       } catch (e) {
         final f = ApiFallo.desde(e);
-        if (f.statusCode != null && f.statusCode! < 500) {
+        // Un 429 no llegó a procesarse: el reintento conserva el mismo opId y el mismo instante.
+        if (f.statusCode != null &&
+            f.statusCode! < 500 &&
+            f.tipo != FalloTipo.demasiadosIntentos) {
           _op.rechazada();
           _instanteFijo = null;
         }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dentapp_mobile/app.dart';
 import 'package:dentapp_mobile/core/router/app_router.dart';
 import 'package:dentapp_mobile/features/agenda/data/almacen_agenda.dart';
@@ -123,7 +125,10 @@ void main() {
       .instance.defaultBinaryMessenger
       .setMockMethodCallHandler(_canal, null));
 
-  Future<void> abrir(WidgetTester tester, String rol, String ruta) async {
+  /// [esperar] false: no espera a que termine la carga (para ver el estado «cargando», cuyo
+  /// indicador de progreso anima sin parar).
+  Future<void> abrir(WidgetTester tester, String rol, String ruta,
+      {bool esperar = true}) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -144,7 +149,12 @@ void main() {
     final c =
         ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
     c.read(routerProvider).go(ruta);
-    await tester.pumpAndSettle();
+    if (esperar) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   }
 
   Map<String, dynamic> cuerpo(String clave) =>
@@ -322,6 +332,130 @@ void main() {
       expect(find.textContaining('No encontramos este plan'), findsOneWidget);
     });
 
+    Future<void> marcarRealizada(WidgetTester tester) async {
+      await tester.tap(find.text('Marcar como realizada'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Marcar como realizada').last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        '429 al realizar: aviso, no recarga y el reintento conserva el opId',
+        (tester) async {
+      env.adapter.rutas['GET /pacientes/pac1/planes'] =
+          (_) => json(200, [planJson()]);
+      final ids = <String>[];
+      env.adapter.rutas['POST /planes/p1/lineas/l1/realizar'] = (o) {
+        ids.add((o.data as Map)['opId'] as String);
+        return ids.length == 1
+            ? json(429, error(429, 'DEMASIADOS_INTENTOS'))
+            : json(200, planJson(version: 8));
+      };
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] =
+          (_) => json(200, cuentaJson());
+      await abrir(tester, 'DOCTOR', '/pacientes/pac1/plan/p1');
+      await marcarRealizada(tester);
+      expect(
+          find.text('Demasiados intentos. Espera un momento.'), findsOneWidget);
+      // El servidor no procesó la petición: no hay nada que recargar.
+      expect(env.adapter.contar('GET /pacientes/pac1/planes'), 1);
+      await marcarRealizada(tester);
+      expect(ids.length, 2);
+      expect(ids[0], ids[1]);
+    });
+
+    testWidgets(
+        '409 VERSION_DESACTUALIZADA: aviso, recarga el plan y el siguiente intento usa la versión nueva y otro opId',
+        (tester) async {
+      var cargas = 0;
+      env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) {
+        cargas++;
+        return json(200, [planJson(version: cargas == 1 ? 7 : 8)]);
+      };
+      final cuerpos = <Map>[];
+      env.adapter.rutas['POST /planes/p1/lineas/l1/realizar'] = (o) {
+        cuerpos.add(Map.from(o.data as Map));
+        return cuerpos.length == 1
+            ? json(409, error(409, 'VERSION_DESACTUALIZADA'))
+            : json(200, planJson(version: 9));
+      };
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] =
+          (_) => json(200, cuentaJson());
+      await abrir(tester, 'DOCTOR', '/pacientes/pac1/plan/p1');
+      await marcarRealizada(tester);
+      expect(
+          find.textContaining('Otra persona modificó el plan'), findsOneWidget);
+      expect(env.adapter.contar('GET /pacientes/pac1/planes'), 2);
+      await marcarRealizada(tester);
+      expect(cuerpos[0]['versionEsperada'], 7);
+      expect(cuerpos[1]['versionEsperada'], 8);
+      expect(cuerpos[1]['opId'], isNot(cuerpos[0]['opId']));
+    });
+
+    testWidgets(
+        'LINEA_NO_PENDIENTE: aviso, recarga y la línea ya no ofrece realizar',
+        (tester) async {
+      var cargas = 0;
+      env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) {
+        cargas++;
+        return json(200, [
+          cargas == 1
+              ? planJson()
+              : planJson(version: 8, lineas: [
+                  lineaJson(estado: 'REALIZADA'),
+                  lineaJson(id: 'l2', estado: 'REALIZADA', monto: '200.00')
+                ])
+        ]);
+      };
+      env.adapter.rutas['POST /planes/p1/lineas/l1/realizar'] =
+          (_) => json(409, error(409, 'LINEA_NO_PENDIENTE'));
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] =
+          (_) => json(200, cuentaJson());
+      await abrir(tester, 'DOCTOR', '/pacientes/pac1/plan/p1');
+      await marcarRealizada(tester);
+      expect(find.textContaining('Esta línea ya no está pendiente'),
+          findsOneWidget);
+      expect(env.adapter.contar('GET /pacientes/pac1/planes'), 2);
+      expect(find.text('Marcar como realizada'), findsNothing);
+    });
+
+    for (final ruta in ['/pacientes/pac1/plan', '/pacientes/pac1/plan/p1']) {
+      testWidgets('$ruta: muestra «Cargando…» mientras llega el plan',
+          (tester) async {
+        final espera = Completer<ResponseBody>();
+        env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) => espera.future;
+        await abrir(tester, 'DOCTOR', ruta, esperar: false);
+        // En el detalle, la pestaña de debajo también está cargando.
+        expect(find.text('Cargando…'), findsWidgets);
+        espera.complete(json(200, [planJson()]));
+        await tester.pumpAndSettle();
+        expect(find.text('Cargando…'), findsNothing);
+        expect(
+            find.text('Resina oclusal').evaluate().isNotEmpty ||
+                find.text('Plan · Dr. Ruiz').evaluate().isNotEmpty,
+            isTrue);
+      });
+
+      testWidgets('$ruta: error del servidor con Reintentar que recarga',
+          (tester) async {
+        var n = 0;
+        env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) {
+          n++;
+          return n == 1
+              ? json(500, error(500, 'ERROR_INTERNO'))
+              : json(200, [planJson()]);
+        };
+        await abrir(tester, 'DOCTOR', ruta);
+        expect(
+            find.text('No se pudo cargar. Intenta de nuevo.'), findsOneWidget);
+        await tester.tap(find.text('Reintentar'));
+        await tester.pumpAndSettle();
+        expect(find.text('No se pudo cargar. Intenta de nuevo.'), findsNothing);
+        expect(find.text('Reintentar'), findsNothing);
+        expect(env.adapter.contar('GET /pacientes/pac1/planes'), 2);
+      });
+    }
+
     testWidgets('FLAG_SECURE en el detalle y se libera al salir',
         (tester) async {
       env.adapter.rutas['GET /pacientes/pac1/planes'] =
@@ -390,6 +524,38 @@ void main() {
       expect(find.text('Necesitas conexión para ver el estado de cuenta.'),
           findsOneWidget);
       expect(find.text('Registrar abono'), findsNothing);
+    });
+
+    testWidgets('muestra «Cargando…» mientras llega el estado de cuenta',
+        (tester) async {
+      final espera = Completer<ResponseBody>();
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] =
+          (_) => espera.future;
+      await abrir(tester, 'ASISTENTE', '/pacientes/pac1/cuenta',
+          esperar: false);
+      expect(find.text('Cargando…'), findsOneWidget);
+      espera.complete(json(200, cuentaJson()));
+      await tester.pumpAndSettle();
+      expect(find.text('Cargando…'), findsNothing);
+      expect(find.text('Saldo: Debe Q${nbsp}50.00'), findsOneWidget);
+    });
+
+    testWidgets('error del servidor con Reintentar que recarga',
+        (tester) async {
+      var n = 0;
+      env.adapter.rutas['GET /pacientes/pac1/estado-cuenta'] = (_) {
+        n++;
+        return n == 1
+            ? json(500, error(500, 'ERROR_INTERNO'))
+            : json(200, cuentaJson());
+      };
+      await abrir(tester, 'ASISTENTE', '/pacientes/pac1/cuenta');
+      expect(find.text('No se pudo cargar. Intenta de nuevo.'), findsOneWidget);
+      expect(find.text('Saldo: Debe Q${nbsp}50.00'), findsNothing);
+      await tester.tap(find.text('Reintentar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Saldo: Debe Q${nbsp}50.00'), findsOneWidget);
+      expect(env.adapter.contar('GET /pacientes/pac1/estado-cuenta'), 2);
     });
 
     testWidgets('lo financiero no se guarda en la agenda local',
@@ -536,6 +702,27 @@ void main() {
       await enviar(tester);
       expect(find.textContaining('No se pudo guardar'), findsOneWidget);
       // El reloj avanza, pero el instante enviado debe ser el mismo.
+      env.ahora = env.ahora.add(const Duration(minutes: 3));
+      await enviar(tester);
+      expect(cuerpos.length, 2);
+      expect(cuerpos[1], cuerpos[0]);
+    });
+
+    testWidgets(
+        '429 al registrar: aviso y el reintento conserva el mismo id y cuerpo',
+        (tester) async {
+      final cuerpos = <Map>[];
+      env.adapter.rutas['POST /pacientes/pac1/abonos'] = (o) {
+        cuerpos.add(Map.from(o.data as Map));
+        return cuerpos.length == 1
+            ? json(429, error(429, 'DEMASIADOS_INTENTOS'))
+            : json(201, {});
+      };
+      await abrirAbono(tester);
+      await monto(tester, '75');
+      await enviar(tester);
+      expect(
+          find.text('Demasiados intentos. Espera un momento.'), findsOneWidget);
       env.ahora = env.ahora.add(const Duration(minutes: 3));
       await enviar(tester);
       expect(cuerpos.length, 2);

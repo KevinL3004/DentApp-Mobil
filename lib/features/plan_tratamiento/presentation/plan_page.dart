@@ -91,7 +91,12 @@ class _PlanPageState extends ConsumerState<PlanPage> {
           'Tratamiento marcado como realizado. Se generó un cargo de ${quetzales(linea.montoCobrar)}.');
     } catch (e) {
       final f = ApiFallo.desde(e);
-      if (f.statusCode != null && f.statusCode! < 500) op.rechazada();
+      // Un 429 no llegó a procesarse: el reintento conserva el mismo opId.
+      if (f.statusCode != null &&
+          f.statusCode! < 500 &&
+          f.tipo != FalloTipo.demasiadosIntentos) {
+        op.rechazada();
+      }
       if (planDesactualizado(f)) _refrescar();
       if (!mounted) return;
       setState(() {
