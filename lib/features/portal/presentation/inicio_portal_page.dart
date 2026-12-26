@@ -15,10 +15,9 @@ import 'citas_widgets.dart';
 import 'selector_enlace.dart';
 import 'widgets_portal.dart';
 
-/// P5. Inicio: ≤ 3 bloques (aviso de pago pendiente, próxima cita, accesos). Muestra la fecha de la
-/// próxima cita pero ni historia, notas, plan ni saldos; por decisión del CTO solo `Citas` y `Apartar`
-/// llevan `FLAG_SECURE`, así que esta pantalla no. Si la cuenta tiene varias opciones y ninguna
-/// elegida, aquí se elige (P4).
+/// P5. Inicio: ≤ 3 bloques (aviso de pago pendiente, próxima cita, accesos). Muestra la próxima cita
+/// y el aviso de pago, igual que Citas, así que lleva `FLAG_SECURE` (decisión del CTO). Si la cuenta
+/// tiene varias opciones y ninguna elegida, aquí se elige (P4).
 class InicioPortalPage extends ConsumerWidget {
   const InicioPortalPage({super.key});
 
@@ -27,6 +26,7 @@ class InicioPortalPage extends ConsumerWidget {
     return PortalPagina(
       titulo: 'Inicio',
       indice: 0,
+      seguro: true,
       conMarca: true,
       cuerpo: vistaPortal(
         ref.watch(cuentaPortalProvider),

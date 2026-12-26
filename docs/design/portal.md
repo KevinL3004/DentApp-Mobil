@@ -100,7 +100,7 @@ Rutas web (`portalGuard`, lazy): públicas `/p/:slug`, `/p/:slug/registro`, `/po
 - **Estados:** carga, error, sin red, 429 (lecturas 120/min por cuenta).
 - Muestra además las notificaciones no leídas recientes (campana del portal, P12).
 - **A11y:** `h1` «Hola, {nombre}» (solo nombre de pila); estados en texto + icono.
-- **Móvil:** misma pantalla; barra inferior. No hay `FLAG_SECURE` aquí (sin datos clínicos).
+- **Móvil:** misma pantalla; barra inferior. `FLAG_SECURE` aquí también (muestra la próxima cita y el aviso de pago, igual que Citas; decisión del CTO).
 
 ### P6. Apartar cita (`/portal/apartar`)
 - **Objetivo:** apartar un horario libre sin pagar. Flujo de 3 pasos con «Paso X de 3», un `h1` por paso:
@@ -243,7 +243,7 @@ Todos los diálogos: una acción rellena, `ConfirmarConMotivo` donde hay motivo,
 | Entrada | `/p/:slug` desde enlace o QR | «Soy paciente» + código de la clínica escrito |
 | Sesión | token en memoria + cookie `dentapp_prt`; 30 min inactividad, 12 h | tokens en `flutter_secure_storage`; 30 d deslizante, tope 90 d; **30 min de inactividad igual que la web** (aviso a los 28, cierre a los 30; decisión de Kevin); sin PIN, sin ObjectBox, sin sync |
 | Navegación | encabezado + barra inferior en 360 | `NavigationBar` de 4 destinos |
-| Captura | n/a | `FLAG_SECURE` en Datos, Historia, Evolución, Plan, Estado de cuenta, Subir comprobante, Citas, Apartar cita, Mi cuenta y cambio de contraseña (el registro y el inicio no); capa opaca en segundo plano |
+| Captura | n/a | `FLAG_SECURE` en Datos, Historia, Evolución, Plan, Estado de cuenta, Subir comprobante, Citas, Apartar cita, Mi cuenta, Inicio y cambio de contraseña (el registro no); capa opaca en segundo plano |
 | Archivos | `input file`, arrastrar y soltar | `image_picker` (cámara/galería); PDF del plan con `share_plus`, temporal borrado |
 | Sin red | aviso inline + Reintentar | `EstadoVista` `cloud_off_outlined`; nada guardado |
 | Tema | `html[data-tema]` + `tema.js` | `ThemeMode` + `temaProvider` |

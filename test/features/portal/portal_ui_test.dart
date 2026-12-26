@@ -367,12 +367,13 @@ void main() {
       await cerrar(tester);
     });
 
-    testWidgets('el inicio no tiene datos clínicos: sin FLAG_SECURE',
+    testWidgets('el inicio (próxima cita y aviso de pago): protegida',
         (tester) async {
       rutasBase();
       await abrir(tester, '/portal');
-      expect(flags, isNot(contains('activar')));
+      expect(flags, contains('activar'));
       await cerrar(tester);
+      expect(flags.last, 'desactivar');
     });
   });
 
