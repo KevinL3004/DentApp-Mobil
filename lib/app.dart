@@ -12,6 +12,9 @@ import 'features/agenda/data/agenda_providers.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/bloqueo/bloqueo_controller.dart';
 import 'features/bloqueo/bloqueo_providers.dart';
+import 'features/portal/data/inactividad_portal.dart';
+import 'features/portal/data/portal_auth_controller.dart';
+import 'features/portal/presentation/aviso_inactividad_portal.dart';
 
 class DentApp extends ConsumerStatefulWidget {
   const DentApp({super.key});
@@ -25,9 +28,11 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    ref.read(inactividadPortalProvider); // cierre del portal a los 30 min sin uso
     // Arranque: decide entre login y agenda (UX-2).
     Future.microtask(() async {
       await ref.read(bloqueoControllerProvider.notifier).iniciar(); // el bloqueo va antes (H-10)
+      await ref.read(portalAuthControllerProvider.notifier).iniciar(); // sesión de paciente (M2)
       await ref.read(authControllerProvider.notifier).iniciar();
       ref.read(syncServiceProvider).iniciarPrimerPlano(); // pull cada 2 min en primer plano
     });
@@ -51,8 +56,10 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       case AppLifecycleState.hidden:
         cubierta.state = true;
         ref.read(bloqueoControllerProvider.notifier).alPausar();
+        ref.read(inactividadPortalProvider.notifier).alSegundoPlano();
         ref.read(syncServiceProvider).detenerPrimerPlano();
       case AppLifecycleState.resumed:
+        ref.read(inactividadPortalProvider.notifier).alPrimerPlano(); // 30 min o más: cierra ya
         unawaited(ref.read(bloqueoControllerProvider.notifier).alReanudar().then((_) => cubierta.state = false));
         unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
         // Al volver a primer plano: sincroniza ya y reanuda el pull periódico.
@@ -76,11 +83,17 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       locale: const Locale('es', 'GT'),
       supportedLocales: const [Locale('es', 'GT'), Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      builder: (context, child) => Stack(
-        children: [
-          child ?? const SizedBox.shrink(),
-          if (ref.watch(cubiertaProvider)) const _CapaDeMarca(),
-        ],
+      builder: (context, child) => Listener(
+        // Cualquier toque cuenta como actividad del portal (no mira ni guarda lo que se toca).
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => ref.read(inactividadPortalProvider.notifier).registrarActividad(),
+        child: Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            if (ref.watch(inactividadPortalProvider.select((e) => e.aviso))) const AvisoInactividadPortal(),
+            if (ref.watch(cubiertaProvider)) const _CapaDeMarca(),
+          ],
+        ),
       ),
     );
   }

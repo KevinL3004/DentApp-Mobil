@@ -32,12 +32,17 @@ import '../../features/pacientes/presentation/expediente_page.dart';
 import '../../features/pagos/presentation/abono_page.dart';
 import '../../features/plan_tratamiento/presentation/plan_page.dart';
 import '../../features/pacientes/presentation/tutores_page.dart';
+import '../../features/auth/domain/tipo_sesion.dart';
+import '../../features/portal/data/inactividad_portal.dart';
+import '../../features/portal/data/portal_auth_controller.dart';
+import '../../features/portal/portal_rutas.dart';
 
 const rutaCambiarPassword = '/cambiar-password-temporal';
 
 /// Decide a dónde ir según la sesión y el paso de MFA (UX-2: con sesión guardada
 /// se abre la agenda aunque no haya red; solo `SESION_INVALIDA` lleva a login).
-String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo, [BloqueoState? bloqueo]) {
+String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
+    [BloqueoState? bloqueo, PortalAuthState? portal, TipoSesion tipoSesion = TipoSesion.personal]) {
   // El bloqueo va antes que todo lo demás (también antes del chequeo del tope, sin red).
   if (bloqueo != null && (auth.autenticada || auth.estado == EstadoSesion.iniciando)) {
     if (bloqueo.estado == EstadoBloqueo.bloqueada) return ruta == '/bloqueo' ? null : '/bloqueo';
@@ -45,7 +50,22 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo, [Blo
   if (bloqueo?.estado == EstadoBloqueo.desconocido || auth.estado == EstadoSesion.iniciando) {
     return ruta == '/cargando' ? null : '/cargando';
   }
+  // Portal del paciente: sesión propia, sin PIN ni sincronización. Con sesión de paciente solo se
+  // abre `/portal/**`; la contraseña temporal obliga a cambiarla antes que nada.
+  final enPortal = ruta == rutaPortal || ruta.startsWith('$rutaPortal/');
+  if (portal != null && portal.autenticada && !auth.autenticada) {
+    if (!enPortal) return rutaPortal;
+    if (portal.debeCambiarPassword) {
+      return ruta == rutaPortalCambiarPassword ? null : rutaPortalCambiarPassword;
+    }
+    if (ruta == rutaPortalCambiarPassword || ruta == rutaPortalEntrar || ruta == rutaPortalRegistro) {
+      return rutaPortal;
+    }
+    return null;
+  }
   if (!auth.autenticada) {
+    if (ruta == rutaPortalEntrar || ruta == rutaPortalRegistro) return null;
+    if (enPortal) return tipoSesion == TipoSesion.paciente ? rutaPortalEntrar : '/login';
     switch (ruta) {
       case '/login':
         return null;
@@ -57,9 +77,10 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo, [Blo
       case '/mfa/verificar':
         return flujo.puedeVerificar ? null : '/login';
       default:
-        return '/login';
+        return tipoSesion == TipoSesion.paciente ? rutaPortalEntrar : '/login';
     }
   }
+  if (enPortal) return '/agenda'; // el personal no abre el portal del paciente
   if (bloqueo != null) {
     if (bloqueo.estado == EstadoBloqueo.configurarPin) {
       return ruta == '/bloqueo/configurar' ? null : '/bloqueo/configurar';
@@ -77,16 +98,24 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(authControllerProvider, (_, __) => cambios.value++);
   ref.listen(mfaFlowProvider, (_, __) => cambios.value++);
   ref.listen(bloqueoControllerProvider, (_, __) => cambios.value++);
+  ref.listen(portalAuthControllerProvider, (_, __) => cambios.value++);
+  ref.listen(tipoSesionProvider, (_, __) => cambios.value++);
   ref.onDispose(cambios.dispose);
 
   final router = GoRouter(
     initialLocation: '/cargando',
     refreshListenable: cambios,
+    // Navegar cuenta como actividad del portal (cierre a los 30 min sin uso).
+    observers: [
+      ObservadorActividadPortal(() => ref.read(inactividadPortalProvider.notifier).registrarActividad()),
+    ],
     redirect: (context, state) => decidirRedireccion(
       state.matchedLocation,
       ref.read(authControllerProvider),
       ref.read(mfaFlowProvider),
       ref.read(bloqueoControllerProvider),
+      ref.read(portalAuthControllerProvider),
+      ref.read(tipoSesionProvider),
     ),
     routes: [
       GoRoute(path: '/cargando', builder: (_, __) => const _Cargando()),
@@ -98,6 +127,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: rutaCambiarPassword,
         builder: (_, __) => const CambiarPasswordPage(obligatorio: true),
       ),
+      ...rutasPortal,
       GoRoute(path: '/bloqueo', builder: (_, __) => const DesbloqueoPage()),
       GoRoute(path: '/bloqueo/configurar', builder: (_, __) => const ConfigurarPinPage()),
       GoRoute(
