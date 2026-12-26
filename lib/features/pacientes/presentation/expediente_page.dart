@@ -9,6 +9,8 @@ import '../../agenda/domain/formato.dart';
 import '../../auth/auth_providers.dart';
 import '../../historia_clinica/presentation/historia_tab.dart';
 import '../../historia_clinica/presentation/notas_tab.dart';
+import '../../pagos/presentation/cuenta_tab.dart';
+import '../../plan_tratamiento/presentation/plan_tab.dart';
 import '../data/expediente_providers.dart';
 import '../domain/perfil.dart';
 import 'citas_tab.dart';
@@ -27,7 +29,7 @@ const pestanasExpediente = [
 ];
 
 /// Expediente del paciente: cabecera + pestañas Datos, Historia, Notas, Citas, Plan y Cuenta.
-/// Plan y Cuenta son «Próximamente» (otro bloque). Las pantallas clínicas son solo en línea.
+/// Plan y Cuenta salen del backend (solo en línea). Las pantallas clínicas y financieras no se guardan en disco.
 class ExpedientePage extends ConsumerStatefulWidget {
   const ExpedientePage({super.key, required this.pacienteId, this.pestana});
   final String pacienteId;
@@ -89,22 +91,13 @@ class _ExpedientePageState extends ConsumerState<ExpedientePage>
             HistoriaTab(pacienteId: id),
             NotasTab(pacienteId: id),
             CitasTab(pacienteId: id),
-            const _Proximamente('Plan de tratamiento'),
-            const _Proximamente('Estado de cuenta'),
+            PlanTab(pacienteId: id),
+            CuentaTab(pacienteId: id),
           ],
         ),
       ),
     );
   }
-}
-
-class _Proximamente extends StatelessWidget {
-  const _Proximamente(this.titulo);
-  final String titulo;
-  @override
-  Widget build(BuildContext context) => Center(
-      child: Text('$titulo: próximamente.',
-          style: TextStyle(color: context.dc.textMuted, fontSize: 16)));
 }
 
 /// Nombre, edad, celular, saldo de agenda y franja de alertas médicas.

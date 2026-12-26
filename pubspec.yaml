@@ -53,6 +53,8 @@ dependencies:
   pointycastle: 3.9.1
   timezone: 0.10.1
   local_auth: 2.3.0
+  # Comprobantes de pago (M1b): cámara o galería, solo JPEG/PNG en memoria.
+  image_picker: 1.1.2
 
 dev_dependencies:
   flutter_test:

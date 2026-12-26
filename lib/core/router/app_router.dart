@@ -29,6 +29,8 @@ import '../../features/historia_clinica/presentation/historia_tab.dart';
 import '../../features/historia_clinica/presentation/nota_form_page.dart';
 import '../../features/pacientes/presentation/editar_perfil_page.dart';
 import '../../features/pacientes/presentation/expediente_page.dart';
+import '../../features/pagos/presentation/abono_page.dart';
+import '../../features/plan_tratamiento/presentation/plan_page.dart';
 import '../../features/pacientes/presentation/tutores_page.dart';
 
 const rutaCambiarPassword = '/cambiar-password-temporal';
@@ -136,8 +138,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/pacientes/:id', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!), routes: [
         GoRoute(path: 'editar', builder: (_, st) => PacienteFormPage(pacienteId: st.pathParameters['id'])),
         // Pestañas del expediente: la ruta solo decide cuál se abre primero.
-        for (final t in const ['datos', 'citas', 'plan', 'cuenta'])
+        for (final t in const ['datos', 'citas'])
           GoRoute(path: t, builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: t)),
+        GoRoute(path: 'plan', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'plan'), routes: [
+          GoRoute(path: ':planId', builder: (_, st) => PlanPage(pacienteId: st.pathParameters['id']!, planId: st.pathParameters['planId']!)),
+        ]),
+        GoRoute(path: 'cuenta', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'cuenta'), routes: [
+          GoRoute(path: 'abono', builder: (_, st) => AbonoPage(pacienteId: st.pathParameters['id']!)),
+        ]),
         GoRoute(path: 'perfil/editar', builder: (_, st) => EditarPerfilPage(pacienteId: st.pathParameters['id']!)),
         GoRoute(path: 'tutores', builder: (_, st) => TutoresPage(pacienteId: st.pathParameters['id']!)),
         GoRoute(path: 'historia', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'historia'), routes: [

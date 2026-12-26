@@ -4,6 +4,10 @@
 <dict>
 	<key>NSFaceIDUsageDescription</key>
 	<string>DentApp usa Face ID para desbloquear los datos de los pacientes.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>DentApp usa la cámara solo para fotografiar el comprobante de un pago.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>DentApp accede a tus fotos solo para que elijas el comprobante de un pago.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>https</string>
