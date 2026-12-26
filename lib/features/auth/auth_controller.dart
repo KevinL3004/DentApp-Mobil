@@ -5,8 +5,10 @@ import '../agenda/data/agenda_datos.dart';
 import '../agenda/data/agenda_providers.dart';
 import '../bloqueo/bloqueo_controller.dart';
 import '../bloqueo/bloqueo_providers.dart';
+import '../portal/data/portal_auth_controller.dart';
 import 'auth_providers.dart';
 import 'domain/modelos.dart';
+import 'domain/tipo_sesion.dart';
 import 'domain/tope_sin_red.dart';
 
 enum EstadoSesion { iniciando, sinSesion, autenticada }
@@ -256,6 +258,11 @@ class AuthController extends Notifier<AuthState> {
         rethrow;
       }
       state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
+      // Personal y paciente no conviven en el mismo teléfono: se descarta la sesión del portal.
+      ref.read(tipoSesionProvider.notifier).state = TipoSesion.personal;
+      if (ref.read(portalAuthControllerProvider).autenticada) {
+        await ref.read(portalAuthControllerProvider.notifier).descartarLocal();
+      }
       ref.read(syncServiceProvider).iniciarPrimerPlano(); // S1: tras iniciar sesión vuelve el pull periódico
     } catch (_) {
       throw const ApiFallo(FalloTipo.desconocido);

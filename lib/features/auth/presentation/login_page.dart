@@ -6,8 +6,10 @@ import '../../../core/network/api_error.dart';
 import '../auth_controller.dart';
 import '../domain/modelos.dart';
 import '../domain/textos.dart';
+import '../domain/tipo_sesion.dart';
 import '../mfa_flow.dart';
 import 'widgets/auth_widgets.dart';
+import 'widgets/selector_tipo_sesion.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -77,6 +79,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final aviso = ref.watch(avisoLoginProvider);
     return AuthScaffold(
       children: [
+        const SelectorTipoSesion(actual: TipoSesion.personal),
+        const SizedBox(height: 16),
         const Titulo('Iniciar sesión'),
         const SizedBox(height: 16),
         if (aviso != null) ...[BannerMensaje(Textos.avisoLogin(aviso)), const SizedBox(height: 16)],

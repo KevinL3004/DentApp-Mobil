@@ -1,3 +1,4 @@
+import 'features/portal/data/portal_auth_controller.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
     // Arranque: decide entre login y agenda (UX-2).
     Future.microtask(() async {
       await ref.read(bloqueoControllerProvider.notifier).iniciar(); // el bloqueo va antes (H-10)
+      await ref.read(portalAuthControllerProvider.notifier).iniciar(); // sesión de paciente (M2)
       await ref.read(authControllerProvider.notifier).iniciar();
       ref.read(syncServiceProvider).iniciarPrimerPlano(); // pull cada 2 min en primer plano
     });
