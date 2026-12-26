@@ -119,9 +119,15 @@ class PortalApi {
         return TokensPortal.desde(_mapa(r));
       });
 
-  Future<void> logout({bool todas = false}) => _llamar(() async {
+  /// [bearer]: access token ya borrado del teléfono, para revocar en el servidor sin esperar (cierre
+  /// por inactividad: primero se limpia lo local y después se revoca).
+  Future<void> logout({bool todas = false, String? bearer}) =>
+      _llamar(() async {
         await _dio.post<dynamic>('/portal/auth/logout',
-            data: {if (todas) 'todas': true});
+            data: {if (todas) 'todas': true},
+            options: bearer == null
+                ? null
+                : Options(headers: {'Authorization': 'Bearer $bearer'}));
       });
 
   /// `POST /portal/auth/password`: 401 `PASSWORD_ACTUAL_INCORRECTA` no cierra la sesión.

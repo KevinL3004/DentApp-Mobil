@@ -33,6 +33,7 @@ import '../../features/pagos/presentation/abono_page.dart';
 import '../../features/plan_tratamiento/presentation/plan_page.dart';
 import '../../features/pacientes/presentation/tutores_page.dart';
 import '../../features/auth/domain/tipo_sesion.dart';
+import '../../features/portal/data/inactividad_portal.dart';
 import '../../features/portal/data/portal_auth_controller.dart';
 import '../../features/portal/portal_rutas.dart';
 
@@ -104,6 +105,10 @@ final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/cargando',
     refreshListenable: cambios,
+    // Navegar cuenta como actividad del portal (cierre a los 30 min sin uso).
+    observers: [
+      ObservadorActividadPortal(() => ref.read(inactividadPortalProvider.notifier).registrarActividad()),
+    ],
     redirect: (context, state) => decidirRedireccion(
       state.matchedLocation,
       ref.read(authControllerProvider),

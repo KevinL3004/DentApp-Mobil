@@ -241,7 +241,7 @@ Todos los diálogos: una acción rellena, `ConfirmarConMotivo` donde hay motivo,
 | Tema | Web (Angular + Material) | Móvil (Flutter M3) |
 |---|---|---|
 | Entrada | `/p/:slug` desde enlace o QR | «Soy paciente» + código de la clínica escrito |
-| Sesión | token en memoria + cookie `dentapp_prt`; 30 min inactividad, 12 h | tokens en `flutter_secure_storage`; 30 d deslizante, tope 90 d; sin PIN, sin ObjectBox, sin sync |
+| Sesión | token en memoria + cookie `dentapp_prt`; 30 min inactividad, 12 h | tokens en `flutter_secure_storage`; 30 d deslizante, tope 90 d; **30 min de inactividad igual que la web** (aviso a los 28, cierre a los 30; decisión de Kevin); sin PIN, sin ObjectBox, sin sync |
 | Navegación | encabezado + barra inferior en 360 | `NavigationBar` de 4 destinos |
 | Captura | n/a | `FLAG_SECURE` en Datos, Historia, Evolución, Plan, Estado de cuenta, Subir comprobante, Citas, Apartar cita, Mi cuenta y cambio de contraseña (el registro y el inicio no); capa opaca en segundo plano |
 | Archivos | `input file`, arrastrar y soltar | `image_picker` (cámara/galería); PDF del plan con `share_plus`, temporal borrado |

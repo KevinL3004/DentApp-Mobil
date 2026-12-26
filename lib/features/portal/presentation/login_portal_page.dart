@@ -79,6 +79,8 @@ class _LoginPortalPageState extends ConsumerState<LoginPortalPage>
 
   static String _aviso(AvisoPortal a) => switch (a) {
         AvisoPortal.sesionTerminada => textoSesionTerminada,
+        AvisoPortal.sesionPorInactividad =>
+          'Cerramos tu sesión por inactividad. Entra de nuevo.',
         AvisoPortal.cerroSesion => 'Cerraste sesión.',
         AvisoPortal.cerroSesionSoloAqui =>
           'Cerraste sesión solo en este teléfono, porque no había internet.',

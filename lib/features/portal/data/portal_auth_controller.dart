@@ -9,6 +9,7 @@ import 'portal_providers.dart';
 /// Avisos que muestra la pantalla de acceso del paciente.
 enum AvisoPortal {
   sesionTerminada,
+  sesionPorInactividad,
   cerroSesion,
   cerroSesionSoloAqui,
   cuentaEliminada
@@ -105,7 +106,9 @@ class PortalAuthController extends Notifier<PortalAuthState> {
 
   /// Cierra la sesión: pide al servidor revocar (un 401 renueva y reintenta una vez) y, pase lo que
   /// pase, borra tokens y todo lo que hubiera en memoria. `true` si el servidor lo confirmó.
-  Future<bool> cerrarSesion({bool todas = false}) async {
+  Future<bool> cerrarSesion(
+      {bool todas = false, bool porInactividad = false}) async {
+    if (porInactividad) return _cerrarPorInactividad();
     _cerrando = true;
     var servidorSabe = false;
     try {
@@ -127,6 +130,34 @@ class PortalAuthController extends Notifier<PortalAuthState> {
       _cerrando = false;
     }
     return servidorSabe;
+  }
+
+  /// Inactividad (30 min): primero se borra todo lo local y se vuelve al acceso (nada en pantalla
+  /// esperando al servidor) y después se revoca la sesión con el access ya retirado, sin bloquear.
+  Future<bool> _cerrarPorInactividad() async {
+    _cerrando = true;
+    String? access;
+    try {
+      access = await ref.read(portalTokenStoreProvider).accessToken();
+    } catch (_) {}
+    try {
+      try {
+        await ref.read(portalSesionManagerProvider).borrarLocal();
+      } catch (_) {}
+    } finally {
+      _olvidarDatos();
+      ref.read(avisoPortalProvider.notifier).state =
+          AvisoPortal.sesionPorInactividad;
+      state = const PortalAuthState();
+      _cerrando = false;
+    }
+    if (access != null) {
+      try {
+        await ref.read(portalApiProvider).logout(bearer: access);
+        return true;
+      } catch (_) {}
+    }
+    return false;
   }
 
   /// `DELETE /portal/cuenta`: si el servidor la elimina, se borra todo lo local. Un error (p. ej.
