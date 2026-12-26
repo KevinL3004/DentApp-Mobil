@@ -24,6 +24,7 @@ class CitasPortalPage extends ConsumerWidget {
     return PortalPagina(
       titulo: 'Mis citas',
       indice: 1,
+      seguro: true,
       cuerpo: enlace == null
           ? const EstadoVista.vacio(
               mensaje: 'Elige primero una clínica en el inicio.')

@@ -49,6 +49,12 @@ class PortalAuthController extends Notifier<PortalAuthState> {
     final store = ref.read(portalTokenStoreProvider);
     try {
       if (await store.refreshToken() == null) return;
+      // Dos sesiones guardadas (p. ej. un cierre a medias): gana la del personal, que tiene sus datos
+      // y su PIN; la del paciente se borra y no vuelve a abrirse al cerrar la del personal.
+      if (await ref.read(tokenStoreProvider).refreshToken() != null) {
+        await descartarLocal();
+        return;
+      }
       final debe = await store.debeCambiarPassword();
       ref.read(tipoSesionProvider.notifier).state = TipoSesion.paciente;
       state = PortalAuthState(autenticada: true, debeCambiarPassword: debe);
@@ -66,6 +72,9 @@ class PortalAuthController extends Notifier<PortalAuthState> {
     final dispositivo = await ref.read(tokenStoreProvider).dispositivoId();
     final tokens = await api.login(identificador, password, dispositivo);
     try {
+      // Personal y paciente no conviven: se borran los tokens guardados del personal (también los de
+      // un cierre por REFRESH_CONCURRENTE). Los datos locales de ObjectBox se conservan (UX-3).
+      await ref.read(sesionManagerProvider).borrarLocal();
       await ref.read(portalSesionManagerProvider).establecer(tokens);
     } catch (_) {
       throw const ApiFallo(FalloTipo.almacenamiento);
@@ -141,10 +150,14 @@ class PortalAuthController extends Notifier<PortalAuthState> {
   /// Si el personal inicia sesión en este teléfono, la sesión del paciente no se conserva.
   Future<void> descartarLocal() async {
     try {
-      await ref.read(portalSesionManagerProvider).borrarLocal();
-    } catch (_) {}
-    _olvidarDatos();
-    state = const PortalAuthState();
+      try {
+        await ref.read(portalSesionManagerProvider).borrarLocal();
+      } catch (_) {}
+      _olvidarDatos();
+      state = const PortalAuthState();
+    } catch (_) {
+      // Contenedor ya cerrado (cierre de la app o de una prueba): no hay nada más que limpiar.
+    }
   }
 
   void _olvidarDatos() {

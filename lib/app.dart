@@ -1,4 +1,3 @@
-import 'features/portal/data/portal_auth_controller.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import 'features/agenda/data/agenda_providers.dart';
 import 'features/auth/auth_controller.dart';
 import 'features/bloqueo/bloqueo_controller.dart';
 import 'features/bloqueo/bloqueo_providers.dart';
+import 'features/portal/data/portal_auth_controller.dart';
 
 class DentApp extends ConsumerStatefulWidget {
   const DentApp({super.key});

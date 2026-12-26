@@ -16,7 +16,7 @@ Roles: **D** DOCTOR, **E** ENCARGADA, **A** ASISTENTE, **P** PACIENTE (titular o
 | Vacío | icono 40 px + frase + 1 acción outline si aplica | propio de cada pantalla |
 | Error 5xx | aviso `error-bg`, `role=alert`, botón **Reintentar** (devuelve el foco) | «No se pudo cargar. Inténtalo de nuevo.» |
 | Sin red | aviso inline (web) / `EstadoVista` `cloud_off_outlined` (móvil) + Reintentar | «Necesitas conexión a internet para ver esto.» |
-| 429 | aviso `warning-bg`; botón deshabilitado hasta pasar `Retry-After` (si falta, 15 s, supuesto) con cuenta regresiva en `aria-live=polite` | «Demasiados intentos. Espera un momento e inténtalo otra vez.» |
+| 429 | aviso `warning-bg`; botón deshabilitado hasta pasar `Retry-After` (si falta, 30 s; decisión 4 del CTO) con cuenta regresiva en `aria-live=polite` | «Demasiados intentos. Espera un momento e inténtalo otra vez.» |
 | Éxito | snackbar 5 s (`polite`) con texto | propio |
 **El portal es solo en línea** (PP-16b, RN-PE-06): nada se guarda en el teléfono ni en el navegador. En móvil, sin red no hay datos «guardados»: todas las pantallas del portal muestran el estado Sin red.
 **Mapa de errores del API → mensaje** (aplica a portal y admin salvo que la pantalla diga otra cosa; el mensaje del servidor nunca se muestra tal cual, solo el `codigo`). Códigos verificados en `DentApp-BackEnd/src/modules/portal/auth` y `wt-b4-portal-citas/src/modules/portal`; los marcados † vienen solo del diseño §6 (aún sin ruta en código).
@@ -73,7 +73,7 @@ Rutas web (`portalGuard`, lazy): públicas `/p/:slug`, `/p/:slug/registro`, `/po
 ### P2. Inicio de sesión (`/portal/entrar`; móvil: «Soy paciente»)
 - **Roles:** público. Campo «Celular o correo» (acepta 8 dígitos o `+502…` o correo) + «Contraseña» (mostrar/ocultar). Relleno «Entrar»; texto «¿Olvidaste tu contraseña?» abre un panel informativo: «Llama o visita a tu clínica. El personal verificará tu identidad y te dará una contraseña temporal.» + botón **Llamar** (teléfono de la clínica si ya se conoce; si no, texto sin botón). Enlace «Crear cuenta». En móvil además «Soy del personal» (flujo existente con MFA).
 - Resultado según `GET /portal/cuenta` tras el login: sin enlaces y con solicitud PENDIENTE → pantalla «Tu solicitud sigue en revisión.»; DENEGADA → «No pudimos activar tu cuenta. Comunícate con la clínica.» + Llamar (sin motivo interno, PP-10); VENCIDA → «Tu solicitud venció. Vuelve a enviarla o llama a la clínica.» + «Enviar de nuevo» + Llamar; con enlace suspendido → «Para volver a ver tu información de {clínica}, pide a esa clínica que reactive tu acceso.» + Llamar. `debeCambiarPassword` → P3.
-- **Estados:** enviando; 401 `CREDENCIALES_INVALIDAS`; 429 (tras 10 intentos/min: texto 429 y deshabilitar 60 s); sin red. El botón no se deshabilita por intentos (la clínica no debe revelar bloqueo).
+- **Estados:** enviando; 401 `CREDENCIALES_INVALIDAS`; 429 (tras 10 intentos/min: texto 429 y deshabilitar `Retry-After` o, si falta, 30 s; decisión 4 del CTO); sin red. El botón no se deshabilita por intentos (la clínica no debe revelar bloqueo).
 - **A11y:** errores de login en `role=alert` a nivel de formulario (no por campo); foco al mensaje; `autocomplete=username` y `current-password`; permitir gestor de contraseñas.
 - **Web vs móvil:** web mantiene el token de acceso solo en memoria y el refresh en cookie `dentapp_prt` (HttpOnly); móvil guarda tokens en el almacén seguro (`flutter_secure_storage`) y **no** pide PIN ni sincroniza (PP-16b). Inactividad web: aviso a los 28 min en diálogo `role=alertdialog` («Tu sesión va a cerrarse por inactividad. ¿Seguir aquí?» relleno «Seguir» / texto «Cerrar sesión») y cierre a los 30; tope 12 h.
 - **Privacidad:** no mostrar «cuenta bloqueada»; no guardar identificador en `localStorage` ni «recordarme»; limpiar el campo de contraseña al fallar.
@@ -243,7 +243,7 @@ Todos los diálogos: una acción rellena, `ConfirmarConMotivo` donde hay motivo,
 | Entrada | `/p/:slug` desde enlace o QR | «Soy paciente» + código de la clínica escrito |
 | Sesión | token en memoria + cookie `dentapp_prt`; 30 min inactividad, 12 h | tokens en `flutter_secure_storage`; 30 d deslizante, tope 90 d; sin PIN, sin ObjectBox, sin sync |
 | Navegación | encabezado + barra inferior en 360 | `NavigationBar` de 4 destinos |
-| Captura | n/a | `FLAG_SECURE` en Datos, Historia, Evolución, Plan, Estado de cuenta, Subir comprobante y cambio de contraseña; capa opaca en segundo plano |
+| Captura | n/a | `FLAG_SECURE` en Datos, Historia, Evolución, Plan, Estado de cuenta, Subir comprobante, Citas, Apartar cita, Mi cuenta y cambio de contraseña (el registro y el inicio no); capa opaca en segundo plano |
 | Archivos | `input file`, arrastrar y soltar | `image_picker` (cámara/galería); PDF del plan con `share_plus`, temporal borrado |
 | Sin red | aviso inline + Reintentar | `EstadoVista` `cloud_off_outlined`; nada guardado |
 | Tema | `html[data-tema]` + `tema.js` | `ThemeMode` + `temaProvider` |
@@ -271,7 +271,7 @@ Foco `focus` 3 px offset 2; orden de foco = visual; objetivos ≥ 44/48 px (2.5.
 5. **Aviso de cita cancelada por la clínica en el portal:** texto fijo sin motivo; supuesto «Llámanos para reprogramar». Confirmar si debe ofrecer apartar otra cita directamente.
 6. **Duración del aviso/banner de P7** y cuándo se considera «leída» una notificación: supuesto, al abrir la lista.
 7. **Formato de hora (12 h) y de fecha:** supuesto Guatemala `dd/mm/aaaa`, 12 h con a. m./p. m.
-8. **Reintento tras 429:** el API puede no enviar `Retry-After`; supuesto 15 s (login 60 s).
+8. **Reintento tras 429:** el API puede no enviar `Retry-After`; sin `Retry-After`, 30 s en todo el portal, también en el login (decisión 4 del CTO).
 9. **Límite de «Medios de pago» (largo y formato, p. ej. ¿líneas o varios medios estructurados?):** supuesto un texto libre ≤ 500; el DTO manda.
 10. **Motivo de denegación:** sin catálogo definido; supuesto texto libre ≤ 200 (el DTO usa `MaxLength(200)`), nunca visible al paciente.
 11. **Campana móvil del personal y bandejas móviles:** el diseño §J las pide en web y móvil, pero esta tarea cubre W2 web; confirmar si M2 incluye la bandeja de solicitudes/comprobantes del personal en el móvil.

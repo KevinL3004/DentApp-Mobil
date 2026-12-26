@@ -139,6 +139,7 @@ class _ApartarCitaPageState extends ConsumerState<ApartarCitaPage>
     return PortalPagina(
       titulo: 'Apartar cita',
       conAvisos: false,
+      seguro: true,
       cuerpo: _apartada != null
           ? _Resultado(cita: _apartada!)
           : switch (_paso) {

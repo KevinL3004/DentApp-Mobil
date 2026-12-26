@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/api_error.dart';
@@ -62,6 +64,14 @@ class AuthController extends Notifier<AuthState> {
     ref.invalidate(indiceBusquedaProvider);
   }
 
+  /// Personal y paciente no conviven en el teléfono: siempre que el personal queda autenticado se
+  /// borra la sesión guardada del paciente (por los tokens, no por el estado en memoria).
+  /// Nunca lanza: `descartarLocal` atrapa sus propios errores.
+  Future<void> _descartarPaciente() async {
+    ref.read(tipoSesionProvider.notifier).state = TipoSesion.personal;
+    await ref.read(portalAuthControllerProvider.notifier).descartarLocal();
+  }
+
   @override
   AuthState build() {
     final sesiones = ref.read(sesionManagerProvider);
@@ -104,6 +114,7 @@ class AuthController extends Notifier<AuthState> {
     }
     await _registrarReloj(ahora);
     if (!vencido) {
+      await _descartarPaciente();
       state = AuthState(estado: EstadoSesion.autenticada, usuario: usuario);
       await renovarEnSegundoPlano();
       return;
@@ -179,6 +190,7 @@ class AuthController extends Notifier<AuthState> {
 
   void _renovada(SesionIniciada s) {
     if (state.estado == EstadoSesion.sinSesion || _cerrando) return;
+    unawaited(_descartarPaciente());
     state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
   }
 
@@ -258,11 +270,7 @@ class AuthController extends Notifier<AuthState> {
         rethrow;
       }
       state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
-      // Personal y paciente no conviven en el mismo teléfono: se descarta la sesión del portal.
-      ref.read(tipoSesionProvider.notifier).state = TipoSesion.personal;
-      if (ref.read(portalAuthControllerProvider).autenticada) {
-        await ref.read(portalAuthControllerProvider.notifier).descartarLocal();
-      }
+      await _descartarPaciente();
       ref.read(syncServiceProvider).iniciarPrimerPlano(); // S1: tras iniciar sesión vuelve el pull periódico
     } catch (_) {
       throw const ApiFallo(FalloTipo.desconocido);

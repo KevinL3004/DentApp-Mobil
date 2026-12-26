@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:dentapp_mobile/core/network/api_error.dart';
+import 'package:dentapp_mobile/core/storage/secure_storage.dart';
+import 'package:dentapp_mobile/features/auth/auth_providers.dart';
 import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:dentapp_mobile/features/auth/domain/modelos.dart';
 import 'package:dentapp_mobile/features/auth/domain/tipo_sesion.dart';
@@ -41,15 +43,15 @@ void main() {
   }
 
   group('tokens y selector de sesión', () {
-    test(
-        'el login guarda tokens con claves portal_* y no toca las del personal',
+    test('el login guarda tokens con claves portal_* y quita los del personal',
         () async {
       e.sesionGuardada(access: 'staff-a', refresh: 'staff-r');
       await conSesion();
       expect(e.almacen.datos['portal_access_token'], 'pa-1');
       expect(e.almacen.datos['portal_refresh_token'], 'pr-1');
-      expect(e.almacen.datos['access_token'], 'staff-a');
-      expect(e.almacen.datos['refresh_token'], 'staff-r');
+      // Personal y paciente no conviven: los tokens del personal se borran.
+      expect(e.almacen.datos.containsKey('access_token'), isFalse);
+      expect(e.almacen.datos.containsKey('refresh_token'), isFalse);
       expect(c.read(portalAuthControllerProvider).autenticada, isTrue);
       expect(c.read(tipoSesionProvider), TipoSesion.paciente);
     });
@@ -290,4 +292,132 @@ void main() {
           e.almacen.datos.keys.where((k) => k.startsWith('portal_')), isEmpty);
     });
   });
+
+  group('exclusión de sesiones por tokens guardados', () {
+    void portalGuardado() {
+      e.almacen.datos['portal_refresh_token'] = 'pr-1';
+      e.almacen.datos['portal_access_token'] = 'pa-1';
+    }
+
+    bool hayPortal() =>
+        e.almacen.datos.keys.any((k) => k.startsWith('portal_'));
+
+    test('dos sesiones guardadas al arrancar: queda solo la del personal',
+        () async {
+      e.sesionGuardada();
+      portalGuardado();
+      e.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson());
+      // Mismo orden que app.dart: primero el portal y luego el personal.
+      await ctrl().iniciar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(hayPortal(), isFalse);
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(c.read(authControllerProvider).autenticada, isTrue);
+      expect(c.read(tipoSesionProvider), TipoSesion.personal);
+      expect(e.almacen.datos['refresh_token'], isNotNull);
+    });
+
+    test(
+        'el arranque del personal borra la del paciente aunque el portal no la viera',
+        () async {
+      e.sesionGuardada();
+      portalGuardado();
+      e.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson());
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(hayPortal(), isFalse);
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+    });
+
+    test('un logout del personal no reabre el portal del paciente anterior',
+        () async {
+      e.sesionGuardada();
+      portalGuardado();
+      e.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson());
+      e.adapter.rutas['POST /auth/logout'] = (_) => sinCuerpo(204);
+      await ctrl().iniciar();
+      await c.read(authControllerProvider.notifier).iniciar();
+      await c.read(authControllerProvider.notifier).cerrarSesion();
+      expect(c.read(authControllerProvider).autenticada, isFalse);
+      // Como en un arranque posterior: no hay nada que abrir del paciente.
+      await ctrl().iniciar();
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(hayPortal(), isFalse);
+    });
+
+    test('con las dos guardadas, el portal no abre: el personal manda',
+        () async {
+      e.sesionGuardada();
+      portalGuardado();
+      await ctrl().iniciar(); // el personal aún no arrancó: sus tokens mandan
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(hayPortal(), isFalse);
+    });
+
+    test(
+        'una renovación del personal borra la sesión del paciente guardada después',
+        () async {
+      e.sesionGuardada();
+      e.adapter.rutas['POST /auth/refresh'] = (_) => json(200, sesionJson());
+      final auth = c.read(authControllerProvider.notifier);
+      await auth.iniciar();
+      portalGuardado(); // aparece una sesión de paciente con el personal ya abierto
+      await auth.renovarEnSegundoPlano();
+      await Future<void>.delayed(Duration.zero);
+      expect(hayPortal(), isFalse);
+    });
+
+    test(
+        'login de paciente tras un cierre por tope con REFRESH_CONCURRENTE: borra los tokens del personal y conserva los datos locales',
+        () async {
+      e.sesionGuardada(hace: const Duration(hours: 49));
+      e.adapter.rutas['POST /auth/refresh'] =
+          (_) => json(401, errorJson(401, 'REFRESH_CONCURRENTE'));
+      await c.read(authControllerProvider.notifier).iniciar();
+      expect(c.read(authControllerProvider).estado, EstadoSesion.sinSesion);
+      expect(e.almacen.datos['refresh_token'], 'refresh-viejo'); // quedaron
+      await conSesion();
+      expect(e.almacen.datos.containsKey('refresh_token'), isFalse);
+      expect(e.almacen.datos.containsKey('access_token'), isFalse);
+      expect(e.almacen.datos.containsKey('usuario'), isFalse);
+      expect(e.almacen.datos['portal_refresh_token'], 'pr-1');
+      expect(e.almacen.datos['dueno_datos_id'], 'u1'); // UX-3
+      expect(e.datos.borrados, 0);
+    });
+
+    test(
+        'si no se pueden borrar los tokens del personal, no se abre la sesión del paciente',
+        () async {
+      e.sesionGuardada();
+      e.adapter.rutas['POST /portal/auth/login'] =
+          (_) => json(200, tokensJson());
+      // Un almacén cuyo borrado de los tokens del personal falla.
+      final c2 = ProviderContainer(overrides: [
+        ...e.overrides,
+        almacenSeguroProvider.overrideWithValue(_AlmacenSinBorrado(e.almacen)),
+      ]);
+      addTearDown(c2.dispose);
+      final ctrl2 = c2.read(portalAuthControllerProvider.notifier);
+      await expectLater(
+        ctrl2.iniciarSesion('55512345', 'Clave-segura-123'),
+        throwsA(isA<ApiFallo>()),
+      );
+      expect(c2.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(e.almacen.datos.containsKey('portal_refresh_token'), isFalse);
+    });
+  });
+}
+
+/// Almacén cuyo borrado siempre falla (para comprobar que se falla cerrado).
+class _AlmacenSinBorrado implements AlmacenSeguro {
+  _AlmacenSinBorrado(this._dentro);
+  final FakeAlmacen _dentro;
+  @override
+  Future<String?> read(String key) => _dentro.read(key);
+  @override
+  Future<void> write(String key, String value) => _dentro.write(key, value);
+  @override
+  Future<void> delete(String key) async {
+    if (!key.startsWith('portal_')) throw StateError('no se pudo borrar');
+    await _dentro.delete(key);
+  }
 }
