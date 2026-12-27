@@ -6,6 +6,7 @@ import '../../../core/network/api_error.dart';
 import '../../auth/domain/tipo_sesion.dart';
 import '../../auth/presentation/widgets/auth_widgets.dart';
 import '../../auth/presentation/widgets/selector_tipo_sesion.dart';
+import '../../legal/presentation/enlaces_legales.dart';
 import '../data/portal_auth_controller.dart';
 import '../domain/errores_portal.dart';
 import 'widgets_portal.dart';
@@ -158,6 +159,8 @@ class _LoginPortalPageState extends ConsumerState<LoginPortalPage>
           onPressed: () => context.go('/portal/registro'),
           child: const Text('Crear cuenta'),
         ),
+        const SizedBox(height: 8),
+        const EnlacesLegales(),
       ],
     );
   }

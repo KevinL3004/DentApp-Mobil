@@ -48,17 +48,24 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dentapp-upload.jks \
 - Guarda `dentapp-upload.jks` **fuera del repositorio** (gestor de contraseñas + una copia cifrada en otro lugar).
   Si pierdes la llave de subida, Play permite reemplazarla pidiendo soporte, pero es lento.
 - **Local**: copia `android/key.properties.example` a `android/key.properties` (ya está en `.gitignore`) y rellénalo.
-- **CI**: crea los secretos del repositorio (Settings → Secrets and variables → Actions):
+- **CI**: el job de firma usa `environment: release`, así que los cuatro secretos van en el **environment `release`**, no en
+  los secretos del repositorio: *Settings → Environments → New environment* `release`, *Deployment branches → Selected branches*
+  → solo `main` (repo público: así ninguna otra rama puede firmar). Dentro de ese environment crea
   `ANDROID_KEYSTORE_BASE64` (`base64 -i dentapp-upload.jks | pbcopy`), `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`.
+  `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`, y **borra** los de repositorio si existían. Sin el environment (o lanzado desde otra
+  rama) el workflow no obtiene los secretos y falla.
 - En Play Console → *Integridad de la aplicación* acepta **Play App Signing** al subir el primer `.aab`.
 
 ## 4. Generar el .aab
-- **CI (recomendado)**: Actions → *Android release (AAB firmado)* → Run workflow → `api_url` de producción
-  (`https://…/api/v1`) y, opcional, `build_number`. El `.aab` queda como artefacto (14 días). **No se publica solo.**
+- **CI (recomendado)**: Actions → *Android release (AAB firmado)* → Run workflow (elige la rama `main`) con:
+  `api_url` de producción (`https://…/api/v1`), `privacidad_url` y `terminos_url` (**obligatorias, `https://`**: son los enlaces que la
+  app muestra dentro; Play exige la política dentro de la app), `portal_terminos_version` y `portal_privacidad_version` (por
+  defecto `1`; deben coincidir con el backend `PORTAL_*_VERSION` y con la web, o el registro del portal responde 422
+  `TERMINOS_DESACTUALIZADOS`) y, opcional, `build_number`. El primer paso valida las URLs y versiones y falla si no son válidas.
+  El `.aab` queda como artefacto (14 días). **No se publica solo.**
 - **Sin llave el build de release FALLA** si `CI=true` o si pasas `-Pdentapp.exigirFirma`; en tu Mac, sin llave, se firma con la de depuración y Play lo rechazará.
-- **Local**: `flutter build appbundle --release --dart-define=API_URL=https://…/api/v1 --obfuscate --split-debug-info=build/simbolos`
-  (con `android/key.properties` listo). Sin llave, el build se firma con la de depuración y **Play lo rechaza**.
+- **Local**: `flutter build appbundle --release --dart-define=API_URL=https://…/api/v1 --dart-define=PRIVACIDAD_URL=https://… --dart-define=TERMINOS_URL=https://… --obfuscate --split-debug-info=build/simbolos`
+  (con `android/key.properties` listo; añade `PORTAL_TERMINOS_VERSION`/`PORTAL_PRIVACIDAD_VERSION` solo si no son `1`). Sin llave, el build se firma con la de depuración y **Play lo rechaza**.
 - **Cada subida necesita un `versionCode` MAYOR** que el anterior (Play rechaza repetidos): sube el número tras el `+` de `pubspec.yaml` o pasa `build_number` al workflow **antes de cada .aab**, aunque sea una prueba interna.
 - **Versionado**: `version: 1.0.0+1` en `pubspec.yaml` → `versionName 1.0.0`, `versionCode 1`. Cada subida debe tener un
   `versionCode` **mayor** (sube el número tras el `+` o usa `build_number`).
@@ -93,40 +100,83 @@ Si algo falla, **no subas**: revisa `build/app/outputs/mapping/release/` y las r
 > Con la cuenta de organización esta prueba no aplica, pero conviene hacerla igual con el personal de la clínica.
 
 ## 7. Política de privacidad (URL obligatoria)
-Debe estar en una página pública (no un PDF descargable) y enlazada en la ficha **y dentro de la app**. Como se tratan **datos de
-salud** debe decir, como mínimo: qué datos se recogen (nombre, teléfono, fecha de nacimiento, citas, cobros, notas), para qué,
-dónde se guardan (teléfono cifrado + servidor), con quién se comparten (WhatsApp solo si el personal envía el aviso), cuánto
-tiempo se conservan, cómo pedir acceso/corrección/borrado y un contacto. **Falta redactarla y publicarla (tú o un abogado).**
+Debe estar en una página pública (no un PDF descargable), enlazada en la ficha **y dentro de la app**. Dentro de la app ya hay
+acceso visible a la **política de privacidad** y a los **términos de uso** en: *Entrar* y *Crear cuenta* del portal de pacientes
+(también junto a la casilla de aceptación) y *Mi cuenta* del personal. Se abren en el navegador del teléfono con las URLs que se
+pasan al compilar (`PRIVACIDAD_URL`, `TERMINOS_URL`, ver §4). **Falla cerrado**: si falta la URL o no es `https`, el enlace sale
+**deshabilitado** («no disponible») y el workflow de release ni siquiera compila. Si el teléfono no puede abrirla, la app muestra la
+dirección para copiarla.
+
+Como se tratan **datos de salud y financieros**, la política debe decir, como mínimo (**Kevin: redáctala o hazla revisar por un
+abogado; este repo no afirma que cumpla ninguna norma**):
+- Qué datos se recogen: del paciente (nombre, fecha de nacimiento, celular/correo, DPI opcional), citas, comprobantes de pago
+  (imágenes), historia clínica y plan de tratamiento, cargos y pagos; y del personal (nombre, correo, rol).
+- Para qué (agenda, atención clínica, cobros, avisos), dónde se guardan (servidor de la clínica; en el teléfono del personal,
+  cifrados; el portal del paciente **no** guarda nada clínico en el teléfono) y con quién se comparten (ver §8).
+- Cuánto tiempo se conservan, cómo pedir acceso/corrección/borrado (§8) y un contacto.
+- Qué pasa al eliminar la cuenta: la clínica conserva el expediente clínico; ver §8.
+**Falta redactarla y publicarla (Kevin o un abogado).** Las mismas URLs se usan en la ficha de Play.
 
 ## 8. Formulario «Seguridad de los datos» (borrador de respuestas)
-Fuente: [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469). Revisa con tu política.
-- **¿Recopila datos?** Sí. **¿Los comparte con terceros?** No (el aviso por WhatsApp lo envía la persona desde su propio teléfono).
-- **Datos**: Información personal (nombre, correo del personal, teléfono, fecha de nacimiento, ID de usuario); **Salud**
-  (motivo de la cita y notas, sin diagnóstico clínico en esta versión); Información financiera (pagos y cobros de la clínica);
-  Identificadores de dispositivo (UUID propio de la app, no publicitario).
-- **Cifrado en tránsito**: Sí (HTTPS; la app rechaza http fuera de depuración). **Cifrado en reposo** (no se pregunta, pero consta):
-  AES-256-GCM por campo en el teléfono.
-- **¿Puede pedir que se borren sus datos?** Sí: la clínica los gestiona desde administración; indica el correo de solicitud.
-  Si más adelante hay registro propio de pacientes en la app, Play exigirá además **borrado de cuenta dentro de la app y un enlace
-  web** ([política](https://support.google.com/googleplay/android-developer/answer/13327111)).
+Fuente: [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469). La app incluye ahora el **portal de
+pacientes** además de la agenda del personal; este borrador lo refleja (antes decía que no había registro de pacientes). Es un
+borrador técnico basado en lo que hace el código: **las respuestas finales las confirma Kevin con su política o un abogado** (marcado
+con [CONFIRMAR]).
+
+- **¿Recopila o comparte datos?** Recopila: sí. **¿Los vende?** No. **¿Los comparte con terceros?** No con fines propios ni de
+  publicidad. Se transfieren a proveedores de infraestructura que procesan por cuenta de Kevin/la clínica (alojamiento de la API y la
+  base de datos, almacenamiento de archivos, correo). En el formulario de Google esto se declara como **tratamiento por proveedores de
+  servicio (no «compartir»)**; el aviso por WhatsApp lo envía el personal desde su propio teléfono. [CONFIRMAR con la política los
+  proveedores concretos y si alguno cuenta como «compartir» para Google.]
+- **Tipos de datos y propósito** (todos: funcionalidad de la app y gestión de la cuenta; **ninguno** se usa para publicidad ni
+  analítica):
+
+| Categoría de Google | Datos | Quién | Obligatorio |
+|---|---|---|---|
+| Información personal | Nombre y apellidos, fecha de nacimiento, celular, correo, **DPI** | Paciente (DPI opcional); personal: nombre, correo | Sí (DPI no) |
+| Salud y estado físico | Citas y motivo, **historia clínica** y **plan de tratamiento** (el paciente los ve en solo lectura) | Paciente/clínica | Sí |
+| Información financiera | Cargos, pagos, saldos y **comprobantes de pago** (**imágenes** que sube el paciente) | Paciente/clínica | Sí |
+| Fotos y vídeos | Imagen del comprobante de pago (se recodifica en el servidor y se elimina su metadato) | Paciente | No |
+| Identificadores | ID de cuenta y de sesión; UUID propio de la app (no publicitario) | Todos | Sí |
+
+- **Cifrado en tránsito**: Sí (HTTPS; la app rechaza `http` fuera de depuración). Cifrado en reposo (no se pregunta, pero consta): en el
+  teléfono del personal, AES-256-GCM por campo; en el portal del paciente no se guardan datos clínicos en el teléfono. Cifrado en el
+  servidor: [CONFIRMAR con el proveedor de base de datos y almacenamiento].
+- **¿Puede pedir que se borren sus datos?** **Sí.** Paciente: dentro de la app, *Cuenta → Eliminar mi cuenta* (pide su contraseña);
+  borra la cuenta, los enlaces con la clínica, las sesiones, avisos y solicitudes. **La clínica conserva el expediente clínico** (la
+  bitácora guarda solo el identificador de la cuenta); [CONFIRMAR con la política y el abogado el plazo de conservación del
+  expediente y cómo se explica al paciente]. Personal: la clínica gestiona las cuentas desde administración.
+  Play además exige un **enlace web para pedir el borrado** ([política](https://support.google.com/googleplay/android-developer/answer/13327111)):
+  **falta una página pública (o un correo de solicitud) que Kevin debe publicar e indicar en el formulario.**
+- **Protección de pantalla**: las pantallas con datos clínicos, financieros y de cuenta activan `FLAG_SECURE` en Android (bloquea
+  capturas de pantalla y la vista previa en aplicaciones recientes). **En iOS no está implementado** (riesgo aceptado hasta hacerlo).
 - **Anuncios**: no. **Publicidad/analítica**: no hay SDK de terceros.
 
 ## 9. Otras declaraciones obligatorias (App content)
 - **Clasificación de contenido** (cuestionario IARC): obligatoria para toda app; sin ella queda "sin clasificar" y puede retirarse
   ([ayuda](https://support.google.com/googleplay/android-developer/answer/9859455)). Respuestas esperadas: sin violencia, sin contenido
   sexual, sin juegos de azar, sin compras entre usuarios → clasificación baja ("Para todos").
-- **Público objetivo**: adultos (18+); **no** es para niños.
-- **Acceso a la app**: toda la app exige inicio de sesión con **MFA (TOTP)**. Crea una **cuenta de revisión** (clínica de demostración con
-  datos ficticios) y escribe las instrucciones de acceso en *Acceso a la app*; el revisor no podrá usar tu código TOTP, así que prepara
-  una cuenta de prueba cuyo TOTP se pueda reproducir (secreto compartido en las instrucciones) o un código de recuperación vigente.
-- **Declaración de apps de salud**: marca que maneja datos de salud; no es una app médica ni de diagnóstico.
-- **Permisos**: solo `INTERNET` y `USE_BIOMETRIC` (más `<queries>` para abrir WhatsApp y el marcador). No hay permisos sensibles.
+- **Público objetivo**: adultos (18+); **no** es para niños. El registro del portal rechaza a menores de 18 años (la solicitud la
+  hace su madre, padre o tutor).
+- **Acceso a la app**: el **personal** entra con MFA (TOTP): crea una **cuenta de revisión** (clínica de demostración con datos
+  ficticios) y escribe las instrucciones en *Acceso a la app*; el revisor no podrá usar tu código TOTP, así que prepara una cuenta de
+  prueba cuyo TOTP se pueda reproducir (secreto compartido en las instrucciones) o un código de recuperación vigente. El **portal de
+  pacientes** exige que la clínica apruebe la cuenta: entrega al revisor **una cuenta de paciente ya aprobada** (celular/correo y
+  contraseña ficticios, con un enlace a la clínica de demostración).
+- **Declaración de apps de salud**: marca que maneja datos de salud; no es una app médica ni de diagnóstico. [CONFIRMAR las
+  respuestas del formulario de salud con Kevin/abogado.]
+- **Cuenta de usuario y borrado**: la app permite crear cuentas (pacientes) y ofrece borrado de cuenta dentro de la app (§8); completa
+  la declaración «Eliminación de cuenta» de Play con el enlace web mencionado.
+- **Permisos**: solo `INTERNET` y `USE_BIOMETRIC` (más `<queries>` para abrir WhatsApp, el marcador y el navegador). No hay permisos
+  sensibles. Los comprobantes se eligen con el selector o la cámara del sistema (sin permiso propio de cámara).
 
 ## 10. Antes de pulsar «Publicar» (lista de verificación)
 - [x] `applicationId` `com.dentapp.app` confirmado (§2). Falta subir el primer `.aab` a prueba interna.
 - [ ] `API_URL` de producción con HTTPS y certificado válido.
 - [ ] Llave de subida respaldada y secretos del CI creados.
-- [ ] Política de privacidad publicada y enlazada (ficha + app).
+- [ ] Política de privacidad y términos publicados en `https` y pasados al workflow (`privacidad_url`, `terminos_url`); enlace web de borrado de cuenta publicado.
+- [ ] Environment `release` creado (solo `main`) con los cuatro secretos `ANDROID_*`; los de repositorio borrados.
+- [ ] Versiones `portal_*_version` del workflow iguales a las del backend y la web.
 - [ ] Formulario de seguridad de los datos, clasificación y público objetivo completados.
 - [ ] Icono 512 y capturas definitivos; textos revisados.
 - [ ] Prueba cerrada cumplida (12 testers × 14 días) si la cuenta es personal.

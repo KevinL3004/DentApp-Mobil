@@ -8,6 +8,7 @@ import '../../agenda/domain/formato.dart';
 import '../../auth/auth_providers.dart' show relojProvider;
 import '../../auth/domain/tipo_sesion.dart';
 import '../../auth/presentation/widgets/auth_widgets.dart';
+import '../../legal/presentation/enlaces_legales.dart';
 import '../data/portal_api.dart';
 import '../data/portal_providers.dart';
 import '../domain/entorno_portal.dart';
@@ -426,6 +427,7 @@ class _RegistroPortalPageState extends ConsumerState<RegistroPortalPage>
                     }),
             title: const Text('Acepto los términos y el aviso de privacidad'),
           ),
+          const EnlacesLegales(),
           if (_errorTerminos != null)
             BannerMensaje(_errorTerminos!, tipo: TipoBanner.error),
           const SizedBox(height: 16),

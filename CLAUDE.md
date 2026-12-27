@@ -20,6 +20,7 @@ Contexto compartido entre Claude en VS Code y el proyecto DentApp en claude.ai. 
 **Flutter 3.22.3 / Dart 3.4.4** (`pubspec.yaml`, `.fvmrc`, CI). La Mac de Kevin no puede instalar una versión más nueva:
 - No uses APIs de Flutter/Dart posteriores a 3.22.3 / 3.4.4.
 - No subas paquetes a versiones que exijan Dart 3.5+. Fijados: `objectbox`, `objectbox_flutter_libs` y `objectbox_generator` 4.1.0 (misma versión los tres; **4.1.0 es la primera con la librería nativa alineada a 16 KB**, requisito de Google Play, y la última cuyo generador admite Dart 3.4: 4.2.0+ exige Dart 3.5), `build_runner` 2.4.11, `flutter_secure_storage` 9.2.2, `path_provider` 2.1.5, `flutter_riverpod` 2.6.1 (SDK mínimo 2.17; trae `riverpod` 2.6.1). **Agenda (versión exacta, sin `^`)**: `uuid` 4.5.3, `url_launcher` 6.3.1, `table_calendar` 3.1.3 (la 3.2+ exige `intl` ^0.20), `pointycastle` 3.9.1, `timezone` 0.10.1 (la 0.11 exige Dart ^3.10), `local_auth` 2.3.0 (resuelve `local_auth_android` 1.0.43; la 3.x exige Dart ^3.12), `image_picker` 1.1.2 (M1b; resuelve `image_picker_android` 0.8.12+12).
+- **Release en CI** (`android-release.yml`): el job usa `environment: release` (solo `main`; los secretos `ANDROID_*` viven en ese environment). Entradas obligatorias `privacidad_url` y `terminos_url` (https; `Env.privacidadUrl/terminosUrl`, widget `EnlacesLegales` en `lib/features/legal/`, abre con `lanzadorProvider`; sin URL válida el enlace queda deshabilitado) y `portal_terminos_version`/`portal_privacidad_version` (por defecto `1`, iguales a backend y web).
 - **applicationId `com.dentapp.app` confirmado por Kevin el 2026-12-23; no se puede cambiar tras la primera subida a Play.** Publicación: `docs/play-store.md`.
 - Android: AGP 8.10.1, Gradle 8.11.1, compileSdk/targetSdk 36 (Play lo exige), Kotlin 1.9.24, `minSdk 23`, `ndkVersion` 30.0.14904198 (los plugins de la agenda piden NDK >= 25; es el que hay instalado). `MainActivity` hereda de `FlutterFragmentActivity` (lo exige `local_auth`).
 
@@ -31,6 +32,8 @@ flutter analyze
 flutter test
 flutter run --dart-define=API_URL=http://10.0.2.2:3001/api/v1   # emulador Android (puerto local: 3001, también es el valor por defecto)
 # simulador iOS: --dart-define=API_URL=http://localhost:3001/api/v1
+# enlaces legales (Play exige la política dentro de la app): --dart-define=PRIVACIDAD_URL=https://... --dart-define=TERMINOS_URL=https://...
+# (sin URL https válida el enlace sale deshabilitado; en release el workflow android-release.yml las exige)
 ```
 CI (`.github/workflows/ci.yml`): `pub get`, `build_runner`, `flutter analyze` y `flutter test` con Flutter 3.22.3. Deja todo eso en verde antes de abrir un PR.
 
