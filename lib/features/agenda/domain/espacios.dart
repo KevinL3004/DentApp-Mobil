@@ -75,7 +75,8 @@ class CitaEsp {
   final DateTime inicio;
   final DateTime fin;
   final String estado;
-  bool get activa => estado == 'AGENDADA' || estado == 'CONFIRMADA';
+  /// `SOLICITADA` ocupa el horario igual que AGENDADA (contrato §6, caso P compartido).
+  bool get activa => estado == 'AGENDADA' || estado == 'CONFIRMADA' || estado == 'SOLICITADA';
 }
 
 enum EstadoDia { abierto, cerrado, bloqueado }
