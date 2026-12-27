@@ -18,6 +18,7 @@ import '../domain/espacios.dart';
 import '../domain/formato.dart';
 import '../domain/lista_dia.dart';
 import '../domain/modelos.dart';
+import '../../portal_admin/data/portal_admin_providers.dart';
 import 'widgets_agenda.dart';
 
 const _claveVista = 'agenda_vista';
@@ -48,6 +49,10 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     _cargarVista();
     // Sincroniza al abrir y refresca la hora de referencia cada minuto.
     Future.microtask(() => unawaited(ref.read(syncServiceProvider).sincronizar()));
+    // Insignia del portal (solo con red, solo en memoria): un fallo no se muestra aquí.
+    Future.microtask(() {
+      if (mounted) unawaited(ref.read(bandejaPortalProvider.notifier).cargar());
+    });
     _tic = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -96,6 +101,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final vacia = datos.clinica.j.isEmpty && datos.horarioClinica.isEmpty;
     final dia = construirDia(datos, sel, doctorId: _doctor, ahora: ahora);
     final alertas = ref.watch(alertasProvider);
+    final portalPendientes = ref.watch(bandejaPortalProvider.select((b) => b.pendientes));
 
     return Scaffold(
       appBar: AppBar(
@@ -109,6 +115,15 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               child: const Icon(Icons.notifications_none),
             ),
             onPressed: () => context.push('/agenda/alertas'),
+          ),
+          IconButton(
+            tooltip: 'Portal de pacientes, ${portalPendientes == 0 ? 'nada pendiente' : '$portalPendientes pendientes'}',
+            icon: Badge(
+              isLabelVisible: portalPendientes > 0,
+              label: Text(portalPendientes > 9 ? '9+' : '$portalPendientes'),
+              child: const Icon(Icons.public),
+            ),
+            onPressed: () => context.push('/agenda/portal'),
           ),
           IconButton(
             tooltip: 'Mi cuenta',
@@ -541,13 +556,14 @@ class _TarjetaCita extends StatelessWidget {
     final doctor = datos.nombreDoctor(cita.doctorId);
     final sillon = datos.sillon(cita.sillonId)?.nombre;
     final cargos = datos.cargosDeCita(cita.id);
-    final anticipo = cargos.where((c) => c.tipo == 'ANTICIPO' && c.estado == 'PENDIENTE').firstOrNull;
+    final anticipo = cargos.where((c) => (c.tipo == 'ANTICIPO' || c.tipo == 'RESERVA') && c.estado == 'PENDIENTE' && !c.aplicadoComoAbono).firstOrNull;
+    final tipoAnticipo = anticipo?.tipo == 'RESERVA' ? 'reserva' : 'anticipo';
     final cobro = [for (final c in datos.cargosDePaciente(cita.pacienteId)) if (c.tipo == 'CANCELACION' && c.estado == 'PENDIENTE') c].firstOrNull;
     final final_ = cita.esFinal;
     final ini = z.local(cita.inicio), fin = z.local(cita.fin);
     final (_, estadoTxt) = estadoVisual(cita.estado);
     final etiqueta = 'Cita de ${rangoHoras(ini, fin)}, $nombre, con $doctor${sillon != null ? ', $sillon' : ''}, ${estadoTxt.toLowerCase()}'
-        '${anticipo != null ? ', anticipo pendiente de ${quetzales(anticipo.monto)}' : ''}${cita.pendiente ? ', pendiente de enviar' : ''}. Toca para ver el detalle.';
+        '${anticipo != null ? ', $tipoAnticipo pendiente de ${quetzales(anticipo.monto)}' : ''}${cita.pendiente ? ', pendiente de enviar' : ''}. Toca para ver el detalle.';
     return Semantics(
       label: etiqueta,
       button: true,
@@ -580,7 +596,7 @@ class _TarjetaCita extends StatelessWidget {
                     ChipEstado(cita.estado),
                     ...marcasCita(cita).take(2),
                     if (p?.esNuevo == true && !final_) const ChipAgenda('Paciente nuevo', Icons.fiber_new),
-                    if (anticipo != null) ChipAgenda('Anticipo pendiente ${quetzales(anticipo.monto)}', Icons.payments_outlined, alerta: true),
+                    if (anticipo != null) ChipAgenda('${anticipo.tipo == 'RESERVA' ? 'Reserva' : 'Anticipo'} pendiente ${quetzales(anticipo.monto)}', Icons.payments_outlined, alerta: true),
                     if (cobro != null) ChipAgenda('Cobro pendiente ${quetzales(cobro.monto)}', Icons.payments_outlined, alerta: true),
                   ]),
                 ]),

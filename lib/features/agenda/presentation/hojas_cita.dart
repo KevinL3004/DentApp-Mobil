@@ -113,6 +113,9 @@ Future<bool> hojaNoAsistio(BuildContext context, WidgetRef ref, Cita c, DatosAge
   final just = TextEditingController();
   final anticipo = d.cargosDeCita(c.id).where((x) => x.tipo == 'ANTICIPO').firstOrNull;
   final pagado = anticipo != null && pagadoDe(d, anticipo) > 0;
+  // RESERVA pagada: la clínica la conserva y **reemplaza** el cobro por no asistir (contrato §6).
+  final reserva = d.cargosDeCita(c.id).where((x) => x.tipo == 'RESERVA' && (x.estado == 'PENDIENTE' || x.estado == 'PAGADO') && !x.aplicadoComoAbono).firstOrNull;
+  final regla = reglaPerdidaCita(CausaPerdida.noAsistio, tipo: reserva?.tipo, conPagoVigente: reserva != null && pagadoDe(d, reserva) > 0);
   final r = await hojaInferior<bool>(context, titulo: 'Marcar «No asistió»', cuerpo: (ctx) => _Hoja(
         boton: 'Marcar «No asistió»',
         alGuardar: () async {
@@ -121,8 +124,10 @@ Future<bool> hojaNoAsistio(BuildContext context, WidgetRef ref, Cita c, DatosAge
           if (ok && ctx.mounted) Navigator.pop(ctx, true);
         },
         hijos: [
-          BannerMensaje('Se generará un cobro de ${quetzales(d.clinica.montoCancelacion)} por no asistir.'
-              '${pagado ? ' El anticipo ya estaba pagado: la clínica lo conserva.' : anticipo != null ? ' El anticipo pendiente se anulará.' : ''}'),
+          BannerMensaje(regla.generaCancelacion
+              ? 'Se generará un cobro de ${quetzales(d.clinica.montoCancelacion)} por no asistir.'
+                  '${pagado ? ' El anticipo ya estaba pagado: la clínica lo conserva.' : anticipo != null ? ' El anticipo pendiente se anulará.' : reserva != null ? ' La reserva pendiente se anulará.' : ''}'
+              : 'No se genera cobro por no asistir: la reserva de ${quetzales(reserva!.monto)} ya está pagada y la clínica la conserva (no se devuelve).'),
           const SizedBox(height: 12),
           TextField(controller: just, maxLength: 300, decoration: const InputDecoration(labelText: '¿Qué dijo el paciente? (opcional)')),
         ],
@@ -142,6 +147,8 @@ Future<bool> hojaCancelar(BuildContext context, WidgetRef ref, Cita c, DatosAgen
   String? error;
   final motivos = d.entradasDe('MOTIVO_CANCELACION');
   final anticipo = d.cargosDeCita(c.id).where((x) => x.tipo == 'ANTICIPO' && (x.estado == 'PENDIENTE' || x.estado == 'PAGADO')).firstOrNull;
+  final reserva = d.cargosDeCita(c.id).where((x) => x.tipo == 'RESERVA' && (x.estado == 'PENDIENTE' || x.estado == 'PAGADO') && !x.aplicadoComoAbono).firstOrNull;
+  final reservaPagada = reserva != null && pagadoDe(d, reserva) > 0;
   final r = await hojaInferior<bool>(context, titulo: 'Cancelar cita', cuerpo: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final esOtro = motivos.where((m) => m.id == motivoId).firstOrNull?.pideTexto == true;
         return _Hoja(
@@ -176,12 +183,25 @@ Future<bool> hojaCancelar(BuildContext context, WidgetRef ref, Cita c, DatosAgen
                   ? 'No se cobra cuando cancela la clínica.'
                   : sinCobro
                       ? 'No se generará cobro.'
-                      : 'Cobro por cancelación: ${quetzales(d.clinica.montoCancelacion)}. Quedará pendiente de pago.'),
+                      : reservaPagada
+                          ? 'No se genera cobro por cancelación: la reserva ya pagada reemplaza ese cobro.'
+                          : 'Cobro por cancelación: ${quetzales(d.clinica.montoCancelacion)}. Quedará pendiente de pago.'),
             ),
             if (rol.esGestor && !clinica) ...[
               SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Sin cobro (fuerza mayor)'), value: sinCobro, onChanged: (v) => set(() => sinCobro = v)),
               if (sinCobro) TextField(controller: motivoSin, maxLength: 200, decoration: const InputDecoration(labelText: 'Motivo para no cobrar (obligatorio)')),
             ],
+            if (reserva != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(clinica
+                    ? (reservaPagada
+                        ? 'La reserva de ${quetzales(reserva.monto)} queda como saldo a favor del paciente.'
+                        : 'La reserva pendiente de ${quetzales(reserva.monto)} se anulará.')
+                    : reservaPagada
+                        ? 'La reserva de ${quetzales(reserva.monto)} ya está pagada. La clínica la conserva: no se devuelve.'
+                        : 'La reserva pendiente de ${quetzales(reserva.monto)} se anulará.'),
+              ),
             if (anticipo != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -290,7 +310,12 @@ String tituloCargo(Cargo c) => switch (c.origen) {
       'PACIENTE_NUEVO' => 'Anticipo de paciente nuevo',
       'NO_ASISTIO' => 'Cobro por no asistir',
       'REPROGRAMACION_COMO_CANCELACION' => 'Cobro por reprogramar como cancelación',
-      _ => c.tipo == 'ANTICIPO' ? 'Anticipo de paciente nuevo' : 'Cobro por cancelación',
+      'RESERVA_PORTAL' => 'Reserva de cita del portal',
+      _ => c.tipo == 'ANTICIPO'
+          ? 'Anticipo de paciente nuevo'
+          : c.tipo == 'RESERVA'
+              ? 'Reserva de cita'
+              : 'Cobro por cancelación',
     };
 
 Future<bool> hojaMotivo(BuildContext context, WidgetRef ref, {

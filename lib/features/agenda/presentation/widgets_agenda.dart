@@ -40,6 +40,7 @@ class ChipAgenda extends StatelessWidget {
 
 /// Estado de la cita con icono y texto (spec §1.5).
 (IconData, String) estadoVisual(String estado) => switch (estado) {
+      'SOLICITADA' => (Icons.hourglass_top, 'Solicitada'),
       'AGENDADA' => (Icons.schedule, 'Agendada'),
       'CONFIRMADA' => (Icons.check_circle_outline, 'Confirmada'),
       'ATENDIDA' => (Icons.task_alt, 'Atendida'),
@@ -54,12 +55,14 @@ class ChipEstado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (i, t) = estadoVisual(estado);
-    return ChipAgenda(t, i, alerta: estado == 'NO_ASISTIO', primario: estado == 'CONFIRMADA' || estado == 'ATENDIDA');
+    // SOLICITADA (pedida desde el portal, sin pago): marcada como pendiente de atender, nunca solo por color.
+    return ChipAgenda(t, i, alerta: estado == 'NO_ASISTIO' || estado == 'SOLICITADA', primario: estado == 'CONFIRMADA' || estado == 'ATENDIDA');
   }
 }
 
 /// Marcas de sincronización y conflicto de una cita (vocabulario único, spec §1.3).
 List<Widget> marcasCita(Cita c) => [
+      if (c.esDePortal) const ChipAgenda('Desde el portal', Icons.public),
       if (c.conflicto != null) const ChipAgenda('Conflicto de horario', Icons.event_busy, alerta: true),
       if (c.conflictoSync) const ChipAgenda('Revisar mi cambio', Icons.sync_problem, alerta: true),
       if (c.pendiente) const ChipAgenda('Pendiente de enviar', Icons.cloud_upload_outlined, primario: true),

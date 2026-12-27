@@ -31,6 +31,8 @@ import '../../features/pacientes/presentation/editar_perfil_page.dart';
 import '../../features/pacientes/presentation/expediente_page.dart';
 import '../../features/pagos/presentation/abono_page.dart';
 import '../../features/pagos/presentation/acciones_pago.dart';
+import '../../features/portal_admin/presentation/portal_bandeja_page.dart';
+import '../../features/portal_admin/presentation/revisar_comprobante_page.dart';
 import '../../features/plan_tratamiento/presentation/plan_page.dart';
 import '../../features/pacientes/presentation/tutores_page.dart';
 import '../../features/auth/domain/tipo_sesion.dart';
@@ -137,6 +139,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(path: 'buscar', builder: (_, st) => BuscadorPage(elegir: st.uri.queryParameters['modo'] == 'elegir')),
           GoRoute(path: 'alertas', builder: (_, __) => const AlertasPage()),
+          GoRoute(path: 'portal', builder: (_, __) => const PortalBandejaPage(), routes: [
+            GoRoute(path: 'comprobantes/:id', builder: (_, st) => RevisarComprobantePage(comprobanteId: st.pathParameters['id']!)),
+          ]),
           GoRoute(
             path: 'citas/nueva',
             builder: (_, st) => CitaFormPage(
