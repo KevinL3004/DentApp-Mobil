@@ -229,6 +229,32 @@ void main() {
       await cerrar(tester);
     });
 
+    testWidgets('«Cuenta» del paciente los muestra y los abre', (tester) async {
+      e.almacen.datos['portal_refresh_token'] = 'pr-1';
+      e.almacen.datos['portal_access_token'] = 'pa-1';
+      e.almacen.datos['portal_ultima_actividad'] =
+          e.ahora.millisecondsSinceEpoch.toString();
+      e.adapter.rutas['GET /portal/cuenta'] = (_) => json(200, {
+            'nombres': 'Ana María',
+            'apellidos': 'López',
+            'celular': '55512345',
+            'correo': null,
+            'solicitudes': [],
+            'enlaces': [],
+          });
+      final abiertos = await abrir(tester, () => const SizedBox());
+      GoRouter.of(tester.element(find.byType(SizedBox).first))
+          .go('/portal/mi-cuenta');
+      await tester.pumpAndSettle();
+      expect(find.text('Eliminar mi cuenta'), findsOneWidget);
+      await tester.ensureVisible(find.text('Términos de uso'));
+      await tester.tap(find.text('Política de privacidad'));
+      await tester.tap(find.text('Términos de uso'));
+      await tester.pump();
+      expect(abiertos, [Uri.parse(_priv), Uri.parse(_term)]);
+      await cerrar(tester);
+    });
+
     testWidgets('«Mi cuenta» del personal los muestra y los abre',
         (tester) async {
       final abiertos = await abrir(tester, () => const CuentaPage());
