@@ -78,6 +78,8 @@ void main() {
     if (conSesion) {
       e.almacen.datos['portal_refresh_token'] = 'pr-1';
       e.almacen.datos['portal_access_token'] = 'pa-1';
+      e.almacen.datos['portal_ultima_actividad'] =
+          e.ahora.millisecondsSinceEpoch.toString();
     }
     c = ProviderContainer(overrides: [
       ...e.overrides,

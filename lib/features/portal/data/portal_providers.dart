@@ -13,6 +13,10 @@ import 'portal_interceptor.dart';
 import 'portal_sesion_manager.dart';
 import 'portal_token_store.dart';
 
+/// Última actividad leída del almacén al arrancar con sesión vigente: el control de inactividad
+/// parte de ella en vez de «ahora» (si no, matar y reabrir la app reiniciaría los 30 min).
+final actividadRestauradaPortalProvider = StateProvider<DateTime?>((_) => null);
+
 final portalTokenStoreProvider =
     Provider((ref) => PortalTokenStore(ref.watch(almacenSeguroProvider)));
 

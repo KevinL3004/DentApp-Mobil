@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dentapp_mobile/app.dart';
+import 'package:dentapp_mobile/core/router/app_router.dart' show routerProvider;
 import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:dentapp_mobile/features/auth/domain/tipo_sesion.dart';
 import 'package:dentapp_mobile/features/portal/data/inactividad_portal.dart';
@@ -29,12 +32,18 @@ void main() {
   });
 
   /// Abre la app real con una sesión de paciente guardada (reloj falso: `e.ahora` + `pump`).
-  Future<ProviderContainer> abrir(WidgetTester tester) async {
+  /// [marcaHace]: antigüedad de la última actividad guardada (matar y reabrir la app).
+  Future<ProviderContainer> abrir(WidgetTester tester,
+      {Duration marcaHace = Duration.zero, bool sinMarca = false}) async {
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     e.almacen.datos['portal_refresh_token'] = 'pr-1';
     e.almacen.datos['portal_access_token'] = 'pa-1';
+    if (!sinMarca) {
+      e.almacen.datos['portal_ultima_actividad'] =
+          e.ahora.subtract(marcaHace).millisecondsSinceEpoch.toString();
+    }
     await tester.pumpWidget(
         ProviderScope(overrides: e.overrides, child: const DentApp()));
     await tester.pumpAndSettle();
@@ -270,10 +279,115 @@ void main() {
     });
   });
 
+  group('matar y reabrir la app', () {
+    int? marca() =>
+        int.tryParse(e.almacen.datos['portal_ultima_actividad'] ?? '');
+
+    testWidgets(
+        'con la marca a 31 min cierra la sesión y manda a /portal/entrar',
+        (tester) async {
+      final c = await abrir(tester, marcaHace: const Duration(minutes: 31));
+      await tester.pumpAndSettle();
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(c.read(tipoSesionProvider), TipoSesion.paciente);
+      expect(find.text(_avisoLogin), findsOneWidget);
+      expect(c.read(routerProvider).routeInformationProvider.value.uri.path,
+          rutaPortalEntrar);
+      expect(
+          e.almacen.datos.keys.where((k) => k.startsWith('portal_')), isEmpty);
+      expect(e.adapter.contar('GET /portal/cuenta'), 0);
+      await cerrar(tester);
+    });
+
+    testWidgets(
+        'con la marca a 5 min restaura la sesión y el conteo sigue vivo',
+        (tester) async {
+      final c = await abrir(tester, marcaHace: const Duration(minutes: 5));
+      expect(c.read(portalAuthControllerProvider).autenticada, isTrue);
+      expect(find.text('Hola, Ana'), findsOneWidget);
+      // Reabrir la app y la navegación inicial cuentan como actividad: el aviso llega 28 min después.
+      await avanzar(tester, const Duration(minutes: 27, seconds: 59));
+      expect(find.text(_titulo), findsNothing);
+      await avanzar(tester, const Duration(seconds: 1));
+      expect(find.text(_titulo), findsOneWidget);
+      await cerrar(tester);
+    });
+
+    testWidgets('sin marca pero con tokens: vencida, cierra (falla cerrado)',
+        (tester) async {
+      final c = await abrir(tester, sinMarca: true);
+      await tester.pumpAndSettle();
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(find.text(_avisoLogin), findsOneWidget);
+      expect(e.almacen.datos.containsKey('portal_refresh_token'), isFalse);
+      await cerrar(tester);
+    });
+
+    testWidgets('un toque guarda la marca, a lo más cada 30 s', (tester) async {
+      await abrir(tester);
+      final inicial = marca();
+      await avanzar(tester, const Duration(seconds: 10));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(marca(), inicial,
+          reason: 'menos de 30 s desde la última escritura');
+      await avanzar(tester, const Duration(seconds: 25));
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(marca(), e.ahora.millisecondsSinceEpoch);
+      await cerrar(tester);
+    });
+
+    testWidgets('al pasar a segundo plano guarda la marca sin esperar',
+        (tester) async {
+      await abrir(tester);
+      await avanzar(tester, const Duration(seconds: 5));
+      await tester
+          .tapAt(const Offset(5, 5)); // dentro del throttle: no se escribe
+      await tester.pump(const Duration(milliseconds: 50));
+      final ultimoToque = e.ahora.millisecondsSinceEpoch;
+      expect(marca(), isNot(ultimoToque));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(marca(), ultimoToque);
+      await cerrar(tester);
+    });
+
+    testWidgets('el logout borra la marca', (tester) async {
+      final c = await abrir(tester);
+      expect(marca(), isNotNull);
+      unawaited(c.read(portalAuthControllerProvider.notifier).cerrarSesion());
+      await tester.pumpAndSettle();
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(e.almacen.datos.containsKey('portal_ultima_actividad'), isFalse);
+      await cerrar(tester);
+    });
+
+    testWidgets('un login nuevo deja la marca guardada', (tester) async {
+      await abrir(tester, sinMarca: true);
+      await tester.pumpAndSettle();
+      expect(e.almacen.datos.containsKey('portal_ultima_actividad'), isFalse);
+      e.adapter.rutas['POST /portal/auth/login'] = (_) => json(200, {
+            'accessToken': 'pa-2',
+            'accessExpiraEn': '2030-01-01T00:00:00.000Z',
+            'debeCambiarPassword': false,
+            'refreshToken': 'pr-2',
+          });
+      final c = ProviderScope.containerOf(tester.element(find.byType(DentApp)));
+      unawaited(c
+          .read(portalAuthControllerProvider.notifier)
+          .iniciarSesion('55512345', 'Clave-segura-123'));
+      await tester.pumpAndSettle();
+      expect(marca(), e.ahora.millisecondsSinceEpoch);
+      await cerrar(tester);
+    });
+  });
+
   test('las reglas del portal coinciden con la web', () {
     expect(avisoInactividadPortal, const Duration(minutes: 28));
     expect(cierreInactividadPortal, const Duration(minutes: 30));
     expect(latidoMinimoPortal, const Duration(minutes: 5));
     expect(rutaPortalEntrar, '/portal/entrar');
+    expect(escrituraActividadMinima, const Duration(seconds: 30));
   });
 }

@@ -8,9 +8,28 @@ import 'portal_auth_controller.dart';
 import 'portal_providers.dart';
 
 /// Igual que en la web (`portal-inactividad.service`): aviso a los 28 min sin actividad con cuenta
-/// regresiva de 2 min y cierre a los 30 (el servidor también corta a los 30 min sin llamadas).
+/// regresiva de 2 min y cierre a los 30. La marca de última actividad también se guarda en el almacén
+/// seguro, así que matar y reabrir la app no reinicia el conteo. El corte del lado del servidor para
+/// las sesiones MOVIL lo da un bloque de backend aparte; esto es solo el control del cliente.
 const avisoInactividadPortal = Duration(minutes: 28);
 const cierreInactividadPortal = Duration(minutes: 30);
+
+/// La marca de actividad no se escribe en el almacén más de una vez cada 30 s (y siempre al pasar a
+/// segundo plano).
+const escrituraActividadMinima = Duration(seconds: 30);
+
+/// Tiempo sin actividad. Sin marca = vencido (falla cerrado); reloj puesto hacia atrás: una pequeña
+/// corrección no cuenta y una grande (más de 1 min) se trata como vencida.
+Duration transcurridoInactividad(DateTime? marca, DateTime ahora) {
+  if (marca == null) return cierreInactividadPortal;
+  final t = ahora.difference(marca);
+  if (t.isNegative) {
+    return t < const Duration(minutes: -1)
+        ? cierreInactividadPortal
+        : Duration.zero;
+  }
+  return t;
+}
 
 /// El latido hacia el servidor (`GET /portal/cuenta`) no va más de una vez cada 5 min.
 const latidoMinimoPortal = Duration(minutes: 5);
@@ -47,6 +66,7 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
   Timer? _cuenta;
   DateTime? _ultimaActividad;
   DateTime? _ultimoLatido;
+  DateTime? _ultimaEscritura;
   bool _activa = false;
   bool _segundoPlano = false;
 
@@ -67,9 +87,36 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
     if (_activa) return;
     _activa = true;
     final ahora = _ahora();
-    _ultimaActividad = ahora;
+    // Arranque con sesión guardada: se parte de la marca del almacén (ya validada al iniciar).
+    final restaurada = ref.read(actividadRestauradaPortalProvider);
+    if (restaurada != null) {
+      ref.read(actividadRestauradaPortalProvider.notifier).state = null;
+    }
+    _ultimaActividad = restaurada ?? ahora;
     _ultimoLatido = ahora; // el inicio de sesión ya fue una llamada
+    _ultimaEscritura = null;
+    if (restaurada == null) {
+      _guardarMarca(forzar: true); // sesión nueva: primera marca
+    }
     _programar();
+  }
+
+  /// Guarda la marca en el almacén seguro (sin bloquear; un fallo no cierra nada).
+  void _guardarMarca({bool forzar = false}) {
+    final marca = _ultimaActividad;
+    if (!_activa || marca == null) return;
+    final ahora = _ahora();
+    final ultima = _ultimaEscritura;
+    if (!forzar &&
+        ultima != null &&
+        ahora.difference(ultima) < escrituraActividadMinima) {
+      return;
+    }
+    _ultimaEscritura = ahora;
+    unawaited(ref
+        .read(portalTokenStoreProvider)
+        .guardarActividad(marca)
+        .then((_) => true, onError: (_) => false));
   }
 
   void _detener() {
@@ -95,6 +142,7 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
       return;
     }
     _ultimaActividad = ahora;
+    _guardarMarca();
     final ultimo = _ultimoLatido;
     if (ultimo == null || ahora.difference(ultimo) >= latidoMinimoPortal) {
       _ultimoLatido = ahora;
@@ -111,6 +159,7 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
     _cuenta?.cancel();
     _cuenta = null;
     _ultimaActividad = _ahora();
+    _guardarMarca(forzar: true);
     state = const InactividadPortalEstado();
     _programar();
   }
@@ -118,6 +167,7 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
   /// La app pasa a segundo plano: los timers se paran; la marca de reloj queda guardada.
   void alSegundoPlano() {
     _segundoPlano = true;
+    _guardarMarca(forzar: true);
     _espera?.cancel();
     _espera = null;
   }
@@ -128,16 +178,8 @@ class InactividadPortalController extends Notifier<InactividadPortalEstado> {
     if (_activa) _revisar();
   }
 
-  Duration _transcurrido(DateTime ahora) {
-    final t = ahora.difference(_ultimaActividad ?? ahora);
-    // Reloj puesto hacia atrás: una pequeña corrección no cuenta; una grande falla cerrado.
-    if (t.isNegative) {
-      return t < const Duration(minutes: -1)
-          ? cierreInactividadPortal
-          : Duration.zero;
-    }
-    return t;
-  }
+  Duration _transcurrido(DateTime ahora) =>
+      transcurridoInactividad(_ultimaActividad ?? ahora, ahora);
 
   Future<void> _latido() async {
     try {

@@ -95,9 +95,78 @@ void main() {
         () async {
       e.almacen.datos['portal_refresh_token'] = 'pr-1';
       e.almacen.datos['portal_access_token'] = 'pa-1';
+      e.almacen.datos['portal_ultima_actividad'] =
+          e.ahora.millisecondsSinceEpoch.toString();
       await ctrl().iniciar();
       expect(c.read(portalAuthControllerProvider).autenticada, isTrue);
       expect(e.adapter.peticiones, isEmpty);
+    });
+
+    Future<void> arrancarConMarca(Duration? hace) async {
+      e.almacen.datos['portal_refresh_token'] = 'pr-1';
+      e.almacen.datos['portal_access_token'] = 'pa-1';
+      if (hace != null) {
+        e.almacen.datos['portal_ultima_actividad'] =
+            e.ahora.subtract(hace).millisecondsSinceEpoch.toString();
+      }
+      e.adapter.rutas['POST /portal/auth/logout'] = (_) => sinCuerpo(204);
+      await ctrl().iniciar();
+    }
+
+    test('arranque con la marca a 31 min: cierra, borra todo y avisa',
+        () async {
+      await arrancarConMarca(const Duration(minutes: 31));
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(c.read(avisoPortalProvider), AvisoPortal.sesionPorInactividad);
+      expect(c.read(tipoSesionProvider), TipoSesion.paciente);
+      expect(
+          e.almacen.datos.keys.where((k) => k.startsWith('portal_')), isEmpty);
+    });
+
+    test('arranque con la marca justo en 30 min: cierra', () async {
+      await arrancarConMarca(const Duration(minutes: 30));
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+    });
+
+    test('arranque con la marca a 5 min: restaura y conserva la marca',
+        () async {
+      await arrancarConMarca(const Duration(minutes: 5));
+      expect(c.read(portalAuthControllerProvider).autenticada, isTrue);
+      expect(c.read(avisoPortalProvider), isNull);
+      expect(c.read(actividadRestauradaPortalProvider),
+          e.ahora.subtract(const Duration(minutes: 5)));
+      expect(e.almacen.datos['portal_refresh_token'], 'pr-1');
+    });
+
+    test('arranque sin marca y con tokens: cierra (falla cerrado)', () async {
+      await arrancarConMarca(null);
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+      expect(c.read(avisoPortalProvider), AvisoPortal.sesionPorInactividad);
+      expect(e.almacen.datos.containsKey('portal_refresh_token'), isFalse);
+    });
+
+    test('arranque con la marca ilegible: cierra', () async {
+      await arrancarConMarca(null);
+      e.almacen.datos['portal_refresh_token'] = 'pr-1';
+      e.almacen.datos['portal_ultima_actividad'] = 'basura';
+      await ctrl().iniciar();
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+    });
+
+    test('reloj atrasado más de 1 min respecto de la marca: cierra', () async {
+      await arrancarConMarca(const Duration(minutes: -2));
+      expect(c.read(portalAuthControllerProvider).autenticada, isFalse);
+    });
+
+    test('reloj atrasado menos de 1 min: no cuenta, restaura', () async {
+      await arrancarConMarca(const Duration(seconds: -20));
+      expect(c.read(portalAuthControllerProvider).autenticada, isTrue);
+    });
+
+    test('el logout borra la marca', () async {
+      await arrancarConMarca(const Duration(minutes: 1));
+      await ctrl().cerrarSesion();
+      expect(e.almacen.datos.containsKey('portal_ultima_actividad'), isFalse);
     });
 
     test('sin tokens guardados no hay sesión de paciente', () async {
@@ -297,6 +366,8 @@ void main() {
     void portalGuardado() {
       e.almacen.datos['portal_refresh_token'] = 'pr-1';
       e.almacen.datos['portal_access_token'] = 'pa-1';
+      e.almacen.datos['portal_ultima_actividad'] =
+          e.ahora.millisecondsSinceEpoch.toString();
     }
 
     bool hayPortal() =>

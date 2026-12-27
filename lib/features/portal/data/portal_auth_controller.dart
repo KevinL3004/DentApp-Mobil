@@ -4,6 +4,8 @@ import '../../../core/network/api_error.dart';
 import '../../auth/auth_providers.dart';
 import '../../auth/domain/tipo_sesion.dart';
 import '../domain/modelos.dart';
+import 'inactividad_portal.dart'
+    show cierreInactividadPortal, transcurridoInactividad;
 import 'portal_providers.dart';
 
 /// Avisos que muestra la pantalla de acceso del paciente.
@@ -56,7 +58,17 @@ class PortalAuthController extends Notifier<PortalAuthState> {
         await descartarLocal();
         return;
       }
+      // Inactividad entre arranques: sin marca (o con 30 min o más) la sesión ya venció aunque se
+      // matara la app; sin marca pero con tokens también (falla cerrado).
+      final marca = await store.ultimaActividad();
+      final ahora = ref.read(relojProvider)();
+      if (transcurridoInactividad(marca, ahora) >= cierreInactividadPortal) {
+        ref.read(tipoSesionProvider.notifier).state = TipoSesion.paciente;
+        await _cerrarPorInactividad();
+        return;
+      }
       final debe = await store.debeCambiarPassword();
+      ref.read(actividadRestauradaPortalProvider.notifier).state = marca;
       ref.read(tipoSesionProvider.notifier).state = TipoSesion.paciente;
       state = PortalAuthState(autenticada: true, debeCambiarPassword: debe);
     } catch (_) {

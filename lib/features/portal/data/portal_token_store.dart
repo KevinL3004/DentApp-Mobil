@@ -11,6 +11,7 @@ class PortalTokenStore {
   static const _kAccess = 'portal_access_token';
   static const _kRefresh = 'portal_refresh_token';
   static const _kDebeCambiar = 'portal_debe_cambiar_password';
+  static const _kActividad = 'portal_ultima_actividad';
 
   String? _accessEnMemoria;
 
@@ -31,6 +32,18 @@ class PortalTokenStore {
     _accessEnMemoria = t.accessToken;
   }
 
+  /// Marca de la última actividad (ms desde la época, UTC): sobrevive a que se mate la app, para que
+  /// el cierre por inactividad no se salte reabriéndola. Falta o ilegible = `null` (se trata como vencida).
+  Future<DateTime?> ultimaActividad() async {
+    final ms = int.tryParse(await _almacen.read(_kActividad) ?? '');
+    return ms == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+  }
+
+  Future<void> guardarActividad(DateTime t) =>
+      _almacen.write(_kActividad, t.toUtc().millisecondsSinceEpoch.toString());
+
   Future<void> marcarDebeCambiar(bool valor) =>
       _almacen.write(_kDebeCambiar, valor ? '1' : '0');
 
@@ -39,5 +52,6 @@ class PortalTokenStore {
     await _almacen.delete(_kRefresh);
     await _almacen.delete(_kAccess);
     await _almacen.delete(_kDebeCambiar);
+    await _almacen.delete(_kActividad);
   }
 }
