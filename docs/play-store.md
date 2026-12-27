@@ -48,20 +48,35 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dentapp-upload.jks \
 - Guarda `dentapp-upload.jks` **fuera del repositorio** (gestor de contraseñas + una copia cifrada en otro lugar).
   Si pierdes la llave de subida, Play permite reemplazarla pidiendo soporte, pero es lento.
 - **Local**: copia `android/key.properties.example` a `android/key.properties` (ya está en `.gitignore`) y rellénalo.
-- **CI**: el job de firma usa `environment: release`, así que los cuatro secretos van en el **environment `release`**, no en
-  los secretos del repositorio: *Settings → Environments → New environment* `release`, *Deployment branches → Selected branches*
-  → solo `main` (repo público: así ninguna otra rama puede firmar). Dentro de ese environment crea
-  `ANDROID_KEYSTORE_BASE64` (`base64 -i dentapp-upload.jks | pbcopy`), `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`, y **borra** los de repositorio si existían. Sin el environment (o lanzado desde otra
-  rama) el workflow no obtiene los secretos y falla.
+- **CI**: el job de firma declara `environment: release`, **pero esa restricción solo existe si Kevin crea antes ese environment** en
+  GitHub (si no existe, GitHub lo crea vacío y **sin ninguna restricción de rama**: cualquiera con escritura podría lanzar el
+  workflow desde otra rama). Pasos obligatorios: *Settings → Environments → New environment* `release`; *Deployment branches and tags →
+  Selected branches and tags* → solo `main`; activa **Required reviewers** (revisor obligatorio, Kevin). Después crea **solo en ese
+  environment** `ANDROID_KEYSTORE_BASE64` (`base64 -i dentapp-upload.jks | pbcopy`), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y
+  `ANDROID_KEY_PASSWORD`, y **borra** los de repositorio si existían (los secretos de repositorio los ve cualquier rama).
+  Cómo comprobarlo: `gh api repos/KevinL3004/DentApp-Mobil/environments --jq '.environments[] | select(.name=="release") | {name, protection_rules, deployment_branch_policy}'`
+  debe mostrar `deployment_branch_policy.custom_branch_policies: true` y una regla `required_reviewers`; y
+  `gh api repos/KevinL3004/DentApp-Mobil/actions/secrets --jq '.secrets[].name'` **no** debe listar ningún `ANDROID_*`.
+- En el mismo environment (o como variable de repositorio) crea la **variable** (no secreto) `SIMBOLOS_AGE_PUBLIC_KEY` con la clave pública
+  age (ver §3.1). Sin ella el workflow falla antes de compilar.
 - En Play Console → *Integridad de la aplicación* acepta **Play App Signing** al subir el primer `.aab`.
+
+### 3.1 Símbolos de Dart cifrados (age)
+El repositorio es público, así que los artefactos de Actions son descargables por cualquiera; los símbolos de Dart (`--split-debug-info`)
+permiten desofuscar el código, por eso **solo se suben cifrados** (el `.aab` firmado sí puede ser artefacto).
+1. Genera el par de claves **en tu Mac** (`brew install age` o descarga la versión fijada del workflow, v1.2.1):
+   `age-keygen -o simbolos-age.key`. Guarda `simbolos-age.key` (clave **privada**) fuera del repo, en el gestor de contraseñas.
+   La línea `# public key: age1…` es la **pública**: esa va en la variable `SIMBOLOS_AGE_PUBLIC_KEY`.
+2. El workflow sube el artefacto `dentapp-simbolos-dart-cifrados` (`simbolos.tar.gz.age`, 90 días). Para leerlo:
+   `age -d -i simbolos-age.key simbolos.tar.gz.age | tar xz` (crea la carpeta `simbolos/`; úsala con `flutter symbolize`).
+3. Si la clave privada se pierde, los símbolos de esa versión no se recuperan: guarda una copia.
 
 ## 4. Generar el .aab
 - **CI (recomendado)**: Actions → *Android release (AAB firmado)* → Run workflow (elige la rama `main`) con:
   `api_url` de producción (`https://…/api/v1`), `privacidad_url` y `terminos_url` (**obligatorias, `https://`**: son los enlaces que la
   app muestra dentro; Play exige la política dentro de la app), `portal_terminos_version` y `portal_privacidad_version` (por
   defecto `1`; deben coincidir con el backend `PORTAL_*_VERSION` y con la web, o el registro del portal responde 422
-  `TERMINOS_DESACTUALIZADOS`) y, opcional, `build_number`. El primer paso valida las URLs y versiones y falla si no son válidas.
+  `TERMINOS_DESACTUALIZADOS`) y, opcional, `build_number` (entero de 1 a 9 dígitos). El primer paso valida las URLs y versiones y falla si no son válidas.
   El `.aab` queda como artefacto (14 días). **No se publica solo.**
 - **Sin llave el build de release FALLA** si `CI=true` o si pasas `-Pdentapp.exigirFirma`; en tu Mac, sin llave, se firma con la de depuración y Play lo rechazará.
 - **Local**: `flutter build appbundle --release --dart-define=API_URL=https://…/api/v1 --dart-define=PRIVACIDAD_URL=https://… --dart-define=TERMINOS_URL=https://… --obfuscate --split-debug-info=build/simbolos`
@@ -69,7 +84,7 @@ keytool -genkeypair -v -storetype PKCS12 -keystore dentapp-upload.jks \
 - **Cada subida necesita un `versionCode` MAYOR** que el anterior (Play rechaza repetidos): sube el número tras el `+` de `pubspec.yaml` o pasa `build_number` al workflow **antes de cada .aab**, aunque sea una prueba interna.
 - **Versionado**: `version: 1.0.0+1` en `pubspec.yaml` → `versionName 1.0.0`, `versionCode 1`. Cada subida debe tener un
   `versionCode` **mayor** (sube el número tras el `+` o usa `build_number`).
-- Guarda `build/simbolos` (símbolos de Dart de esa versión) para interpretar errores ofuscados.
+- Guarda los símbolos de Dart de esa versión para interpretar errores ofuscados: en CI descarga y descifra `dentapp-simbolos-dart-cifrados` (§3.1); en local, `build/simbolos`.
 
 ### 4.1 Prueba de humo OBLIGATORIA del .aab minificado (antes de subirlo)
 R8 reduce y renombra clases; un error de reglas solo aparece en el release. Instala el `.aab` (con `bundletool build-apks --connected-device`
@@ -175,7 +190,7 @@ con [CONFIRMAR]).
 - [ ] `API_URL` de producción con HTTPS y certificado válido.
 - [ ] Llave de subida respaldada y secretos del CI creados.
 - [ ] Política de privacidad y términos publicados en `https` y pasados al workflow (`privacidad_url`, `terminos_url`); enlace web de borrado de cuenta publicado.
-- [ ] Environment `release` creado (solo `main`) con los cuatro secretos `ANDROID_*`; los de repositorio borrados.
+- [ ] Environment `release` creado (Selected branches = `main` + revisor obligatorio) con los cuatro secretos `ANDROID_*`; los de repositorio borrados; comprobado con `gh api` (§3). Variable `SIMBOLOS_AGE_PUBLIC_KEY` creada y clave privada respaldada (§3.1).
 - [ ] Versiones `portal_*_version` del workflow iguales a las del backend y la web.
 - [ ] Formulario de seguridad de los datos, clasificación y público objetivo completados.
 - [ ] Icono 512 y capturas definitivos; textos revisados.
