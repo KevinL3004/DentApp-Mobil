@@ -73,6 +73,17 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
+    // Al cerrarse una sesión (personal o paciente) no deben quedar comprobantes decodificados en memoria.
+    void vaciarImagenes(bool? antes, bool ahora) {
+      if (antes == true && !ahora) {
+        PaintingBinding.instance.imageCache
+          ..clear()
+          ..clearLiveImages();
+      }
+    }
+
+    ref.listen(authControllerProvider.select((a) => a.autenticada), vaciarImagenes);
+    ref.listen(portalAuthControllerProvider.select((a) => a.autenticada), vaciarImagenes);
     return MaterialApp.router(
       title: 'DentApp',
       debugShowCheckedModeBanner: false,

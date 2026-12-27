@@ -22,8 +22,13 @@ extension RolX on Rol {
 
 DateTime? _fecha(Object? v) => v == null ? null : DateTime.parse(v as String).toUtc();
 
-const estadosActivos = {'AGENDADA', 'CONFIRMADA'};
+/// `SOLICITADA` (cita pedida desde el portal, sin pago) **ocupa** doctor y sillón y nunca cambia sola
+/// (contrato §6): cuenta como activa para espacios y choques.
+const estadosActivos = {'AGENDADA', 'CONFIRMADA', 'SOLICITADA'};
 const estadosFinales = {'ATENDIDA', 'NO_ASISTIO', 'CANCELADA'};
+
+/// Estados a los que se puede **corregir** un estado final (AG-38): `SOLICITADA` nunca es destino.
+const estadosCorregibles = {'AGENDADA', 'CONFIRMADA'};
 
 class Cita {
   Cita(this.j);
@@ -40,6 +45,13 @@ class Cita {
   String get estado => j['estado'] as String;
   bool get activa => estadosActivos.contains(estado);
   bool get esFinal => estadosFinales.contains(estado);
+
+  /// Pedida desde el portal por el paciente; la clínica la acepta (con o sin pago) o la rechaza.
+  bool get esSolicitada => estado == 'SOLICITADA';
+
+  /// `PORTAL` si la pidió el paciente; cualquier otro valor (o ninguno) = la creó el personal.
+  String? get canal => j['canal'] as String?;
+  bool get esDePortal => canal == 'PORTAL';
   String? get conflicto => j['conflicto'] as String?;
   bool get sobrecupo => j['sobrecupo'] == true;
   String? get sobrecupoMotivo => j['sobrecupoMotivo'] as String?;
@@ -89,12 +101,19 @@ class Cargo {
   int get version => (j['version'] as int?) ?? 0;
   String get pacienteId => j['pacienteId'] as String;
   String? get citaId => j['citaId'] as String?;
-  String get tipo => j['tipo'] as String; // ANTICIPO | CANCELACION
+  /// ANTICIPO | CANCELACION | RESERVA | TRATAMIENTO…: un valor desconocido no rompe nada (contrato §11.2).
+  String get tipo => j['tipo'] as String;
   String get origen => (j['origen'] as String?) ?? '';
   int get monto => parseQuetzales(j['monto'] as String)!;
   int get montoSugerido => parseQuetzales((j['montoSugerido'] ?? j['monto']) as String)!;
   String get estado => j['estado'] as String;
   String? get exoneradoMotivo => j['exoneradoMotivo'] as String?;
+
+  /// Anticipo/reserva aplicado como abono (saldo a favor): no cuenta en el saldo local de agenda (§11.3).
+  bool get aplicadoComoAbono => j['aplicadoComoAbonoEn'] != null;
+
+  /// Anulado por perderse la cita (y no por decisión de alguien): sale de ahí al corregir el estado (§6).
+  bool get anuladoPorCita => j['anuladoPorCita'] == true;
   bool get pendiente => j['_pendiente'] == true;
 }
 
@@ -103,7 +122,8 @@ class Pago {
   final Doc j;
   String get id => j['id'] as String;
   int get version => (j['version'] as int?) ?? 0;
-  String get cargoId => j['cargoId'] as String;
+  /// Un abono no ligado a un cargo trae `cargoId` nulo (§11.5): el modelo no lo da por hecho.
+  String get cargoId => (j['cargoId'] as String?) ?? '';
   String get pacienteId => (j['pacienteId'] as String?) ?? '';
   int get monto => parseQuetzales(j['monto'] as String)!;
   DateTime get pagadoEn => _fecha(j['pagadoEn'])!;
@@ -174,6 +194,9 @@ class ClinicaCfg {
   String get nombre => (j['nombre'] as String?) ?? 'la clínica';
   String get zonaHoraria => (j['zonaHoraria'] as String?) ?? Zona.guatemala;
   int get montoAnticipo => parseQuetzales((j['montoAnticipo'] as String?) ?? '200.00') ?? 20000;
+
+  /// Reserva del portal (Q200 por defecto): **viene del servidor**; el móvil no la cambia.
+  int get montoReserva => parseQuetzales((j['montoReserva'] as String?) ?? '200.00') ?? 20000;
   int get montoCancelacion => parseQuetzales((j['montoCancelacion'] as String?) ?? '100.00') ?? 10000;
   bool get horarioProvisional => j['horarioProvisional'] == true;
 }

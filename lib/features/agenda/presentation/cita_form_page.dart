@@ -297,7 +297,8 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                 etiqueta: 'Paciente (obligatorio)',
                 valor: paciente?.nombreCompleto ?? 'Elegir paciente',
                 icono: Icons.person_search,
-                onTap: widget.modo == ModoCita.reprogramar ? null : _elegirPaciente,
+                // Reprogramar y editar una SOLICITADA no cambian de paciente (el servidor responde 409 TRANSICION_INVALIDA).
+                onTap: widget.modo == ModoCita.reprogramar || (widget.modo == ModoCita.editar && _original?.esSolicitada == true) ? null : _elegirPaciente,
               ),
               if (paciente?.esNuevo == true) const Padding(padding: EdgeInsets.only(top: 4), child: Align(alignment: Alignment.centerLeft, child: ChipAgenda('Paciente nuevo', Icons.fiber_new))),
               const SizedBox(height: 12),

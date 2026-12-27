@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/auth_providers.dart';
+import '../domain/opciones_plan.dart';
 import '../domain/plan.dart';
 import 'plan_api.dart';
 
@@ -13,4 +14,9 @@ final planApiProvider = Provider<PlanApi>((ref) => PlanApi(
 final planesProvider =
     FutureProvider.autoDispose.family<List<PlanTratamiento>, String>(
   (ref, pacienteId) => ref.watch(planApiProvider).planes(pacienteId),
+);
+
+/// Doctores y motivos de rechazo del servidor (`/planes/opciones`). `autoDispose`: solo en memoria.
+final opcionesPlanProvider = FutureProvider.autoDispose<OpcionesPlan>(
+  (ref) => ref.watch(planApiProvider).opciones(),
 );

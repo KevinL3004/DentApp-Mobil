@@ -222,13 +222,28 @@ class AgendaComandos {
         'creadoEn': _iso(_ahoraUtc),
       };
 
-  /// Anticipo ligado a la cita: sin pagos se anula; con pagos queda RETENIDO (S6, H-05).
-  void _perderAnticipo(String citaId, Map<String, Doc?> cambios) {
+  /// Regla única de cobro al perderse la cita (contrato §6, `cobros-casos.json`): aplica la acción al
+  /// ANTICIPO o RESERVA vivo y devuelve si hay que generar el cargo CANCELACION normal.
+  /// Lo anulado por perder la cita lleva `anuladoPorCita` (no el texto del motivo) para poder
+  /// restaurarlo al corregir el estado.
+  bool _perderReserva(String citaId, CausaPerdida causa, Map<String, Doc?> cambios) {
     final pagos = _pagos();
-    for (final c in _cargosDeCita(citaId)) {
-      final nuevo = estadoAnticipoTrasPerderCita(c, pagos);
-      if (nuevo != null) cambios[claveDoc(Col.cargo, c.id)] = _sube(c.j, {'estado': nuevo});
+    final viva = reservaVivaDeCita(_cargosDeCita(citaId));
+    final regla = reglaPerdidaCita(causa, tipo: viva?.tipo, conPagoVigente: viva != null && pagado(pagos, viva.id) > 0);
+    if (viva != null) {
+      final k = claveDoc(Col.cargo, viva.id);
+      switch (regla.reserva) {
+        case AccionReserva.anular:
+          cambios[k] = _sube(viva.j, {'estado': 'ANULADO', 'anuladoPorCita': true});
+        case AccionReserva.retener:
+          cambios[k] = _sube(viva.j, {'estado': 'RETENIDO'});
+        case AccionReserva.aplicarComoAbono:
+          cambios[k] = _sube(viva.j, {'aplicadoComoAbonoEn': _iso(_ahoraUtc)});
+        case AccionReserva.ninguna:
+          break;
+      }
     }
+    return regla.generaCancelacion;
   }
 
   // ---------------------------------------------------------------- pacientes
@@ -483,7 +498,7 @@ class AgendaComandos {
             if (sobrecupoMotivo != null) ...{'sobrecupo': true, 'sobrecupoMotivo': sobrecupoMotivo},
           }),
         };
-        if (cuentaComoCancelacion) {
+        if (cuentaComoCancelacion && _perderReserva(id, CausaPerdida.reprogramacionComoCancelacion, r)) {
           final cid = cargoIdDe(opId);
           r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
             id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
@@ -554,12 +569,13 @@ class AgendaComandos {
             'noAsistioJustificacion': justificacion != null && justificacion.trim().isNotEmpty ? justificacion.trim() : null,
           }),
         };
-        final cid = cargoIdDe(opId);
-        r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-          id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-          origen: 'NO_ASISTIO', monto: _clinica.montoCancelacion,
-        );
-        _perderAnticipo(id, r);
+        if (_perderReserva(id, CausaPerdida.noAsistio, r)) {
+          final cid = cargoIdDe(opId);
+          r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
+            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
+            origen: 'NO_ASISTIO', monto: _clinica.montoCancelacion,
+          );
+        }
         return r;
       },
     );
@@ -606,7 +622,10 @@ class AgendaComandos {
             'avisoEn': null,
           }),
         };
-        if (!canceladaPorClinica) {
+        // Si cancela la clínica el anticipo no cambia (sirve para la siguiente cita del paciente nuevo);
+        // una RESERVA sin pagar se anula y una pagada queda como saldo a favor.
+        final genera = _perderReserva(id, canceladaPorClinica ? CausaPerdida.clinica : CausaPerdida.paciente, r);
+        if (genera) {
           final cid = cargoIdDe(opId);
           r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
             id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
@@ -615,8 +634,6 @@ class AgendaComandos {
             exoneradoMotivo: sinCobroMotivo?.trim(),
           );
         }
-        // Si cancela la clínica el anticipo no cambia: sirve para la siguiente cita del paciente nuevo.
-        if (!canceladaPorClinica) _perderAnticipo(id, r);
         return r;
       },
     );
@@ -646,26 +663,46 @@ class AgendaComandos {
             if (estadoNuevo == 'CANCELADA') 'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
           }),
         };
-        // Salir de NO_ASISTIO o CANCELADA anula el cobro de cancelación pendiente (S8).
+        // Salir de NO_ASISTIO o CANCELADA anula el cobro de cancelación pendiente (S8) y devuelve la
+        // reserva o el anticipo perdidos por la cita a PAGADO/PENDIENTE (contrato §6; lo anulado por
+        // perder la cita se reconoce por `anuladoPorCita`, nunca por el texto del motivo).
+        final vuelveActiva = estadoNuevo == 'AGENDADA' || estadoNuevo == 'CONFIRMADA' || estadoNuevo == 'ATENDIDA';
         if (c.estado == 'NO_ASISTIO' || c.estado == 'CANCELADA') {
+          final pagos = _pagos();
           for (final g in _cargosDeCita(id)) {
             if (g.tipo == 'CANCELACION' && g.estado == 'PENDIENTE') {
               r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': 'ANULADO', 'anuladoMotivo': motivo.trim()});
             }
-            if (g.tipo == 'ANTICIPO' && g.estado == 'RETENIDO' && (estadoNuevo == 'AGENDADA' || estadoNuevo == 'CONFIRMADA' || estadoNuevo == 'ATENDIDA')) {
-              r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': 'PAGADO'});
+            if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') && vuelveActiva) {
+              if (g.estado == 'RETENIDO') {
+                r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': estadoSegunPagos(Cargo({...g.j, 'estado': 'PENDIENTE'}), pagos)});
+              } else if (g.estado == 'ANULADO' && g.anuladoPorCita) {
+                r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': 'PENDIENTE', 'anuladoPorCita': false});
+              }
             }
           }
         }
-        // Entrar en CANCELADA (por el paciente) o NO_ASISTIO genera el cobro como el flujo normal.
-        if (estadoNuevo == 'NO_ASISTIO' || (estadoNuevo == 'CANCELADA' && !canceladaPorClinica)) {
-          final cid = cargoIdDe(opId);
-          r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-            origen: estadoNuevo == 'NO_ASISTIO' ? 'NO_ASISTIO' : 'CANCELACION_PACIENTE', monto: _clinica.montoCancelacion,
-          );
+        // Salir de ATENDIDA o de CANCELADA limpia el «aplicado como abono» (contrato §5).
+        if ((c.estado == 'ATENDIDA' || c.estado == 'CANCELADA') && estadoNuevo != c.estado) {
+          for (final g in _cargosDeCita(id)) {
+            if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') && g.aplicadoComoAbono) {
+              r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'aplicadoComoAbonoEn': null});
+            }
+          }
         }
-        if (estadoNuevo == 'NO_ASISTIO' || (estadoNuevo == 'CANCELADA' && !canceladaPorClinica)) _perderAnticipo(id, r);
+        // Entrar en CANCELADA o NO_ASISTIO aplica la regla única de cobro, igual que el flujo normal.
+        if (estadoNuevo == 'NO_ASISTIO' || estadoNuevo == 'CANCELADA') {
+          final causa = estadoNuevo == 'NO_ASISTIO'
+              ? CausaPerdida.noAsistio
+              : canceladaPorClinica ? CausaPerdida.clinica : CausaPerdida.paciente;
+          if (_perderReserva(id, causa, r)) {
+            final cid = cargoIdDe(opId);
+            r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
+              id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
+              origen: estadoNuevo == 'NO_ASISTIO' ? 'NO_ASISTIO' : 'CANCELACION_PACIENTE', monto: _clinica.montoCancelacion,
+            );
+          }
+        }
         return r;
       },
     );

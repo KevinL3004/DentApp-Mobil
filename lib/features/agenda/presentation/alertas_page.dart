@@ -68,7 +68,7 @@ class _ContenidoAlertas extends ConsumerWidget {
     );
     final hoy = d.zona.local(ahora);
     final estados = [
-      for (final e in const ['AGENDADA', 'CONFIRMADA', 'ATENDIDA', 'NO_ASISTIO', 'CANCELADA'])
+      for (final e in const ['SOLICITADA', 'AGENDADA', 'CONFIRMADA', 'ATENDIDA', 'NO_ASISTIO', 'CANCELADA'])
         if ((r.porEstado[e] ?? 0) > 0) '${r.porEstado[e]} ${_plural(e, r.porEstado[e]!)}',
     ];
     return Scaffold(
@@ -108,6 +108,7 @@ class _ContenidoAlertas extends ConsumerWidget {
   }
 
   String _plural(String e, int n) => switch (e) {
+        'SOLICITADA' => n == 1 ? 'solicitada' : 'solicitadas',
         'AGENDADA' => n == 1 ? 'agendada' : 'agendadas',
         'CONFIRMADA' => n == 1 ? 'confirmada' : 'confirmadas',
         'ATENDIDA' => n == 1 ? 'atendida' : 'atendidas',

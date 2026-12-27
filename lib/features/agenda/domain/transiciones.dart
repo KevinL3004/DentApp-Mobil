@@ -17,7 +17,7 @@ bool transicionValida(String desde, String hacia) =>
 
 /// Corrección de un estado final (AG-38): de un estado final a cualquier otro estado distinto.
 bool correccionValida(String desde, String hacia) =>
-    estadosFinales.contains(desde) && desde != hacia && (estadosActivos.contains(hacia) || estadosFinales.contains(hacia));
+    estadosFinales.contains(desde) && desde != hacia && (estadosCorregibles.contains(hacia) || estadosFinales.contains(hacia));
 
 enum Accion {
   confirmar,
@@ -28,6 +28,12 @@ enum Accion {
   editar,
   corregirEstado,
   agendarNueva,
+
+  /// Solo desde SOLICITADA (REST, sin sync): confirma la cita con la reserva pendiente.
+  aceptarSinPago,
+
+  /// Solo desde SOLICITADA (REST, sin sync): la clínica la cancela, sin cobro.
+  rechazarSolicitud,
 }
 
 class AccionesCita {
@@ -44,6 +50,11 @@ class AccionesCita {
 /// Ocultar es comodidad: el servidor siempre revalida.
 AccionesCita accionesDeCita(Cita c, Rol rol, DateTime ahora) {
   final a = <Accion>{};
+  // SOLICITADA (contrato §6): nunca cambia sola; confirmar, atender, no asistió, cancelar y
+  // reprogramar dan 409 TRANSICION_INVALIDA. Solo se acepta, se rechaza o se edita doctor/sillón/motivo.
+  if (c.esSolicitada) {
+    return const AccionesCita({Accion.aceptarSinPago, Accion.rechazarSolicitud, Accion.editar});
+  }
   if (c.activa) {
     final yaInicio = !ahora.isBefore(c.inicio);
     final yaTolerancia = !ahora.isBefore(c.inicio.add(const Duration(minutes: toleranciaNoAsistioMin)));

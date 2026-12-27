@@ -11,6 +11,8 @@ import '../domain/cobros.dart';
 import '../domain/formato.dart';
 import '../domain/modelos.dart';
 import '../domain/transiciones.dart';
+import '../../portal_admin/presentation/acciones_solicitada.dart' as solicitada;
+import '../../portal/presentation/widgets_portal.dart' show PantallaProtegida;
 import 'hojas_cita.dart';
 import 'widgets_agenda.dart';
 
@@ -41,7 +43,8 @@ class CitaDetallePage extends ConsumerWidget {
     final acciones = accionesDeCita(cita, rol, ahora);
     final ini = z.local(cita.inicio), fin = z.local(cita.fin);
     final cargos = d.cargosDeCita(cita.id);
-    final anticipoPend = cargos.where((c) => c.tipo == 'ANTICIPO' && c.estado == 'PENDIENTE').firstOrNull;
+    final anticipoPend = cargos.where((c) => (c.tipo == 'ANTICIPO' || c.tipo == 'RESERVA') && c.estado == 'PENDIENTE' && !c.aplicadoComoAbono).firstOrNull;
+    final nombreAnticipo = anticipoPend?.tipo == 'RESERVA' ? 'reserva' : 'anticipo';
     final conflictosSync = ref.watch(almacenAgendaProvider).conflictos().where((c) => c.entidadId == cita.id).toList();
 
     Future<void> atender() async {
@@ -49,8 +52,8 @@ class CitaDetallePage extends ConsumerWidget {
         final r = await showDialog<String>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Falta el anticipo'),
-            content: Text('Esta cita tiene un anticipo pendiente de ${quetzales(anticipoPend.monto)}. Puedes marcarla como atendida igual.'),
+            title: Text('Falta ${nombreAnticipo == 'reserva' ? 'la reserva' : 'el anticipo'}'),
+            content: Text('Esta cita tiene ${nombreAnticipo == 'reserva' ? 'una reserva pendiente' : 'un anticipo pendiente'} de ${quetzales(anticipoPend.monto)}. Puedes marcarla como atendida igual.'),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c, 'cancelar'), child: const Text('Cancelar')),
               TextButton(onPressed: () => Navigator.pop(c, 'atender'), child: const Text('Marcar como atendida')),
@@ -68,7 +71,9 @@ class CitaDetallePage extends ConsumerWidget {
       await ejecutarYAvisar(context, ref, () => ref.read(comandosProvider).atenderCita(cita.id), exito: 'Cita marcada como atendida.', datos: d);
     }
 
-    return Scaffold(
+    // Cargos, pagos y montos de reserva: sin capturas (FLAG_SECURE en Android).
+    return PantallaProtegida(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Cita'),
         actions: [
@@ -135,12 +140,13 @@ class CitaDetallePage extends ConsumerWidget {
           if (cita.creadoPorId != null && d.usuario(cita.creadoPorId!) != null)
             FilaDato('Creada por', '${d.usuario(cita.creadoPorId!)!.nombre}${cita.creadoEn != null ? ' el ${fechaCorta(z.local(cita.creadoEn!))}' : ''}'),
         ]),
+        if (cita.esSolicitada) _TarjetaSolicitada(cita: cita, ahora: ahora),
         if (cita.avisoEstado != 'NO_REQUIERE') _TarjetaAviso(cita: cita, d: d),
         for (final c in cargos) _TarjetaCargo(cargo: c, d: d, rol: rol, cita: cita),
         const SizedBox(height: 8),
         ..._botones(context, ref, cita, acciones, rol, d, atender),
       ]),
-    );
+    ));
   }
 
   String _textoConfirmacion(Cita c, DateTime Function(DateTime) local) {
@@ -155,6 +161,23 @@ class CitaDetallePage extends ConsumerWidget {
     var rellenos = 0; // una sola acción rellena por pantalla; las demás, outline
     void primario(String t, VoidCallback f) => w.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: rellenos++ == 0 ? FilledButton(onPressed: f, child: Text(t)) : OutlinedButton(onPressed: f, child: Text(t))));
     void secundario(String t, VoidCallback f) => w.add(Padding(padding: const EdgeInsets.only(bottom: 8), child: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: f, child: Text(t))));
+    // SOLICITADA: solo se acepta sin pago o se rechaza (REST). Nunca atender, no asistió ni cancelar.
+    if (c.esSolicitada) {
+      Future<void> resolver(Future<solicitada.ResultadoSolicitada?> Function() accion, String exito) async {
+        final r = await accion();
+        if (!context.mounted || r == null) return;
+        avisar(context, r == solicitada.ResultadoSolicitada.hecho ? exito : 'Otra persona ya resolvió esta cita. Se actualizó la agenda.');
+      }
+
+      if (a.puede(Accion.aceptarSinPago)) {
+        primario('Aceptar sin pago', () => resolver(() => solicitada.aceptarSinPago(context, ref, c), 'Cita aceptada. La reserva quedó pendiente.'));
+      }
+      if (a.puede(Accion.rechazarSolicitud)) {
+        secundario('Rechazar solicitud', () => resolver(() => solicitada.rechazarSolicitud(context, ref, c, d), 'Solicitud rechazada. Se avisó al paciente.'));
+      }
+      secundario('Comprobantes y portal', () => context.push('/agenda/portal'));
+      return w;
+    }
     if (a.puede(Accion.confirmar)) primario('Confirmar cita', () => hojaConfirmarCita(context, ref, c));
     if (a.puede(Accion.atender)) primario('Marcar como atendida', atender);
     if (!a.puede(Accion.confirmar) && !a.puede(Accion.atender) && a.puede(Accion.reprogramar)) {
@@ -178,6 +201,25 @@ class CitaDetallePage extends ConsumerWidget {
       w.add(Text('Esta cita ya terminó. Para cambiarla, agenda una nueva.', style: TextStyle(color: context.dc.textMuted)));
     }
     return w;
+  }
+}
+
+/// Explica en la cita qué es una SOLICITADA y qué la resuelve (nunca cambia sola, ni al pasar la hora).
+class _TarjetaSolicitada extends StatelessWidget {
+  const _TarjetaSolicitada({required this.cita, required this.ahora});
+  final Cita cita;
+  final DateTime ahora;
+  @override
+  Widget build(BuildContext context) {
+    final pasada = !cita.inicio.isAfter(ahora);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        BannerMensaje(pasada
+            ? 'Cita pedida desde el portal. Ya pasó la hora y sigue apartada: no se cancela sola. Acéptala o recházala.'
+            : 'Cita pedida desde el portal. Ocupa el horario y no se cancela sola. Se confirma al validar el comprobante o al aceptarla sin pago.', tipo: pasada ? TipoBanner.aviso : TipoBanner.info),
+      ]),
+    );
   }
 }
 

@@ -5,7 +5,6 @@ import '../../../core/network/api_error.dart';
 import '../../../core/platform/pantalla_segura.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/estado_vista.dart';
-import '../../agenda/data/agenda_datos.dart';
 import '../../agenda/data/agenda_providers.dart';
 import '../../agenda/domain/formato.dart';
 import '../../agenda/presentation/widgets_agenda.dart';
@@ -366,7 +365,10 @@ class _DialogoRealizarState extends ConsumerState<_DialogoRealizar> {
 
   @override
   Widget build(BuildContext context) {
-    final doctores = ref.watch(datosAgendaProvider).doctores;
+    // Los doctores salen de `/planes/opciones` (como en la web), no del caché de la agenda. Mientras
+    // carga o si falla solo se ofrece el doctor del plan: marcar la línea no depende de la lista.
+    final doctores =
+        ref.watch(opcionesPlanProvider).valueOrNull?.doctores ?? const [];
     final opciones = <String, String>{
       widget.plan.doctorId: widget.plan.doctorNombre,
       for (final d in doctores) d.id: d.nombre,

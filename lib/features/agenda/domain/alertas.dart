@@ -148,10 +148,10 @@ List<Alerta> calcularAlertas({
   final citaPorId = {for (final c in citas) c.id: c};
   for (final g in cargos) {
     final cita = g.citaId == null ? null : citaPorId[g.citaId];
-    if (g.tipo == 'ANTICIPO' && g.estado == 'PENDIENTE' && cita != null && cita.activa) {
+    if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') && g.estado == 'PENDIENTE' && !g.aplicadoComoAbono && cita != null && cita.activa) {
       final f = zona.fechaLocal(cita.inicio);
       if (f.difference(hoy).inDays <= 2 && !f.isBefore(hoy)) {
-        out.add(Alerta(TipoAlerta.anticipoPendiente, GrupoAlerta.cobros, 'Anticipo pendiente: ${quien(g.pacienteId)}',
+        out.add(Alerta(TipoAlerta.anticipoPendiente, GrupoAlerta.cobros, '${g.tipo == 'RESERVA' ? 'Reserva' : 'Anticipo'} pendiente: ${quien(g.pacienteId)}',
             'Cita ${cuando(cita.inicio).toLowerCase()} · ${quetzales(g.monto)}', '/agenda/citas/${cita.id}', orden: cita.inicio));
       }
     }
