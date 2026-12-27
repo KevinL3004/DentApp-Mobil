@@ -12,6 +12,7 @@ import '../domain/formato.dart';
 import '../domain/modelos.dart';
 import '../domain/transiciones.dart';
 import '../../portal_admin/presentation/acciones_solicitada.dart' as solicitada;
+import '../../portal/presentation/widgets_portal.dart' show PantallaProtegida;
 import 'hojas_cita.dart';
 import 'widgets_agenda.dart';
 
@@ -70,7 +71,9 @@ class CitaDetallePage extends ConsumerWidget {
       await ejecutarYAvisar(context, ref, () => ref.read(comandosProvider).atenderCita(cita.id), exito: 'Cita marcada como atendida.', datos: d);
     }
 
-    return Scaffold(
+    // Cargos, pagos y montos de reserva: sin capturas (FLAG_SECURE en Android).
+    return PantallaProtegida(
+      child: Scaffold(
       appBar: AppBar(
         title: const Text('Cita'),
         actions: [
@@ -143,7 +146,7 @@ class CitaDetallePage extends ConsumerWidget {
         const SizedBox(height: 8),
         ..._botones(context, ref, cita, acciones, rol, d, atender),
       ]),
-    );
+    ));
   }
 
   String _textoConfirmacion(Cita c, DateTime Function(DateTime) local) {

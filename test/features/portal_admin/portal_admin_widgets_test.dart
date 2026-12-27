@@ -3,7 +3,11 @@ import 'package:dentapp_mobile/core/router/app_router.dart';
 import 'package:dentapp_mobile/features/agenda/data/almacen_agenda.dart';
 
 import 'package:dio/dio.dart';
+import 'dart:async';
+
+import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show SemanticsFlag;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +109,8 @@ void main() {
     env.adapter.rutas['POST /auth/refresh'] =
         (_) => json(200, sesionJson(rol: rol));
     env.adapter.rutas['GET /avisos'] ??= (_) => json(200, _avisos());
-    env.adapter.rutas['GET /admin-portal/comprobantes'] ??= (_) => json(200, [_comp()]);
+    env.adapter.rutas['GET /admin-portal/comprobantes'] ??=
+        (_) => json(200, [_comp()]);
     env.adapter.rutas['GET /archivos/arch1/contenido'] ??= (_) =>
         ResponseBody.fromBytes(
             Uint8List.fromList(const [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3]), 200,
@@ -279,7 +284,10 @@ void main() {
       expect(
           env.adapter.contar('POST /admin-portal/comprobantes/cmp1/rechazar'),
           0);
-      await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(ListTile)).first);
+      await tester.tap(find
+          .descendant(
+              of: find.byType(AlertDialog), matching: find.byType(ListTile))
+          .first);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton, 'Rechazar'));
       await tester.pumpAndSettle();
@@ -289,6 +297,69 @@ void main() {
           b['motivo'],
           anyOf('ILEGIBLE', 'MONTO_INCORRECTO', 'DEPOSITO_NO_ENCONTRADO',
               'OTRO'));
+    });
+
+    Future<void> rechazarCon(WidgetTester tester) async {
+      await abrirRevisar(tester);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find
+          .descendant(
+              of: find.byType(AlertDialog), matching: find.byType(ListTile))
+          .first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'rechazar con 403 muestra el mensaje por código y deja el diálogo abierto',
+        (tester) async {
+      env.adapter.rutas['POST /admin-portal/comprobantes/cmp1/rechazar'] =
+          (_) => json(403, error(403, 'ACCESO_DENEGADO'));
+      await rechazarCon(tester);
+      expect(find.text('Tu rol no permite esta acción.'), findsOneWidget);
+      expect(find.text('Rechazar comprobante'), findsOneWidget);
+    });
+
+    testWidgets('rechazar con 429 pide esperar y se puede reintentar',
+        (tester) async {
+      var n = 0;
+      env.adapter.rutas['POST /admin-portal/comprobantes/cmp1/rechazar'] =
+          (_) => ++n == 1
+              ? json(429, error(429, 'LIMITE'))
+              : json(200, {'ok': true});
+      await rechazarCon(tester);
+      expect(
+          find.text('Demasiados intentos. Espera un momento.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+      expect(
+          env.adapter.contar('POST /admin-portal/comprobantes/cmp1/rechazar'),
+          2);
+      expect(find.text('Rechazar comprobante'), findsNothing);
+    });
+
+    testWidgets(
+        'rechazar con 409 de versión: ya lo resolvió otra persona, cierra y recarga',
+        (tester) async {
+      env.adapter.rutas['POST /admin-portal/comprobantes/cmp1/rechazar'] =
+          (_) => json(409, error(409, 'VERSION_DESACTUALIZADA'));
+      await abrirRevisar(tester);
+      final antes = env.adapter.contar('GET /avisos');
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find
+          .descendant(
+              of: find.byType(AlertDialog), matching: find.byType(ListTile))
+          .first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rechazar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rechazar comprobante'), findsNothing);
+      expect(find.text('Revisar comprobante'), findsNothing);
+      expect(find.text('Comprobantes por validar'), findsOneWidget);
+      expect(env.adapter.contar('GET /avisos'), greaterThan(antes));
     });
 
     testWidgets('un 403 muestra el mensaje por código', (tester) async {
@@ -302,6 +373,46 @@ void main() {
   });
 
   group('cita SOLICITADA', () {
+    testWidgets('la insignia del portal se refresca al volver a primer plano',
+        (tester) async {
+      await abrir(tester, 'ASISTENTE', '/agenda');
+      final antes = env.adapter.contar('GET /avisos');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(env.adapter.contar('GET /avisos'), antes + 1);
+    });
+
+    testWidgets(
+        'el detalle protege la pantalla (FLAG_SECURE) y la libera al salir',
+        (tester) async {
+      await abrir(tester, 'ASISTENTE', '/agenda/citas/c2');
+      expect(flags, contains('activar'));
+      await tester.pumpWidget(const SizedBox());
+      expect(flags.last, 'desactivar');
+    });
+
+    testWidgets(
+        'al editar una SOLICITADA el paciente no se puede cambiar; en una AGENDADA sí',
+        (tester) async {
+      final h = tester.ensureSemantics();
+      final campo = find.bySemanticsLabel(RegExp(r'^Paciente \(obligatorio\)'));
+      await abrir(tester, 'ASISTENTE', '/agenda/citas/c2/editar');
+      expect(
+          tester.getSemantics(campo).hasFlag(SemanticsFlag.isButton), isFalse);
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+          .read(routerProvider)
+          .go('/agenda');
+      await tester.pumpAndSettle();
+      ProviderScope.containerOf(tester.element(find.byType(MaterialApp)))
+          .read(routerProvider)
+          .go('/agenda/citas/c1/editar');
+      await tester.pumpAndSettle();
+      expect(
+          tester.getSemantics(campo).hasFlag(SemanticsFlag.isButton), isTrue);
+      h.dispose();
+    });
+
     testWidgets(
         'solo ofrece aceptar sin pago, rechazar y el portal; nunca atender, confirmar ni cancelar',
         (tester) async {
@@ -370,5 +481,24 @@ void main() {
       await abrir(tester, 'ASISTENTE', '/agenda');
       expect(find.byIcon(Icons.public), findsWidgets);
     });
+  });
+
+  testWidgets(
+      'al cerrar sesión se vacía la caché de imágenes (comprobantes decodificados)',
+      (tester) async {
+    await abrir(tester, 'ASISTENTE', '/agenda');
+    env.adapter.rutas['POST /auth/logout'] = (_) => sinCuerpo(204);
+    PaintingBinding.instance.imageCache.putIfAbsent('comprobante-prueba',
+        () => OneFrameImageStreamCompleter(Completer<ImageInfo>().future));
+    expect(
+        PaintingBinding.instance.imageCache.containsKey('comprobante-prueba'),
+        isTrue);
+    final c =
+        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+    c.read(authControllerProvider.notifier).cerrarSesion();
+    await tester.pumpAndSettle();
+    expect(
+        PaintingBinding.instance.imageCache.containsKey('comprobante-prueba'),
+        isFalse);
   });
 }

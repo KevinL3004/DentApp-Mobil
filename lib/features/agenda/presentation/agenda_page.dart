@@ -32,7 +32,7 @@ class AgendaPage extends ConsumerStatefulWidget {
   ConsumerState<AgendaPage> createState() => _AgendaPageState();
 }
 
-class _AgendaPageState extends ConsumerState<AgendaPage> {
+class _AgendaPageState extends ConsumerState<AgendaPage> with WidgetsBindingObserver {
   CalendarFormat _formato = CalendarFormat.week; // por defecto Semana (UA-1)
   /// Día enfocado del calendario. Sale del reloj inyectado (`relojProvider`) y de la zona de la
   /// clínica, nunca de `DateTime.now()` (las pruebas y "hoy" deben ser deterministas).
@@ -45,6 +45,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _enfocado = _hoyLocal();
     _cargarVista();
     // Sincroniza al abrir y refresca la hora de referencia cada minuto.
@@ -58,8 +59,15 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     });
   }
 
+  /// Al volver a primer plano se refresca la insignia del portal (una sola petición, solo en memoria).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) unawaited(ref.read(bandejaPortalProvider.notifier).cargar());
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tic?.cancel();
     super.dispose();
   }
