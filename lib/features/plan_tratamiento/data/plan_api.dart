@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_error.dart';
+import '../domain/opciones_plan.dart';
 import '../domain/plan.dart';
 
 /// Plan de tratamiento (contrato §5). Solo en línea: nada se guarda en disco ni en ObjectBox.
@@ -26,6 +27,14 @@ class PlanApi {
       throw const ApiFallo(FalloTipo.servidor);
     }
   }
+
+  /// `GET /planes/opciones` (cualquier rol del personal, `no-store`): doctores activos y motivos de rechazo.
+  Future<OpcionesPlan> opciones() => _llamar(() async {
+        final r = await _dio.get<dynamic>('/planes/opciones',
+            options: await _opts());
+        if (r.data is! Map) throw const ApiFallo(FalloTipo.servidor);
+        return OpcionesPlan.desde(Map<String, dynamic>.from(r.data as Map));
+      });
 
   /// `GET /pacientes/:id/planes`: los planes del paciente con líneas y totales (más reciente primero).
   Future<List<PlanTratamiento>> planes(String pacienteId) => _llamar(() async {

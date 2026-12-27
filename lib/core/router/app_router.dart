@@ -30,6 +30,7 @@ import '../../features/historia_clinica/presentation/nota_form_page.dart';
 import '../../features/pacientes/presentation/editar_perfil_page.dart';
 import '../../features/pacientes/presentation/expediente_page.dart';
 import '../../features/pagos/presentation/abono_page.dart';
+import '../../features/pagos/presentation/acciones_pago.dart';
 import '../../features/plan_tratamiento/presentation/plan_page.dart';
 import '../../features/pacientes/presentation/tutores_page.dart';
 import '../../features/auth/domain/tipo_sesion.dart';
@@ -175,6 +176,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         ]),
         GoRoute(path: 'cuenta', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'cuenta'), routes: [
           GoRoute(path: 'abono', builder: (_, st) => AbonoPage(pacienteId: st.pathParameters['id']!)),
+          GoRoute(path: 'comprobante/:archivoId', builder: (_, st) => ComprobantePagoPage(archivoId: st.pathParameters['archivoId']!)),
+          GoRoute(path: 'pagos/:pagoId/comprobante', builder: (_, st) => AdjuntarComprobantePage(pacienteId: st.pathParameters['id']!, pagoId: st.pathParameters['pagoId']!)),
         ]),
         GoRoute(path: 'perfil/editar', builder: (_, st) => EditarPerfilPage(pacienteId: st.pathParameters['id']!)),
         GoRoute(path: 'tutores', builder: (_, st) => TutoresPage(pacienteId: st.pathParameters['id']!)),

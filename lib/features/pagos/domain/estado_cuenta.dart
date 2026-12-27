@@ -17,6 +17,10 @@ class MovimientoCuenta {
     required this.cubiertoPorAbono,
     required this.saldoAcumulado,
     required this.motivos,
+    this.pagoId,
+    this.pagoVersion,
+    this.tieneComprobante = false,
+    this.comprobanteArchivoId,
   });
 
   factory MovimientoCuenta.desde(Map<String, dynamic> j) {
@@ -38,6 +42,13 @@ class MovimientoCuenta {
                 if (e.value is String) '${e.key}': e.value as String
             }
           : const {},
+      // Solo las filas PAGO/ABONO los traen; la clave del objeto en el almacén nunca sale (contrato §5).
+      pagoId: j['pagoId'] is String ? j['pagoId'] as String : null,
+      pagoVersion: j['pagoVersion'] is int ? j['pagoVersion'] as int : null,
+      tieneComprobante: j['tieneComprobante'] == true,
+      comprobanteArchivoId: j['comprobanteArchivoId'] is String
+          ? j['comprobanteArchivoId'] as String
+          : null,
     );
   }
 
@@ -54,7 +65,24 @@ class MovimientoCuenta {
   /// Solo los recibe DOCTOR/ENCARGADA (ajuste, exoneración, anulación).
   final Map<String, String> motivos;
 
+  /// Id del pago (solo PAGO/ABONO): con él se adjunta, se ve y se anula el comprobante.
+  /// Nunca se deducen de la posición de la fila ni del monto.
+  final String? pagoId;
+
+  /// Versión del pago: es la `versionEsperada` de la anulación.
+  final int? pagoVersion;
+  final bool tieneComprobante;
+
+  /// Archivo del comprobante (`GET /archivos/:id/contenido`); solo si el pago lo tiene.
+  final String? comprobanteArchivoId;
+
   bool get esCobro => tipo == 'CARGO';
+
+  /// Hay un pago concreto al que aplicar acciones (el servidor lo manda solo en PAGO/ABONO).
+  bool get esPago => !esCobro && pagoId != null;
+
+  /// Un pago ya anulado no admite acciones (el servidor responde 409 `TRANSICION_INVALIDA`).
+  bool get pagoAnulado => estado == 'ANULADO';
 }
 
 class EstadoCuenta {

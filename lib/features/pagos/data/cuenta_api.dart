@@ -62,6 +62,22 @@ class CuentaApi {
             options: await _opts());
       });
 
+  /// `POST /pagos/:id/anular` (solo DOCTOR/ENCARGADA). [versionEsperada] es el `pagoVersion` de la
+  /// fila; el mismo [opId] en un reintento devuelve el resultado original y no anula dos veces.
+  Future<void> anularPago(String pagoId,
+          {required String opId,
+          required int versionEsperada,
+          required String motivo}) =>
+      _llamar(() async {
+        await _dio.post<dynamic>('/pagos/$pagoId/anular',
+            data: {
+              'opId': opId,
+              'versionEsperada': versionEsperada,
+              'motivo': motivo,
+            },
+            options: await _opts());
+      });
+
   /// `POST /pagos/:id/comprobante` (multipart, campo `archivo`, JPEG/PNG ≤ 5 MB).
   Future<void> subirComprobante(String pagoId, List<int> bytes, String mime) =>
       _llamar(() async {
