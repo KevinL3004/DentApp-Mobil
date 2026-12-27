@@ -1,6 +1,8 @@
 # Genera el .aab de release FIRMADO con la llave de subida guardada en secretos de GitHub.
 # NO publica nada en Google Play: el archivo queda como artefacto del workflow (14 días) y se
 # sube a mano a la Play Console. Ver docs/play-store.md.
+# El job usa `environment: release` (restringido a la rama main): los cuatro secretos ANDROID_* viven
+# en ese environment, no en el repositorio, así que solo main puede firmar.
 name: Android release (AAB firmado)
 
 on:
@@ -14,6 +16,24 @@ on:
         description: 'versionCode (debe ser MAYOR que el último subido a Play; vacío = el de pubspec.yaml)'
         required: false
         type: string
+      privacidad_url:
+        description: 'URL pública (https) de la política de privacidad; la app la enlaza (Play lo exige)'
+        required: true
+        type: string
+      terminos_url:
+        description: 'URL pública (https) de los términos de uso'
+        required: true
+        type: string
+      portal_terminos_version:
+        description: 'Versión de los términos del portal (debe coincidir con backend y web)'
+        required: false
+        default: '1'
+        type: string
+      portal_privacidad_version:
+        description: 'Versión del aviso de privacidad del portal (debe coincidir con backend y web)'
+        required: false
+        default: '1'
+        type: string
 
 permissions:
   contents: read
@@ -22,8 +42,44 @@ jobs:
   aab:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # Solo main puede firmar: el environment `release` limita sus ramas y guarda los secretos.
+    environment: release
     steps:
+      # Falla antes de gastar minutos si falta una URL https o una versión mal escrita. Las entradas
+      # llegan por variables de entorno (nunca interpoladas en el script).
+      - name: Validar entradas (URL https y versiones)
+        env:
+          API_URL: ${{ inputs.api_url }}
+          PRIVACIDAD_URL: ${{ inputs.privacidad_url }}
+          TERMINOS_URL: ${{ inputs.terminos_url }}
+          TERMINOS_VERSION: ${{ inputs.portal_terminos_version }}
+          PRIVACIDAD_VERSION: ${{ inputs.portal_privacidad_version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          AGE_PUBLIC_KEY: ${{ vars.SIMBOLOS_AGE_PUBLIC_KEY }}
+        run: |
+          re_url='^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$'
+          re_ver='^[A-Za-z0-9._-]{1,20}$'
+          for v in API_URL PRIVACIDAD_URL TERMINOS_URL; do
+            if ! [[ "${!v}" =~ $re_url ]]; then
+              echo "::error::$v debe ser una URL https:// válida (sin espacios)"; exit 1
+            fi
+          done
+          for v in TERMINOS_VERSION PRIVACIDAD_VERSION; do
+            if ! [[ "${!v}" =~ $re_ver ]]; then
+              echo "::error::$v solo admite letras, números, punto, guion y guion bajo (máx. 20)"; exit 1
+            fi
+          done
+          if [ -n "$BUILD_NUMBER" ] && ! [[ "$BUILD_NUMBER" =~ ^[0-9]{1,9}$ ]]; then
+            echo "::error::build_number debe ser un entero de 1 a 9 dígitos"; exit 1
+          fi
+          # Los símbolos de Dart (repo público = artefactos descargables) solo se suben cifrados con age.
+          if ! [[ "$AGE_PUBLIC_KEY" =~ ^age1[a-z0-9]{58}$ ]]; then
+            echo "::error::Falta la variable SIMBOLOS_AGE_PUBLIC_KEY (clave PÚBLICA age1…, no secreta) en el environment release o en el repositorio. Ver docs/play-store.md §3.1"; exit 1
+          fi
+
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
@@ -65,12 +121,20 @@ jobs:
           DENTAPP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           DENTAPP_NDK_VERSION: 27.3.13750724
           API_URL: ${{ inputs.api_url }}
+          PRIVACIDAD_URL: ${{ inputs.privacidad_url }}
+          TERMINOS_URL: ${{ inputs.terminos_url }}
+          PORTAL_TERMINOS_VERSION: ${{ inputs.portal_terminos_version }}
+          PORTAL_PRIVACIDAD_VERSION: ${{ inputs.portal_privacidad_version }}
           BUILD_NUMBER: ${{ inputs.build_number }}
         run: |
           args=()
           if [ -n "$BUILD_NUMBER" ]; then args+=("--build-number=$BUILD_NUMBER"); fi
           flutter build appbundle --release \
             --dart-define=API_URL="$API_URL" \
+            --dart-define=PRIVACIDAD_URL="$PRIVACIDAD_URL" \
+            --dart-define=TERMINOS_URL="$TERMINOS_URL" \
+            --dart-define=PORTAL_TERMINOS_VERSION="$PORTAL_TERMINOS_VERSION" \
+            --dart-define=PORTAL_PRIVACIDAD_VERSION="$PORTAL_PRIVACIDAD_VERSION" \
             --obfuscate --split-debug-info=build/simbolos \
             "${args[@]}"
 
@@ -83,6 +147,23 @@ jobs:
       # Requisito de Google Play (apps que apuntan a Android 15+): todas las librerías de 64 bits alineadas a 16 KB.
       - name: Verificar alineación a 16 KB de las librerías nativas
         run: tool/verificar_16kb.sh build/app/outputs/bundle/release/app-release.aab
+
+      # Símbolos de Dart: nunca en claro (permiten desofuscar el código y el repo es público).
+      # age fijado en v1.2.1 y verificado por SHA-256 antes de ejecutarlo.
+      - name: Cifrar los símbolos de Dart con age
+        env:
+          AGE_PUBLIC_KEY: ${{ vars.SIMBOLOS_AGE_PUBLIC_KEY }}
+          AGE_VERSION: v1.2.1
+          AGE_SHA256: 7df45a6cc87d4da11cc03a539a7470c15b1041ab2b396af088fe9990f7c79d50
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/age.tgz" \
+            "https://github.com/FiloSottile/age/releases/download/${AGE_VERSION}/age-${AGE_VERSION}-linux-amd64.tar.gz"
+          echo "$AGE_SHA256  $RUNNER_TEMP/age.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP" age/age
+          mkdir -p build/simbolos-cifrados
+          tar -C build -czf - simbolos | "$RUNNER_TEMP/age/age" -r "$AGE_PUBLIC_KEY" -o build/simbolos-cifrados/simbolos.tar.gz.age
+          test -s build/simbolos-cifrados/simbolos.tar.gz.age
 
       - name: Borrar la llave de subida del runner
         if: always()
@@ -97,7 +178,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: dentapp-simbolos-dart
-          path: build/simbolos
+          name: dentapp-simbolos-dart-cifrados
+          path: build/simbolos-cifrados/simbolos.tar.gz.age
           retention-days: 90
-          if-no-files-found: warn
+          if-no-files-found: error

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../auth/presentation/widgets/auth_widgets.dart' show anunciar;
+import '../../legal/presentation/enlaces_legales.dart';
 import '../../pacientes/presentation/widgets_expediente.dart';
 import '../data/portal_auth_controller.dart';
 import '../data/portal_providers.dart';
@@ -76,6 +77,8 @@ class MiCuentaPortalPage extends ConsumerWidget {
                   .cerrarSesion();
             }),
           ]),
+          const SizedBox(height: 16),
+          const EnlacesLegales(),
         ]),
       ),
     );

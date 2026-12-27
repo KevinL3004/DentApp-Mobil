@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../auth/auth_controller.dart';
 import '../../auth/presentation/dialogo_cerrar_sesion.dart';
+import '../../legal/presentation/enlaces_legales.dart';
 
 /// "Mi cuenta": cambiar contraseña, mis sesiones y cerrar sesión.
 /// ("Mis datos" no entra en esta entrega: la spec lo marca solo para web.)
@@ -44,6 +45,11 @@ class CuentaPage extends ConsumerWidget {
             leading: Icon(Icons.logout, color: colorError),
             title: Text('Cerrar sesión', style: TextStyle(color: colorError)),
             onTap: () => confirmarYCerrarSesion(context, ref),
+          ),
+          const Divider(),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: EnlacesLegales(),
           ),
         ],
       ),

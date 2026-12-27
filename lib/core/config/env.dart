@@ -1,10 +1,29 @@
 /// Configuración por entorno. Se define al compilar, nunca en el código:
 ///   flutter run --dart-define=API_URL=http://localhost:3001/api/v1
+/// Enlaces legales (Play exige la política dentro de la app; el workflow de release los obliga):
+///   --dart-define=PRIVACIDAD_URL=https://... --dart-define=TERMINOS_URL=https://...
 abstract final class Env {
   static const apiUrl = String.fromEnvironment(
     'API_URL',
     defaultValue: 'http://10.0.2.2:3001/api/v1', // emulador Android; en iOS pasa localhost
   );
+
+  /// URLs públicas de la política de privacidad y los términos. Vacías por defecto: sin URL válida
+  /// la interfaz muestra el enlace deshabilitado (falla cerrado), ver `urlLegalValida`.
+  static const privacidadUrl = String.fromEnvironment('PRIVACIDAD_URL');
+  static const terminosUrl = String.fromEnvironment('TERMINOS_URL');
+
+  /// Un enlace legal solo se abre si es una URL absoluta con host y `https`; en depuración se
+  /// admite también `http` para probar contra un servidor local. Nunca otros esquemas.
+  static Uri? urlLegalValida(String url, {required bool depuracion}) {
+    final t = url.trim();
+    if (t.isEmpty || t.length > 2048) return null;
+    final uri = Uri.tryParse(t);
+    if (uri == null || !uri.hasAuthority || uri.host.isEmpty) return null;
+    final esquema = uri.scheme.toLowerCase();
+    if (esquema == 'https' || (depuracion && esquema == 'http')) return uri;
+    return null;
+  }
 
   /// Fuera de depuración (también profile) la API debe ir por https. Falla cerrado
   /// con un mensaje claro; se llama desde `main()` antes de abrir la app.
