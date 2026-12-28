@@ -40,14 +40,25 @@ class DatosAgenda {
   List<DiaHorario> horarioClinica = const [];
   final Map<String, List<DiaHorario>> horariosDoctor = {};
 
-  List<UsuarioAgenda> get doctores => [for (final u in usuarios) if (u.esDoctor && u.activo) u];
-  List<Sillon> get sillonesActivos => [for (final s in sillones) if (s.activo) s];
-  List<Entrada> entradasDe(String catalogo) =>
-      [for (final e in entradas) if (e.catalogo == catalogo && e.activo) e]..sort((a, b) => a.orden.compareTo(b.orden));
+  List<UsuarioAgenda> get doctores => [
+        for (final u in usuarios)
+          if (u.esDoctor && u.activo) u
+      ];
+  List<Sillon> get sillonesActivos => [
+        for (final s in sillones)
+          if (s.activo) s
+      ];
+  List<Entrada> entradasDe(String catalogo) => [
+        for (final e in entradas)
+          if (e.catalogo == catalogo && e.activo) e
+      ]..sort((a, b) => a.orden.compareTo(b.orden));
 
-  UsuarioAgenda? usuario(String id) => usuarios.where((u) => u.id == id).firstOrNull;
-  Sillon? sillon(String? id) => id == null ? null : sillones.where((s) => s.id == id).firstOrNull;
-  Entrada? entrada(String? id) => id == null ? null : entradas.where((e) => e.id == id).firstOrNull;
+  UsuarioAgenda? usuario(String id) =>
+      usuarios.where((u) => u.id == id).firstOrNull;
+  Sillon? sillon(String? id) =>
+      id == null ? null : sillones.where((s) => s.id == id).firstOrNull;
+  Entrada? entrada(String? id) =>
+      id == null ? null : entradas.where((e) => e.id == id).firstOrNull;
   Paciente? paciente(String id) {
     final d = almacen.leer(Col.paciente, id);
     return d == null ? null : Paciente(d);
@@ -58,13 +69,25 @@ class DatosAgenda {
     return d == null ? null : Cita(d);
   }
 
-  List<Cita> citasEntre(DateTime desde, DateTime hasta) => [for (final d in almacen.citasEntre(desde, hasta)) Cita(d)];
-  List<Cita> citasDePaciente(String id) =>
-      [for (final d in almacen.listar(Col.cita)) if (d['pacienteId'] == id) Cita(d)]..sort((a, b) => a.inicio.compareTo(b.inicio));
-  List<Cargo> cargosDePaciente(String id) => [for (final d in almacen.listar(Col.cargo)) if (d['pacienteId'] == id) Cargo(d)];
-  List<Cargo> cargosDeCita(String id) => [for (final d in almacen.listar(Col.cargo)) if (d['citaId'] == id) Cargo(d)];
+  List<Cita> citasEntre(DateTime desde, DateTime hasta) =>
+      [for (final d in almacen.citasEntre(desde, hasta)) Cita(d)];
+  List<Cita> citasDePaciente(String id) => [
+        for (final d in almacen.listar(Col.cita))
+          if (d['pacienteId'] == id) Cita(d)
+      ]..sort((a, b) => a.inicio.compareTo(b.inicio));
+  List<Cargo> cargosDePaciente(String id) => [
+        for (final d in almacen.listar(Col.cargo))
+          if (d['pacienteId'] == id) Cargo(d)
+      ];
+  List<Cargo> cargosDeCita(String id) => [
+        for (final d in almacen.listar(Col.cargo))
+          if (d['citaId'] == id) Cargo(d)
+      ];
   List<Pago> pagos() => [for (final d in almacen.listar(Col.pago)) Pago(d)];
-  List<Pago> pagosDeCargo(String id) => [for (final p in pagos()) if (p.cargoId == id) p];
+  List<Pago> pagosDeCargo(String id) => [
+        for (final p in pagos())
+          if (p.cargoId == id) p
+      ];
 
   /// ¿Hay citas guardadas en este rango? (falla cerrado a "sin datos" fuera de la ventana, AG-65).
   EntradaEspacios entradaEspacios({
@@ -105,7 +128,10 @@ final indiceBusquedaProvider = Provider<IndiceBusqueda>((ref) {
 final pendientesProvider = Provider<({int operaciones, int conflictos})>((ref) {
   ref.watch(cambiosLocalesProvider);
   final a = ref.watch(almacenAgendaProvider);
-  return (operaciones: a.operaciones().length, conflictos: a.conflictos().length);
+  return (
+    operaciones: a.operaciones().length,
+    conflictos: a.conflictos().length
+  );
 });
 
 /// Alertas de la campana, calculadas con datos locales (S4).
@@ -119,9 +145,18 @@ final alertasProvider = Provider<List<Alerta>>((ref) {
   final pacientes = [for (final x in a.listar(Col.paciente)) Paciente(x)];
   final nombres = {for (final p in pacientes) p.id: p.nombreCompleto};
   return calcularAlertas(
-    ahora: ahora, zona: d.zona, rol: rol, citas: citas, pacientes: pacientes,
-    cargos: [for (final x in a.listar(Col.cargo)) Cargo(x)], pagos: d.pagos(), bloqueos: d.bloqueos,
-    usuarios: d.usuarios, sillones: d.sillones, horarioClinica: d.horarioClinica, horariosDoctor: d.horariosDoctor,
+    ahora: ahora,
+    zona: d.zona,
+    rol: rol,
+    citas: citas,
+    pacientes: pacientes,
+    cargos: [for (final x in a.listar(Col.cargo)) Cargo(x)],
+    pagos: d.pagos(),
+    bloqueos: d.bloqueos,
+    usuarios: d.usuarios,
+    sillones: d.sillones,
+    horarioClinica: d.horarioClinica,
+    horariosDoctor: d.horariosDoctor,
     conflictosSync: conflictos.length,
     conflictosSyncDetalle: [
       for (final c in conflictos)
@@ -129,7 +164,9 @@ final alertasProvider = Provider<List<Alerta>>((ref) {
           id: c.id,
           cita: () {
             final cita = citas.where((x) => x.id == c.entidadId).firstOrNull;
-            return cita == null ? 'Cambio sin enviar' : '${nombres[cita.pacienteId] ?? 'Paciente'} · ${diaLista(d.zona.local(cita.inicio))} ${hora12(d.zona.local(cita.inicio))}';
+            return cita == null
+                ? 'Cambio sin enviar'
+                : '${nombres[cita.pacienteId] ?? 'Paciente'} · ${diaLista(d.zona.local(cita.inicio))} ${hora12(d.zona.local(cita.inicio))}';
           }(),
         ),
     ],

@@ -11,7 +11,11 @@ void main() {
     orden = [];
   });
 
-  Future<void> borrar({bool fallaLlave = false, bool fallaDir = false, bool fallaStore = false}) => borrarDatosLocales(
+  Future<void> borrar(
+          {bool fallaLlave = false,
+          bool fallaDir = false,
+          bool fallaStore = false}) =>
+      borrarDatosLocales(
         seguro: seguro,
         borrarLlave: () async {
           orden.add('llave');
@@ -27,24 +31,34 @@ void main() {
         },
       );
 
-  test('orden: marca, llave, store, directorio; la marca se quita solo al terminar bien', () async {
+  test(
+      'orden: marca, llave, store, directorio; la marca se quita solo al terminar bien',
+      () async {
     seguro.datos[claveBorradoPendiente] = 'viejo';
     seguro.datos.remove(claveBorradoPendiente);
     final f = borrar();
     await f;
     expect(orden, ['llave', 'store', 'directorio']);
     expect(seguro.datos.containsKey(claveBorradoPendiente), isFalse);
-    expect(seguro.escrituras.first, claveBorradoPendiente); // la marca fue lo primero
+    expect(seguro.escrituras.first,
+        claveBorradoPendiente); // la marca fue lo primero
   });
 
-  test('si falla la llave el directorio se borra igual y la marca queda', () async {
-    await expectLater(borrar(fallaLlave: true), throwsA(isA<BorradoIncompleto>().having((e) => e.fallos, 'fallos', ['llave'])));
+  test('si falla la llave el directorio se borra igual y la marca queda',
+      () async {
+    await expectLater(
+        borrar(fallaLlave: true),
+        throwsA(isA<BorradoIncompleto>()
+            .having((e) => e.fallos, 'fallos', ['llave'])));
     expect(orden, ['llave', 'store', 'directorio']);
     expect(seguro.datos[claveBorradoPendiente], '1');
   });
 
-  test('si falla el directorio se avisa y la marca queda para terminarlo al arrancar', () async {
-    await expectLater(borrar(fallaDir: true), throwsA(isA<BorradoIncompleto>()));
+  test(
+      'si falla el directorio se avisa y la marca queda para terminarlo al arrancar',
+      () async {
+    await expectLater(
+        borrar(fallaDir: true), throwsA(isA<BorradoIncompleto>()));
     expect(seguro.datos[claveBorradoPendiente], '1');
   });
 

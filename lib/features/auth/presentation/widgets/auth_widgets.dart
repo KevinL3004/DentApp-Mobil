@@ -29,7 +29,11 @@ class AuthScaffold extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [const _Marca(), const SizedBox(height: 24), ...children],
+                children: [
+                  const _Marca(),
+                  const SizedBox(height: 24),
+                  ...children
+                ],
               ),
             ),
           ),
@@ -50,8 +54,10 @@ class _Marca extends StatelessWidget {
       excludeSemantics: true,
       child: Text.rich(
         TextSpan(children: [
-          TextSpan(text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
-          TextSpan(text: 'App', style: base.copyWith(color: context.dc.primary)),
+          TextSpan(
+              text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
+          TextSpan(
+              text: 'App', style: base.copyWith(color: context.dc.primary)),
         ]),
         textAlign: TextAlign.center,
       ),
@@ -69,7 +75,11 @@ class Titulo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       header: true,
-      child: Text(texto, style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: context.dc.text)),
+      child: Text(texto,
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(color: context.dc.text)),
     );
   }
 }
@@ -106,7 +116,8 @@ class BannerMensaje extends StatelessWidget {
           children: [
             Icon(icono, color: color),
             const SizedBox(width: 12),
-            Expanded(child: Text(texto, style: TextStyle(color: context.dc.text))),
+            Expanded(
+                child: Text(texto, style: TextStyle(color: context.dc.text))),
           ],
         ),
       ),
@@ -205,13 +216,18 @@ class CampoCodigo6 extends StatelessWidget {
       keyboardType: TextInputType.number,
       textAlign: TextAlign.center,
       autofillHints: const [AutofillHints.oneTimeCode],
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-      style: const TextStyle(fontFamily: 'monospace', fontSize: 24, letterSpacing: 4),
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(6)
+      ],
+      style: const TextStyle(
+          fontFamily: 'monospace', fontSize: 24, letterSpacing: 4),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       validator: validator,
       textInputAction: TextInputAction.done,
       onFieldSubmitted: (_) => onSubmitted?.call(),
-      decoration: InputDecoration(labelText: etiqueta, errorText: errorTexto, errorMaxLines: 3),
+      decoration: InputDecoration(
+          labelText: etiqueta, errorText: errorTexto, errorMaxLines: 3),
     );
   }
 }

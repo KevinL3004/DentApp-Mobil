@@ -19,7 +19,8 @@ enum EstadoBloqueo {
 }
 
 class BloqueoState {
-  const BloqueoState(this.estado, {this.esperaHasta, this.mensaje, this.biometria = false});
+  const BloqueoState(this.estado,
+      {this.esperaHasta, this.mensaje, this.biometria = false});
   final EstadoBloqueo estado;
   final DateTime? esperaHasta;
   final String? mensaje;
@@ -28,7 +29,8 @@ class BloqueoState {
 }
 
 class ResultadoConfigurar {
-  const ResultadoConfigurar({required this.biometriaActivada, required this.biometriaPedida});
+  const ResultadoConfigurar(
+      {required this.biometriaActivada, required this.biometriaPedida});
   final bool biometriaActivada;
   final bool biometriaPedida;
 }
@@ -56,7 +58,8 @@ class BloqueoController extends Notifier<BloqueoState> {
       // Almacén ilegible: falla cerrado hacia login (iniciar() de auth lo atiende).
     }
     if (sesion && tienePin) {
-      state = BloqueoState(EstadoBloqueo.bloqueada, biometria: await _biometriaOk());
+      state = BloqueoState(EstadoBloqueo.bloqueada,
+          biometria: await _biometriaOk());
     } else if (sesion && !tienePin) {
       // Sesión de una versión anterior sin PIN: se pide crear uno antes de abrir la agenda.
       state = const BloqueoState(EstadoBloqueo.configurarPin);
@@ -67,13 +70,15 @@ class BloqueoController extends Notifier<BloqueoState> {
 
   Future<bool> _biometriaOk() async {
     final pin = ref.read(pinStoreProvider);
-    return await pin.biometriaActivada() && await ref.read(biometriaProvider).disponible();
+    return await pin.biometriaActivada() &&
+        await ref.read(biometriaProvider).disponible();
   }
 
   /// Tras iniciar sesión (contraseña y MFA): si no hay PIN, se obliga a crearlo.
   Future<void> sesionIniciada() async {
     final tiene = await ref.read(pinStoreProvider).tienePin();
-    state = BloqueoState(tiene ? EstadoBloqueo.desbloqueada : EstadoBloqueo.configurarPin);
+    state = BloqueoState(
+        tiene ? EstadoBloqueo.desbloqueada : EstadoBloqueo.configurarPin);
   }
 
   /// Sin sesión: nada que bloquear.
@@ -95,25 +100,32 @@ class BloqueoController extends Notifier<BloqueoState> {
     if (desde == null || state.estado != EstadoBloqueo.desbloqueada) return;
     if (!ref.read(authControllerProvider).autenticada) return;
     final mono = ref.read(cronometroProvider)() - desde;
-    final pared = desdePared == null ? Duration.zero : ref.read(relojProvider)().difference(desdePared);
+    final pared = desdePared == null
+        ? Duration.zero
+        : ref.read(relojProvider)().difference(desdePared);
     if (mono >= tiempoBloqueo || pared >= tiempoBloqueo || pared.isNegative) {
-      state = BloqueoState(EstadoBloqueo.bloqueada, biometria: await _biometriaOk());
+      state = BloqueoState(EstadoBloqueo.bloqueada,
+          biometria: await _biometriaOk());
     }
   }
 
   /// Guarda el PIN y **después** (si se pidió) verifica la biometría una vez: solo se activa si la
   /// persona se autentica en ese momento (M3). Límite: el PIN y la llave de datos están en el
   /// Keystore/Keychain del teléfono; esto no protege contra un teléfono con root.
-  Future<ResultadoConfigurar> configurar(String pin, {required bool usarBiometria}) async {
+  Future<ResultadoConfigurar> configurar(String pin,
+      {required bool usarBiometria}) async {
     final store = ref.read(pinStoreProvider);
     await store.guardar(pin);
     var activada = false;
     if (usarBiometria && await ref.read(biometriaProvider).disponible()) {
-      activada = await ref.read(biometriaProvider).autenticar('Confirma tu huella o rostro para activarlo');
+      activada = await ref
+          .read(biometriaProvider)
+          .autenticar('Confirma tu huella o rostro para activarlo');
     }
     await store.activarBiometria(activada);
     state = const BloqueoState(EstadoBloqueo.desbloqueada);
-    return ResultadoConfigurar(biometriaActivada: activada, biometriaPedida: usarBiometria);
+    return ResultadoConfigurar(
+        biometriaActivada: activada, biometriaPedida: usarBiometria);
   }
 
   /// Intenta la biometría; si falla o se cancela, se usa el PIN.
@@ -121,7 +133,8 @@ class BloqueoController extends Notifier<BloqueoState> {
     if (_procesando || !state.bloqueada || !state.biometria) return false;
     _procesando = true;
     try {
-      final ok = await ref.read(biometriaProvider).autenticar('Desbloquea DentApp');
+      final ok =
+          await ref.read(biometriaProvider).autenticar('Desbloquea DentApp');
       if (ok) state = const BloqueoState(EstadoBloqueo.desbloqueada);
       return ok;
     } finally {
@@ -140,10 +153,14 @@ class BloqueoController extends Notifier<BloqueoState> {
           state = const BloqueoState(EstadoBloqueo.desbloqueada);
         case ResultadoPin.incorrecto:
           state = BloqueoState(EstadoBloqueo.bloqueada,
-              esperaHasta: r.esperaHasta, biometria: state.biometria, mensaje: 'PIN incorrecto.');
+              esperaHasta: r.esperaHasta,
+              biometria: state.biometria,
+              mensaje: 'PIN incorrecto.');
         case ResultadoPin.esperando:
           state = BloqueoState(EstadoBloqueo.bloqueada,
-              esperaHasta: r.esperaHasta, biometria: state.biometria, mensaje: 'Espera para volver a intentar.');
+              esperaHasta: r.esperaHasta,
+              biometria: state.biometria,
+              mensaje: 'Espera para volver a intentar.');
         case ResultadoPin.agotado:
           await olvideMiPin();
       }

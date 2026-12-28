@@ -21,7 +21,14 @@ enum ModoCita { nueva, editar, reprogramar }
 /// Crear, editar y reprogramar una cita (AG-18…27, 30…33). Valida con los datos locales
 /// antes de enviar y muestra el choque con sugerencias (AG-23/24).
 class CitaFormPage extends ConsumerStatefulWidget {
-  const CitaFormPage({super.key, required this.modo, this.citaId, this.inicio, this.doctorId, this.fecha, this.pacienteId});
+  const CitaFormPage(
+      {super.key,
+      required this.modo,
+      this.citaId,
+      this.inicio,
+      this.doctorId,
+      this.fecha,
+      this.pacienteId});
   final ModoCita modo;
   final String? citaId;
   final DateTime? inicio; // UTC (espacio libre tocado)
@@ -95,16 +102,26 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
     if (_doctorId == null) return '';
     final ini = d.zona.aUtc(_fecha, minutos);
     final fin = ini.add(Duration(minutes: _duracion));
-    final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
+    final dia0 = d.zona.inicioDelDiaUtc(_fecha),
+        dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
     final citas = d.citasEntre(dia0, dia1);
-    final base = d.entradaEspacios(fecha: _fecha, doctoresIds: [_doctorId!], citas: citas);
-    if (motivosFueraDeHorario(base: base, doctorId: _doctorId!, inicio: ini, fin: fin).isNotEmpty) return 'Fuera de horario';
-    final ocupada = citas.any((c) => c.activa && c.id != widget.citaId && c.doctorId == _doctorId && c.inicio.isBefore(fin) && c.fin.isAfter(ini));
+    final base = d.entradaEspacios(
+        fecha: _fecha, doctoresIds: [_doctorId!], citas: citas);
+    if (motivosFueraDeHorario(
+            base: base, doctorId: _doctorId!, inicio: ini, fin: fin)
+        .isNotEmpty) return 'Fuera de horario';
+    final ocupada = citas.any((c) =>
+        c.activa &&
+        c.id != widget.citaId &&
+        c.doctorId == _doctorId &&
+        c.inicio.isBefore(fin) &&
+        c.fin.isAfter(ini));
     return ocupada ? 'Ocupada' : 'Libre';
   }
 
   Future<void> _elegirHora(DatosAgenda d, Rol rol) async {
-    final r = await hojaInferior<int>(context, titulo: 'Elige la hora', cuerpo: (c) {
+    final r =
+        await hojaInferior<int>(context, titulo: 'Elige la hora', cuerpo: (c) {
       return SizedBox(
         height: MediaQuery.of(c).size.height * 0.6,
         child: ListView.builder(
@@ -116,7 +133,13 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
               minVerticalPadding: 12,
               selected: m == _minutos,
               title: Text(horaDeMinutos(m)),
-              trailing: estado.isEmpty ? null : Text(estado, style: TextStyle(color: estado == 'Libre' ? context.dc.primary : context.dc.warning)),
+              trailing: estado.isEmpty
+                  ? null
+                  : Text(estado,
+                      style: TextStyle(
+                          color: estado == 'Libre'
+                              ? context.dc.primary
+                              : context.dc.warning)),
               onTap: () => Navigator.pop(c, m),
             );
           },
@@ -160,36 +183,69 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
         });
         return;
       }
-      final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
+      final dia0 = d.zona.inicioDelDiaUtc(_fecha),
+          dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
       final citas = d.citasEntre(dia0, dia1);
-      final base = d.entradaEspacios(fecha: _fecha, doctoresIds: [_doctorId!], citas: citas);
-      final fuera = motivosFueraDeHorario(base: base, doctorId: _doctorId!, inicio: ini, fin: fin);
+      final base = d.entradaEspacios(
+          fecha: _fecha, doctoresIds: [_doctorId!], citas: citas);
+      final fuera = motivosFueraDeHorario(
+          base: base, doctorId: _doctorId!, inicio: ini, fin: fin);
       if (fuera.isNotEmpty && (!rol.esGestor || !_deTodosModos)) {
         setState(() {
           _codigoError = 'FUERA_DE_HORARIO';
-          _detalleError = {'motivos': [for (final m in fuera) m.name.toUpperCase()]};
-          _error = textoError('FUERA_DE_HORARIO', esGestor: rol.esGestor, detalle: _detalleError);
+          _detalleError = {
+            'motivos': [for (final m in fuera) m.name.toUpperCase()]
+          };
+          _error = textoError('FUERA_DE_HORARIO',
+              esGestor: rol.esGestor, detalle: _detalleError);
         });
         return;
       }
-      final choques = citas.where((c) => c.activa && c.id != widget.citaId && c.doctorId == _doctorId && c.inicio.isBefore(fin) && c.fin.isAfter(ini)).toList();
+      final choques = citas
+          .where((c) =>
+              c.activa &&
+              c.id != widget.citaId &&
+              c.doctorId == _doctorId &&
+              c.inicio.isBefore(fin) &&
+              c.fin.isAfter(ini))
+          .toList();
       if (choques.isNotEmpty && _sobrecupoMotivo == null) {
         setState(() {
           _codigoError = 'SOLAPE_DOCTOR';
-          _detalleError = {'citas': [{'inicio': choques.first.inicio.toIso8601String(), 'fin': choques.first.fin.toIso8601String()}]};
-          _error = textoError('SOLAPE_DOCTOR', detalle: _detalleError, aLocal: d.zona.local);
+          _detalleError = {
+            'citas': [
+              {
+                'inicio': choques.first.inicio.toIso8601String(),
+                'fin': choques.first.fin.toIso8601String()
+              }
+            ]
+          };
+          _error = textoError('SOLAPE_DOCTOR',
+              detalle: _detalleError, aLocal: d.zona.local);
         });
         return;
       }
     }
     if (_sillonId != null) {
-      final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
-      final libres = sillonesLibres(
-        sillonesActivos: [for (final s in d.sillonesActivos) s.id],
-        citas: [for (final c in d.citasEntre(dia0, dia1)) (sillonId: c.sillonId, inicio: c.inicio, fin: c.fin, activa: c.activa, id: c.id)],
-        inicio: ini, fin: fin, ignorarCitaId: widget.citaId);
+      final dia0 = d.zona.inicioDelDiaUtc(_fecha),
+          dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
+      final libres = sillonesLibres(sillonesActivos: [
+        for (final s in d.sillonesActivos) s.id
+      ], citas: [
+        for (final c in d.citasEntre(dia0, dia1))
+          (
+            sillonId: c.sillonId,
+            inicio: c.inicio,
+            fin: c.fin,
+            activa: c.activa,
+            id: c.id
+          )
+      ], inicio: ini, fin: fin, ignorarCitaId: widget.citaId);
       final original = _original;
-      if (!libres.contains(_sillonId) && !(original != null && original.sillonId == _sillonId && !cambiaHora)) {
+      if (!libres.contains(_sillonId) &&
+          !(original != null &&
+              original.sillonId == _sillonId &&
+              !cambiaHora)) {
         setState(() {
           _codigoError = 'SOLAPE_SILLON';
           _error = textoError('SOLAPE_SILLON');
@@ -204,14 +260,24 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
       switch (widget.modo) {
         case ModoCita.nueva:
           r = await cmd.crearCita(
-            id: cmd.nuevoId(), pacienteId: _pacienteId!, doctorId: _doctorId!, sillonId: _sillonId,
-            inicio: ini, duracionMin: _duracion, motivo: _motivo.text,
-            confirmarFueraDeHorario: _deTodosModos, sobrecupoMotivo: _sobrecupoMotivo, registroTardio: _registroTardio,
+            id: cmd.nuevoId(),
+            pacienteId: _pacienteId!,
+            doctorId: _doctorId!,
+            sillonId: _sillonId,
+            inicio: ini,
+            duracionMin: _duracion,
+            motivo: _motivo.text,
+            confirmarFueraDeHorario: _deTodosModos,
+            sobrecupoMotivo: _sobrecupoMotivo,
+            registroTardio: _registroTardio,
           );
         case ModoCita.editar:
           final o = _original!;
-          if (o.pacienteId == _pacienteId && o.doctorId == _doctorId && o.sillonId == _sillonId &&
-              o.duracionMin == _duracion && (o.motivo ?? '') == _motivo.text.trim()) {
+          if (o.pacienteId == _pacienteId &&
+              o.doctorId == _doctorId &&
+              o.sillonId == _sillonId &&
+              o.duracionMin == _duracion &&
+              (o.motivo ?? '') == _motivo.text.trim()) {
             setState(() {
               _guardando = false;
               _error = 'No hay cambios para guardar.';
@@ -224,16 +290,21 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
             doctorId: o.doctorId != _doctorId ? _doctorId : null,
             sillonId: o.sillonId != _sillonId ? _sillonId : null,
             quitarSillon: o.sillonId != null && _sillonId == null,
-            motivo: (o.motivo ?? '') != _motivo.text.trim() ? _motivo.text : null,
+            motivo:
+                (o.motivo ?? '') != _motivo.text.trim() ? _motivo.text : null,
             duracionMin: o.duracionMin != _duracion ? _duracion : null,
             sobrecupoMotivo: _sobrecupoMotivo,
           );
         case ModoCita.reprogramar:
           r = await cmd.reprogramarCita(
-            _original!.id, inicio: ini, duracionMin: _duracion != _original!.duracionMin ? _duracion : null,
+            _original!.id,
+            inicio: ini,
+            duracionMin: _duracion != _original!.duracionMin ? _duracion : null,
             doctorId: _doctorId != _original!.doctorId ? _doctorId : null,
             sillonId: _sillonId != _original!.sillonId ? _sillonId : null,
-            cuentaComoCancelacion: _cuentaComoCancelacion, confirmarFueraDeHorario: _deTodosModos, sobrecupoMotivo: _sobrecupoMotivo,
+            cuentaComoCancelacion: _cuentaComoCancelacion,
+            confirmarFueraDeHorario: _deTodosModos,
+            sobrecupoMotivo: _sobrecupoMotivo,
           );
       }
       if (!mounted) return;
@@ -242,14 +313,21 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
           _guardando = false;
           _codigoError = r.codigo;
           _detalleError = r.resultadoOp?.detalle;
-          _error = textoError(r.codigo, esGestor: rol.esGestor, detalle: r.resultadoOp?.detalle, aLocal: d.zona.local);
+          _error = textoError(r.codigo,
+              esGestor: rol.esGestor,
+              detalle: r.resultadoOp?.detalle,
+              aLocal: d.zona.local);
         });
         return;
       }
       final local = r.estado == EstadoComando.guardadaLocal;
       final msg = local
           ? 'Guardado en este teléfono. Se enviará cuando haya conexión.'
-          : widget.modo == ModoCita.reprogramar ? 'Cita reprogramada.' : widget.modo == ModoCita.editar ? 'Cambios guardados.' : 'Cita guardada.';
+          : widget.modo == ModoCita.reprogramar
+              ? 'Cita reprogramada.'
+              : widget.modo == ModoCita.editar
+                  ? 'Cambios guardados.'
+                  : 'Cita guardada.';
       avisar(context, msg);
       if (widget.modo == ModoCita.reprogramar) {
         context.pushReplacement('/agenda/citas/${_original!.id}/avisar');
@@ -270,15 +348,27 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
     final rol = ref.watch(rolActualProvider) ?? Rol.asistente;
     final ahora = ref.watch(relojProvider)().toUtc();
     if (!_iniciado) _iniciar(d, ahora);
-    final titulo = switch (widget.modo) { ModoCita.nueva => 'Nueva cita', ModoCita.editar => 'Editar cita', ModoCita.reprogramar => 'Reprogramar cita' };
+    final titulo = switch (widget.modo) {
+      ModoCita.nueva => 'Nueva cita',
+      ModoCita.editar => 'Editar cita',
+      ModoCita.reprogramar => 'Reprogramar cita'
+    };
     if (widget.citaId != null && _original == null) {
-      return Scaffold(appBar: AppBar(title: Text(titulo)), body: const Center(child: Text('No encontramos esta cita.')));
+      return Scaffold(
+          appBar: AppBar(title: Text(titulo)),
+          body: const Center(child: Text('No encontramos esta cita.')));
     }
     final paciente = _pacienteId == null ? null : d.paciente(_pacienteId!);
     final doctores = d.doctores;
-    final cargosPaciente = paciente == null ? <Cargo>[] : d.cargosDePaciente(paciente.id);
-    final pendientesCobro = cargosPaciente.where((c) => c.tipo == 'CANCELACION' && c.estado == 'PENDIENTE').toList();
-    final pideAnticipo = widget.modo == ModoCita.nueva && paciente != null && requiereAnticipo(pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
+    final cargosPaciente =
+        paciente == null ? <Cargo>[] : d.cargosDePaciente(paciente.id);
+    final pendientesCobro = cargosPaciente
+        .where((c) => c.tipo == 'CANCELACION' && c.estado == 'PENDIENTE')
+        .toList();
+    final pideAnticipo = widget.modo == ModoCita.nueva &&
+        paciente != null &&
+        requiereAnticipo(
+            pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
     final ini = _minutos == null ? null : _inicioUtc(d);
     final fin = ini?.add(Duration(minutes: _duracion));
     final pasada = ini != null && ini.isBefore(ahora);
@@ -291,21 +381,36 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
             child: ListView(padding: const EdgeInsets.all(16), children: [
               if (widget.modo == ModoCita.reprogramar && _original != null)
                 TarjetaSeccion(titulo: 'Ahora', children: [
-                  Text('${diaConFecha(d.zona.local(_original!.inicio))}, ${rangoCita(d.zona, _original!)} con ${d.nombreDoctor(_original!.doctorId)}'),
+                  Text(
+                      '${diaConFecha(d.zona.local(_original!.inicio))}, ${rangoCita(d.zona, _original!)} con ${d.nombreDoctor(_original!.doctorId)}'),
                 ]),
               _CampoBoton(
                 etiqueta: 'Paciente (obligatorio)',
                 valor: paciente?.nombreCompleto ?? 'Elegir paciente',
                 icono: Icons.person_search,
                 // Reprogramar y editar una SOLICITADA no cambian de paciente (el servidor responde 409 TRANSICION_INVALIDA).
-                onTap: widget.modo == ModoCita.reprogramar || (widget.modo == ModoCita.editar && _original?.esSolicitada == true) ? null : _elegirPaciente,
+                onTap: widget.modo == ModoCita.reprogramar ||
+                        (widget.modo == ModoCita.editar &&
+                            _original?.esSolicitada == true)
+                    ? null
+                    : _elegirPaciente,
               ),
-              if (paciente?.esNuevo == true) const Padding(padding: EdgeInsets.only(top: 4), child: Align(alignment: Alignment.centerLeft, child: ChipAgenda('Paciente nuevo', Icons.fiber_new))),
+              if (paciente?.esNuevo == true)
+                const Padding(
+                    padding: EdgeInsets.only(top: 4),
+                    child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: ChipAgenda('Paciente nuevo', Icons.fiber_new))),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: doctores.any((x) => x.id == _doctorId) ? _doctorId : null,
-                decoration: const InputDecoration(labelText: 'Doctor (obligatorio)'),
-                items: [for (final x in doctores) DropdownMenuItem(value: x.id, child: Text(x.nombre))],
+                value:
+                    doctores.any((x) => x.id == _doctorId) ? _doctorId : null,
+                decoration:
+                    const InputDecoration(labelText: 'Doctor (obligatorio)'),
+                items: [
+                  for (final x in doctores)
+                    DropdownMenuItem(value: x.id, child: Text(x.nombre))
+                ],
                 onChanged: (v) => setState(() => _doctorId = v),
               ),
               const SizedBox(height: 12),
@@ -314,7 +419,8 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                   etiqueta: 'Fecha y hora',
                   valor: '${diaConFecha(_fecha)} · ${horaDeMinutos(_minutos!)}',
                   icono: Icons.event,
-                  onTap: () => context.pushReplacement('/agenda/citas/${_original!.id}/reprogramar'),
+                  onTap: () => context.pushReplacement(
+                      '/agenda/citas/${_original!.id}/reprogramar'),
                   sufijo: 'Cambiar fecha u hora',
                 )
               else ...[
@@ -327,17 +433,24 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                     final r = await showDatePicker(
                       context: context,
                       initialDate: _fecha,
-                      firstDate: rol.esGestor ? DateTime(2020) : DateTime(hoy.year, hoy.month, hoy.day),
+                      firstDate: rol.esGestor
+                          ? DateTime(2020)
+                          : DateTime(hoy.year, hoy.month, hoy.day),
                       lastDate: DateTime(2035),
                       locale: const Locale('es', 'GT'),
                     );
-                    if (r != null) setState(() => _fecha = DateTime.utc(r.year, r.month, r.day));
+                    if (r != null) {
+                      setState(
+                          () => _fecha = DateTime.utc(r.year, r.month, r.day));
+                    }
                   },
                 ),
                 const SizedBox(height: 12),
                 _CampoBoton(
                   etiqueta: 'Hora de inicio (obligatorio)',
-                  valor: _minutos == null ? 'Elegir hora' : horaDeMinutos(_minutos!),
+                  valor: _minutos == null
+                      ? 'Elegir hora'
+                      : horaDeMinutos(_minutos!),
                   icono: Icons.schedule,
                   onTap: () => _elegirHora(d, rol),
                 ),
@@ -345,19 +458,33 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
               const SizedBox(height: 12),
               DropdownButtonFormField<int>(
                 value: _duracion,
-                decoration: InputDecoration(labelText: 'Duración', helperText: fin == null ? null : 'Termina a las ${hora12(d.zona.local(fin))}'),
-                items: [for (var m = 15; m <= 240; m += 15) DropdownMenuItem(value: m, child: Text(duracion(m)))],
+                decoration: InputDecoration(
+                    labelText: 'Duración',
+                    helperText: fin == null
+                        ? null
+                        : 'Termina a las ${hora12(d.zona.local(fin))}'),
+                items: [
+                  for (var m = 15; m <= 240; m += 15)
+                    DropdownMenuItem(value: m, child: Text(duracion(m)))
+                ],
                 onChanged: (v) => setState(() => _duracion = v ?? 30),
               ),
               if (d.sillonesActivos.isNotEmpty || _sillonId != null) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String?>(
                   value: _sillonId,
-                  decoration: const InputDecoration(labelText: 'Sillón (opcional)'),
+                  decoration:
+                      const InputDecoration(labelText: 'Sillón (opcional)'),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Sin sillón')),
+                    const DropdownMenuItem(
+                        value: null, child: Text('Sin sillón')),
                     for (final s in d.sillones)
-                      if (s.activo || s.id == _sillonId) DropdownMenuItem(value: s.id, child: Text(s.activo ? s.nombre : '${s.nombre} (desactivado)')),
+                      if (s.activo || s.id == _sillonId)
+                        DropdownMenuItem(
+                            value: s.id,
+                            child: Text(s.activo
+                                ? s.nombre
+                                : '${s.nombre} (desactivado)')),
                   ],
                   onChanged: (v) => setState(() => _sillonId = v),
                 ),
@@ -370,7 +497,8 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Motivo (opcional)',
-                    helperText: 'Algo corto, como «Limpieza» o «Revisión». No escribas datos de salud.',
+                    helperText:
+                        'Algo corto, como «Limpieza» o «Revisión». No escribas datos de salud.',
                   ),
                 ),
               ],
@@ -378,24 +506,28 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('El paciente canceló y quiere otra fecha'),
-                  subtitle: Text('Si lo activas, se cobra ${quetzales(d.clinica.montoCancelacion)} como si hubiera cancelado.'),
+                  subtitle: Text(
+                      'Si lo activas, se cobra ${quetzales(d.clinica.montoCancelacion)} como si hubiera cancelado.'),
                   value: _cuentaComoCancelacion,
                   onChanged: (v) => setState(() => _cuentaComoCancelacion = v),
                 ),
                 if (_original?.estado == 'CONFIRMADA')
-                  const BannerMensaje('La cita volverá a quedar como «Agendada». Habrá que confirmarla otra vez.'),
+                  const BannerMensaje(
+                      'La cita volverá a quedar como «Agendada». Habrá que confirmarla otra vez.'),
               ],
               if (rol.esGestor && widget.modo == ModoCita.nueva && pasada)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Registrar como cita ya atendida'),
-                  subtitle: const Text('Úsalo para anotar una cita que ya ocurrió.'),
+                  subtitle:
+                      const Text('Úsalo para anotar una cita que ya ocurrió.'),
                   value: _registroTardio,
                   onChanged: (v) => setState(() => _registroTardio = v),
                 ),
               const SizedBox(height: 8),
               if (pideAnticipo)
-                BannerMensaje('Paciente nuevo. Se pedirá un anticipo de ${quetzales(d.clinica.montoAnticipo)} antes de la cita. No se devuelve si cancela o no asiste.'),
+                BannerMensaje(
+                    'Paciente nuevo. Se pedirá un anticipo de ${quetzales(d.clinica.montoAnticipo)} antes de la cita. No se devuelve si cancela o no asiste.'),
               if (pendientesCobro.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -406,7 +538,9 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 8),
-                Semantics(liveRegion: true, child: BannerMensaje(_error!, tipo: TipoBanner.error)),
+                Semantics(
+                    liveRegion: true,
+                    child: BannerMensaje(_error!, tipo: TipoBanner.error)),
                 ..._salidas(d, rol, ahora),
               ],
             ]),
@@ -414,9 +548,16 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+              style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48)),
               onPressed: _guardando ? null : () => _guardar(d, rol, ahora),
-              child: Text(_guardando ? 'Guardando…' : switch (widget.modo) { ModoCita.nueva => 'Guardar cita', ModoCita.editar => 'Guardar cambios', ModoCita.reprogramar => 'Reprogramar' }),
+              child: Text(_guardando
+                  ? 'Guardando…'
+                  : switch (widget.modo) {
+                      ModoCita.nueva => 'Guardar cita',
+                      ModoCita.editar => 'Guardar cambios',
+                      ModoCita.reprogramar => 'Reprogramar'
+                    }),
             ),
           ),
         ]),
@@ -428,17 +569,33 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
   List<Widget> _salidas(DatosAgenda d, Rol rol, DateTime ahora) {
     final w = <Widget>[];
     if (_codigoError == 'SOLAPE_DOCTOR' && _doctorId != null) {
-      final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
-      final base = d.entradaEspacios(fecha: _fecha, doctoresIds: [_doctorId!], citas: d.citasEntre(dia0, dia1.add(const Duration(days: 15))), ahora: ahora);
-      final s = sugerencias(base: base, doctorId: _doctorId!, desde: _fecha, duracionMin: _duracion, instante: _minutos == null ? null : _inicioUtc(d));
+      final dia0 = d.zona.inicioDelDiaUtc(_fecha),
+          dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
+      final base = d.entradaEspacios(
+          fecha: _fecha,
+          doctoresIds: [_doctorId!],
+          citas: d.citasEntre(dia0, dia1.add(const Duration(days: 15))),
+          ahora: ahora);
+      final s = sugerencias(
+          base: base,
+          doctorId: _doctorId!,
+          desde: _fecha,
+          duracionMin: _duracion,
+          instante: _minutos == null ? null : _inicioUtc(d));
       if (s.isEmpty) {
-        w.add(const Padding(padding: EdgeInsets.only(top: 8), child: Text('No encontramos espacios libres en los próximos 14 días. Prueba con otro doctor.')));
+        w.add(const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+                'No encontramos espacios libres en los próximos 14 días. Prueba con otro doctor.')));
       } else {
-        w.add(const Padding(padding: EdgeInsets.only(top: 8), child: Text('Espacios libres cercanos')));
+        w.add(const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Espacios libres cercanos')));
         w.add(Wrap(spacing: 8, children: [
           for (final t in s)
             ActionChip(
-              label: Text('${diaLista(d.zona.local(t.inicio))} ${hora12(d.zona.local(t.inicio))}'),
+              label: Text(
+                  '${diaLista(d.zona.local(t.inicio))} ${hora12(d.zona.local(t.inicio))}'),
               onPressed: () => setState(() {
                 final l = d.zona.local(t.inicio);
                 _fecha = DateTime.utc(l.year, l.month, l.day);
@@ -450,21 +607,51 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
         ]));
       }
       if (rol.esGestor) {
-        w.add(TextButton(onPressed: _pedirSobrecupo, child: const Text('Agendar como sobrecupo')));
+        w.add(TextButton(
+            onPressed: _pedirSobrecupo,
+            child: const Text('Agendar como sobrecupo')));
       }
     }
     if (_codigoError == 'SOLAPE_SILLON' && _minutos != null) {
       final ini = _inicioUtc(d);
-      final dia0 = d.zona.inicioDelDiaUtc(_fecha), dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
+      final dia0 = d.zona.inicioDelDiaUtc(_fecha),
+          dia1 = d.zona.inicioDelDiaUtc(_fecha.add(const Duration(days: 1)));
       final libres = sillonesLibres(
-        sillonesActivos: [for (final s in d.sillonesActivos) s.id],
-        citas: [for (final c in d.citasEntre(dia0, dia1)) (sillonId: c.sillonId, inicio: c.inicio, fin: c.fin, activa: c.activa, id: c.id)],
-        inicio: ini, fin: ini.add(Duration(minutes: _duracion)), ignorarCitaId: widget.citaId);
-      w.add(const Padding(padding: EdgeInsets.only(top: 8), child: Text('Sillones libres a esta hora')));
+          sillonesActivos: [
+            for (final s in d.sillonesActivos) s.id
+          ],
+          citas: [
+            for (final c in d.citasEntre(dia0, dia1))
+              (
+                sillonId: c.sillonId,
+                inicio: c.inicio,
+                fin: c.fin,
+                activa: c.activa,
+                id: c.id
+              )
+          ],
+          inicio: ini,
+          fin: ini.add(Duration(minutes: _duracion)),
+          ignorarCitaId: widget.citaId);
+      w.add(const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text('Sillones libres a esta hora')));
       w.add(Wrap(spacing: 8, children: [
         for (final id in libres)
-          ActionChip(label: Text(d.sillon(id)?.nombre ?? 'Sillón'), onPressed: () => setState(() { _sillonId = id; _error = null; _codigoError = null; })),
-        ActionChip(label: const Text('Dejar sin sillón'), onPressed: () => setState(() { _sillonId = null; _error = null; _codigoError = null; })),
+          ActionChip(
+              label: Text(d.sillon(id)?.nombre ?? 'Sillón'),
+              onPressed: () => setState(() {
+                    _sillonId = id;
+                    _error = null;
+                    _codigoError = null;
+                  })),
+        ActionChip(
+            label: const Text('Dejar sin sillón'),
+            onPressed: () => setState(() {
+                  _sillonId = null;
+                  _error = null;
+                  _codigoError = null;
+                })),
       ]));
     }
     if (_codigoError == 'FUERA_DE_HORARIO' && rol.esGestor) {
@@ -472,7 +659,13 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
         contentPadding: EdgeInsets.zero,
         title: const Text('Agendar de todos modos'),
         value: _deTodosModos,
-        onChanged: (v) => setState(() { _deTodosModos = v; if (v) { _error = null; _codigoError = null; } }),
+        onChanged: (v) => setState(() {
+          _deTodosModos = v;
+          if (v) {
+            _error = null;
+            _codigoError = null;
+          }
+        }),
       ));
     }
     return w;
@@ -484,20 +677,43 @@ class _CitaFormPageState extends ConsumerState<CitaFormPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Agendar como sobrecupo'),
-        content: TextField(controller: c, maxLength: 200, decoration: const InputDecoration(labelText: 'Motivo del sobrecupo', helperText: 'Para saber luego por qué hay dos citas a la vez.')),
+        content: TextField(
+            controller: c,
+            maxLength: 200,
+            decoration: const InputDecoration(
+                labelText: 'Motivo del sobrecupo',
+                helperText:
+                    'Para saber luego por qué hay dos citas a la vez.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 48)), onPressed: () => Navigator.pop(ctx, c.text.trim().isEmpty ? null : c.text.trim()), child: const Text('Agendar sobrecupo')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar')),
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+              onPressed: () => Navigator.pop(
+                  ctx, c.text.trim().isEmpty ? null : c.text.trim()),
+              child: const Text('Agendar sobrecupo')),
         ],
       ),
     );
     c.dispose();
-    if (motivo != null) setState(() { _sobrecupoMotivo = motivo; _error = null; _codigoError = null; });
+    if (motivo != null) {
+      setState(() {
+        _sobrecupoMotivo = motivo;
+        _error = null;
+        _codigoError = null;
+      });
+    }
   }
 }
 
 class _CampoBoton extends StatelessWidget {
-  const _CampoBoton({required this.etiqueta, required this.valor, required this.icono, required this.onTap, this.sufijo});
+  const _CampoBoton(
+      {required this.etiqueta,
+      required this.valor,
+      required this.icono,
+      required this.onTap,
+      this.sufijo});
   final String etiqueta;
   final String valor;
   final IconData icono;
@@ -512,7 +728,9 @@ class _CampoBoton extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: InputDecorator(
-            decoration: InputDecoration(labelText: etiqueta, suffixIcon: onTap == null ? null : Icon(icono)),
+            decoration: InputDecoration(
+                labelText: etiqueta,
+                suffixIcon: onTap == null ? null : Icon(icono)),
             child: Text(valor, style: const TextStyle(fontSize: 16)),
           ),
         ),

@@ -27,7 +27,8 @@ class AvisarPage extends ConsumerStatefulWidget {
   ConsumerState<AvisarPage> createState() => _AvisarPageState();
 }
 
-class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObserver {
+class _AvisarPageState extends ConsumerState<AvisarPage>
+    with WidgetsBindingObserver {
   String? _medioEnCurso; // WHATSAPP | LLAMADA mientras se está en la otra app
   bool _preguntando = false;
 
@@ -46,7 +47,9 @@ class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObse
   /// Al volver a la app se pregunta "¿Ya avisaste?" (sí → NOTIFICADO; no → sigue PENDIENTE).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _medioEnCurso != null && !_preguntando) {
+    if (state == AppLifecycleState.resumed &&
+        _medioEnCurso != null &&
+        !_preguntando) {
       unawaited(_preguntar());
     }
   }
@@ -65,15 +68,25 @@ class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObse
       builder: (c) => AlertDialog(
         title: Text('¿Ya avisaste a ${p?.nombres ?? 'el paciente'}?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Todavía no')),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 48)), onPressed: () => Navigator.pop(c, true), child: const Text('Sí, ya avisé')),
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Todavía no')),
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Sí, ya avisé')),
         ],
       ),
     );
     _preguntando = false;
     if (!mounted) return;
     if (si == true) {
-      await ejecutarYAvisar(context, ref, () => ref.read(comandosProvider).avisarCita(widget.citaId, medio: medio, sinConsentimientoWhatsapp: sin), exito: 'Aviso registrado.');
+      await ejecutarYAvisar(
+          context,
+          ref,
+          () => ref.read(comandosProvider).avisarCita(widget.citaId,
+              medio: medio, sinConsentimientoWhatsapp: sin),
+          exito: 'Aviso registrado.');
       if (mounted) context.pop();
     } else {
       avisar(context, 'Quedó pendiente. Lo verás en las alertas.');
@@ -100,10 +113,19 @@ class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObse
     final cita = d.cita(widget.citaId);
     final p = cita == null ? null : d.paciente(cita.pacienteId);
     if (cita == null || p == null) {
-      return Scaffold(appBar: AppBar(title: const Text('Avisar al paciente')), body: const Center(child: Text('No encontramos esta cita.')));
+      return Scaffold(
+          appBar: AppBar(title: const Text('Avisar al paciente')),
+          body: const Center(child: Text('No encontramos esta cita.')));
     }
-    final cobro = d.cargosDeCita(cita.id).where((c) => c.tipo == 'CANCELACION' && c.estado == 'PENDIENTE').firstOrNull;
-    final msg = mensajeAviso(cita: cita, clinica: d.clinica, zona: d.zona, cobroCentavos: cobro?.monto);
+    final cobro = d
+        .cargosDeCita(cita.id)
+        .where((c) => c.tipo == 'CANCELACION' && c.estado == 'PENDIENTE')
+        .firstOrNull;
+    final msg = mensajeAviso(
+        cita: cita,
+        clinica: d.clinica,
+        zona: d.zona,
+        cobroCentavos: cobro?.monto);
     final tel = p.telefono;
     return Scaffold(
       appBar: AppBar(title: const Text('Avisar al paciente')),
@@ -113,27 +135,38 @@ class _AvisarPageState extends ConsumerState<AvisarPage> with WidgetsBindingObse
         const Text('Mandamos el mensaje por WhatsApp o lo llamas. Tú decides.'),
         const SizedBox(height: 12),
         if (p.aceptaWhatsapp != true && p.aceptaWhatsapp == false)
-          BannerMensaje('${p.nombres} no aceptó mensajes por WhatsApp. Es mejor llamarle.', tipo: TipoBanner.aviso),
+          BannerMensaje(
+              '${p.nombres} no aceptó mensajes por WhatsApp. Es mejor llamarle.',
+              tipo: TipoBanner.aviso),
         const SizedBox(height: 12),
         Semantics(
           container: true,
           label: 'Mensaje que se enviará',
-          child: Card(color: context.dc.surface, child: Padding(padding: const EdgeInsets.all(16), child: SelectableText(msg))),
+          child: Card(
+              color: context.dc.surface,
+              child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: SelectableText(msg))),
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
           icon: const Icon(Icons.chat),
           label: const Text('Enviar por WhatsApp'),
-          onPressed: () => _abrir(enlaceWhatsapp(tel, msg), 'WHATSAPP', 'No se pudo abrir WhatsApp. Instálalo o llama al paciente.'),
+          onPressed: () => _abrir(enlaceWhatsapp(tel, msg), 'WHATSAPP',
+              'No se pudo abrir WhatsApp. Instálalo o llama al paciente.'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          style:
+              OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
           icon: const Icon(Icons.call),
           label: const Text('Llamar'),
-          onPressed: () => _abrir(enlaceLlamada(tel), 'LLAMADA', 'No se pudo abrir el teléfono. Marca el número a mano: ${telefonoCompleto(tel)}.'),
+          onPressed: () => _abrir(enlaceLlamada(tel), 'LLAMADA',
+              'No se pudo abrir el teléfono. Marca el número a mano: ${telefonoCompleto(tel)}.'),
         ),
-        TextButton(onPressed: () => context.pop(), child: const Text('Avisar después')),
+        TextButton(
+            onPressed: () => context.pop(),
+            child: const Text('Avisar después')),
       ]),
     );
   }

@@ -52,20 +52,25 @@ class PinStore {
 
   /// Secuencias triviales no se aceptan: 000000, 123456, 654321, 121212…
   static String? validar(String pin) {
-    if (!RegExp(r'^\d{6}$').hasMatch(pin)) return 'El PIN debe tener 6 números.';
+    if (!RegExp(r'^\d{6}$').hasMatch(pin)) {
+      return 'El PIN debe tener 6 números.';
+    }
     final d = pin.codeUnits.map((c) => c - 48).toList();
     final iguales = d.every((x) => x == d.first);
     final sube = List.generate(5, (i) => d[i + 1] - d[i]).every((x) => x == 1);
     final baja = List.generate(5, (i) => d[i + 1] - d[i]).every((x) => x == -1);
     final pares = pin.substring(0, 2) * 3 == pin;
-    if (iguales || sube || baja || pares) return 'Elige un PIN menos obvio, sin números repetidos ni en fila.';
+    if (iguales || sube || baja || pares) {
+      return 'Elige un PIN menos obvio, sin números repetidos ni en fila.';
+    }
     return null;
   }
 
   Future<void> guardar(String pin) async {
     final error = validar(pin);
     if (error != null) throw ArgumentError(error);
-    final sal = Uint8List.fromList(List<int>.generate(16, (_) => _random.nextInt(256)));
+    final sal =
+        Uint8List.fromList(List<int>.generate(16, (_) => _random.nextInt(256)));
     final hash = await _derivar(pin, sal, iteraciones);
     await _almacen.write(_kPin, base64.encode([...sal, ...hash]));
     await _almacen.write(_kIter, '$iteraciones');
@@ -74,33 +79,43 @@ class PinStore {
 
   Future<IntentoPin> verificar(String pin) async {
     final fallos = int.tryParse(await _almacen.read(_kFallos) ?? '') ?? 0;
-    if (fallos >= maxFallos) return IntentoPin(ResultadoPin.agotado, fallos: fallos);
+    if (fallos >= maxFallos) {
+      return IntentoPin(ResultadoPin.agotado, fallos: fallos);
+    }
     final hasta = DateTime.tryParse(await _almacen.read(_kHasta) ?? '');
     final desde = DateTime.tryParse(await _almacen.read(_kDesde) ?? '');
     // Si el reloj de pared retrocedió desde que se fijó la espera, no es confiable: se ignora la
     // espera (no puede dejar a la persona esperando días); el tope de 10 fallos sigue vigente.
     final relojRetrocedio = desde != null && _ahora().isBefore(desde);
     if (hasta != null && !relojRetrocedio && _ahora().isBefore(hasta)) {
-      return IntentoPin(ResultadoPin.esperando, fallos: fallos, esperaHasta: hasta);
+      return IntentoPin(ResultadoPin.esperando,
+          fallos: fallos, esperaHasta: hasta);
     }
     final guardado = await _almacen.read(_kPin);
-    if (guardado == null) return IntentoPin(ResultadoPin.agotado, fallos: fallos);
+    if (guardado == null) {
+      return IntentoPin(ResultadoPin.agotado, fallos: fallos);
+    }
     final bytes = base64.decode(guardado);
     final iter = int.tryParse(await _almacen.read(_kIter) ?? '') ?? iteraciones;
-    final calculado = await _derivar(pin, Uint8List.fromList(bytes.sublist(0, 16)), iter);
+    final calculado =
+        await _derivar(pin, Uint8List.fromList(bytes.sublist(0, 16)), iter);
     if (_igualesEnTiempoConstante(calculado, bytes.sublist(16))) {
       await _reiniciarFallos();
       return const IntentoPin(ResultadoPin.correcto);
     }
     final nuevos = fallos + 1;
     await _almacen.write(_kFallos, '$nuevos');
-    if (nuevos >= maxFallos) return IntentoPin(ResultadoPin.agotado, fallos: nuevos);
+    if (nuevos >= maxFallos) {
+      return IntentoPin(ResultadoPin.agotado, fallos: nuevos);
+    }
     if (nuevos > _fallosSinEspera) {
-      final espera = Duration(seconds: _esperaBase * (1 << (nuevos - _fallosSinEspera - 1)));
+      final espera = Duration(
+          seconds: _esperaBase * (1 << (nuevos - _fallosSinEspera - 1)));
       final h = _ahora().add(espera);
       await _almacen.write(_kHasta, h.toUtc().toIso8601String());
       await _almacen.write(_kDesde, _ahora().toUtc().toIso8601String());
-      return IntentoPin(ResultadoPin.incorrecto, fallos: nuevos, esperaHasta: h);
+      return IntentoPin(ResultadoPin.incorrecto,
+          fallos: nuevos, esperaHasta: h);
     }
     return IntentoPin(ResultadoPin.incorrecto, fallos: nuevos);
   }
@@ -111,7 +126,8 @@ class PinStore {
     await _almacen.delete(_kDesde);
   }
 
-  Future<bool> biometriaActivada() async => (await _almacen.read(_kBiometria)) == '1';
+  Future<bool> biometriaActivada() async =>
+      (await _almacen.read(_kBiometria)) == '1';
 
   Future<void> activarBiometria(bool activa) =>
       activa ? _almacen.write(_kBiometria, '1') : _almacen.delete(_kBiometria);
@@ -139,6 +155,7 @@ class PinStore {
 }
 
 Uint8List _pbkdf2(String pin, Uint8List sal, int iter) {
-  final kdf = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))..init(Pbkdf2Parameters(sal, iter, 32));
+  final kdf = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
+    ..init(Pbkdf2Parameters(sal, iter, 32));
   return kdf.process(Uint8List.fromList(utf8.encode(pin)));
 }

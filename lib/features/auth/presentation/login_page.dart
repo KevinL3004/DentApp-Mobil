@@ -56,10 +56,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       _error = null;
     });
     try {
-      await ref.read(mfaFlowProvider.notifier).iniciarSesion(_correo.text, _password.text);
+      await ref
+          .read(mfaFlowProvider.notifier)
+          .iniciarSesion(_correo.text, _password.text);
       if (!mounted) return;
       final paso = ref.read(mfaFlowProvider).paso;
-      context.go(paso == PasoMfa.configurar ? '/mfa/configurar' : '/mfa/verificar');
+      context.go(
+          paso == PasoMfa.configurar ? '/mfa/configurar' : '/mfa/verificar');
     } on ApiFallo catch (f) {
       if (!mounted) return;
       final texto = f.tipo == FalloTipo.credencialesInvalidas
@@ -83,8 +86,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         const SizedBox(height: 16),
         const Titulo('Iniciar sesión'),
         const SizedBox(height: 16),
-        if (aviso != null) ...[BannerMensaje(Textos.avisoLogin(aviso)), const SizedBox(height: 16)],
-        if (_error != null) ...[BannerMensaje(_error!, tipo: TipoBanner.error), const SizedBox(height: 16)],
+        if (aviso != null) ...[
+          BannerMensaje(Textos.avisoLogin(aviso)),
+          const SizedBox(height: 16)
+        ],
+        if (_error != null) ...[
+          BannerMensaje(_error!, tipo: TipoBanner.error),
+          const SizedBox(height: 16)
+        ],
         AutofillGroup(
           child: Form(
             key: _form,
@@ -119,7 +128,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
         ),
         const SizedBox(height: 16),
-        BotonEnvio(texto: 'Iniciar sesión', textoEnviando: 'Entrando…', enviando: _enviando, onPressed: _enviar),
+        BotonEnvio(
+            texto: 'Iniciar sesión',
+            textoEnviando: 'Entrando…',
+            enviando: _enviando,
+            onPressed: _enviar),
         const SizedBox(height: 16),
         const Text(
           '¿No puedes entrar? Habla con el doctor o la encargada de tu clínica.',

@@ -4,7 +4,8 @@ import '../auth/auth_providers.dart';
 import 'biometria.dart';
 import 'pin_store.dart';
 
-final pinStoreProvider = Provider<PinStore>((ref) => PinStore(ref.watch(almacenSeguroProvider)));
+final pinStoreProvider =
+    Provider<PinStore>((ref) => PinStore(ref.watch(almacenSeguroProvider)));
 
 final biometriaProvider = Provider<Biometria>((_) => BiometriaLocalAuth());
 

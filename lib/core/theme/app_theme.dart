@@ -11,7 +11,8 @@ abstract final class AppTheme {
   static ThemeData dark() => _construir(DentappColors.dark, Brightness.dark);
 
   static ThemeData _construir(DentappColors c, Brightness brillo) {
-    final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radio));
+    final forma =
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radio));
     final scheme = ColorScheme(
       brightness: brillo,
       primary: c.primary,
@@ -74,7 +75,9 @@ abstract final class AppTheme {
           textStyle: textoBoton,
         ).copyWith(
           side: WidgetStateProperty.resolveWith(
-            (s) => BorderSide(color: s.contains(WidgetState.disabled) ? c.divider : c.primary),
+            (s) => BorderSide(
+                color:
+                    s.contains(WidgetState.disabled) ? c.divider : c.primary),
           ),
         ),
       ),
@@ -102,16 +105,28 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(_radio), side: BorderSide(color: c.divider)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            side: BorderSide(color: c.divider)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: c.surface,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(_radio), borderSide: BorderSide(color: c.border)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(_radio), borderSide: BorderSide(color: c.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(_radio), borderSide: BorderSide(color: c.focus, width: 2)),
-        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(_radio), borderSide: BorderSide(color: c.error)),
-        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(_radio), borderSide: BorderSide(color: c.error, width: 2)),
+        border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            borderSide: BorderSide(color: c.border)),
+        enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            borderSide: BorderSide(color: c.border)),
+        focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            borderSide: BorderSide(color: c.focus, width: 2)),
+        errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            borderSide: BorderSide(color: c.error)),
+        focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(_radio),
+            borderSide: BorderSide(color: c.error, width: 2)),
         helperStyle: TextStyle(color: c.textMuted),
         labelStyle: TextStyle(color: c.textMuted),
       ),
@@ -132,9 +147,11 @@ abstract final class AppTheme {
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
         modalBackgroundColor: c.surface,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(_radio))),
+        shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(_radio))),
       ),
-      popupMenuTheme: PopupMenuThemeData(color: c.surface, surfaceTintColor: Colors.transparent, shape: forma),
+      popupMenuTheme: PopupMenuThemeData(
+          color: c.surface, surfaceTintColor: Colors.transparent, shape: forma),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: c.surfaceAlt,
         contentTextStyle: TextStyle(color: c.text, fontSize: 14),
@@ -142,30 +159,40 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         shape: forma,
       ),
-      listTileTheme: ListTileThemeData(iconColor: c.textMuted, textColor: c.text),
+      listTileTheme:
+          ListTileThemeData(iconColor: c.textMuted, textColor: c.text),
       iconTheme: IconThemeData(color: c.textMuted),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: c.surface,
         surfaceTintColor: Colors.transparent,
         indicatorColor: c.surfaceAlt,
         iconTheme: WidgetStateProperty.resolveWith(
-          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.primary : c.textMuted),
+          (s) => IconThemeData(
+              color:
+                  s.contains(WidgetState.selected) ? c.primary : c.textMuted),
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
-          (s) => TextStyle(fontSize: 12, color: s.contains(WidgetState.selected) ? c.primary : c.textMuted),
+          (s) => TextStyle(
+              fontSize: 12,
+              color:
+                  s.contains(WidgetState.selected) ? c.primary : c.textMuted),
         ),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),
       radioTheme: RadioThemeData(fillColor: WidgetStatePropertyAll(c.primary)),
       checkboxTheme: CheckboxThemeData(
         side: BorderSide(color: c.border, width: 2),
-        fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : null),
+        fillColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.primary : null),
         checkColor: WidgetStatePropertyAll(c.onPrimary),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onPrimary : c.border),
-        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.surface),
-        trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.border),
+        thumbColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.onPrimary : c.border),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.primary : c.surface),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? c.primary : c.border),
       ),
     );
   }

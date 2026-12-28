@@ -8,7 +8,11 @@ import '../storage/secure_storage.dart';
 /// cerrar sesión ni al borrar los datos locales: la pantalla de acceso también la respeta.
 const claveTema = 'dentapp.tema';
 
-const _valores = {'sistema': ThemeMode.system, 'claro': ThemeMode.light, 'oscuro': ThemeMode.dark};
+const _valores = {
+  'sistema': ThemeMode.system,
+  'claro': ThemeMode.light,
+  'oscuro': ThemeMode.dark
+};
 
 String _nombre(ThemeMode m) => switch (m) {
       ThemeMode.system => 'sistema',
@@ -30,7 +34,8 @@ Future<ThemeMode> leerTema(AlmacenSeguro almacen) async {
 /// parpadeo de tema al arrancar).
 final temaInicialProvider = Provider<ThemeMode>((_) => ThemeMode.system);
 
-final temaProvider = NotifierProvider<TemaNotifier, ThemeMode>(TemaNotifier.new);
+final temaProvider =
+    NotifierProvider<TemaNotifier, ThemeMode>(TemaNotifier.new);
 
 class TemaNotifier extends Notifier<ThemeMode> {
   @override

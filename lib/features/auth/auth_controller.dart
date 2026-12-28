@@ -53,7 +53,8 @@ class AuthState {
 
 final avisoLoginProvider = StateProvider<AvisoLogin?>((_) => null);
 
-final authControllerProvider = NotifierProvider<AuthController, AuthState>(AuthController.new);
+final authControllerProvider =
+    NotifierProvider<AuthController, AuthState>(AuthController.new);
 
 class AuthController extends Notifier<AuthState> {
   bool _cerrando = false;
@@ -120,11 +121,16 @@ class AuthController extends Notifier<AuthState> {
       return;
     }
     // Tope vencido: la agenda local no se abre sin una renovación exitosa.
-    state = const AuthState(estado: EstadoSesion.iniciando, comprobandoConexion: true);
+    state = const AuthState(
+        estado: EstadoSesion.iniciando, comprobandoConexion: true);
     try {
-      await ref.read(sesionManagerProvider).renovar(); // _renovada abre la sesión
+      await ref
+          .read(sesionManagerProvider)
+          .renovar(); // _renovada abre la sesión
     } on ApiFallo catch (f) {
-      if (f.tipo == FalloTipo.sesionInvalida) return; // ya la atendió _sesionPerdida
+      if (f.tipo == FalloTipo.sesionInvalida) {
+        return; // ya la atendió _sesionPerdida
+      }
       await _cerrarPorTope(f);
     }
     if (state.estado == EstadoSesion.iniciando) await _cerrarPorTope(null);
@@ -140,9 +146,13 @@ class AuthController extends Notifier<AuthState> {
   Future<void> renovarEnSegundoPlano() async {
     if (!state.autenticada || _cerrando) return;
     try {
-      await ref.read(sesionManagerProvider).renovar(); // _renovada actualiza el estado
+      await ref
+          .read(sesionManagerProvider)
+          .renovar(); // _renovada actualiza el estado
     } on ApiFallo catch (f) {
-      if (f.tipo == FalloTipo.sesionInvalida) return; // ya la atendió _sesionPerdida
+      if (f.tipo == FalloTipo.sesionInvalida) {
+        return; // ya la atendió _sesionPerdida
+      }
       if (!state.autenticada || _cerrando) return;
       final store = ref.read(tokenStoreProvider);
       final ahora = ref.read(relojProvider)();
@@ -165,7 +175,10 @@ class AuthController extends Notifier<AuthState> {
       // guardar la rotación (almacenamiento) no lo es y no se presenta como tal.
       final sinRed = f.tipo == FalloTipo.sinRed || f.tipo == FalloTipo.servidor;
       if (sinRed) {
-        state = AuthState(estado: EstadoSesion.autenticada, usuario: state.usuario, sinConexion: true);
+        state = AuthState(
+            estado: EstadoSesion.autenticada,
+            usuario: state.usuario,
+            sinConexion: true);
       }
     }
   }
@@ -182,7 +195,9 @@ class AuthController extends Notifier<AuthState> {
         await ref.read(sesionManagerProvider).borrarLocal();
       } catch (_) {}
     }
-    final porRed = fallo == null || fallo.tipo == FalloTipo.sinRed || fallo.tipo == FalloTipo.servidor;
+    final porRed = fallo == null ||
+        fallo.tipo == FalloTipo.sinRed ||
+        fallo.tipo == FalloTipo.servidor;
     ref.read(avisoLoginProvider.notifier).state =
         porRed ? AvisoLogin.sinRedVencido : AvisoLogin.sesionNoRestaurada;
     state = const AuthState(estado: EstadoSesion.sinSesion);
@@ -204,7 +219,8 @@ class AuthController extends Notifier<AuthState> {
       try {
         await ref.read(datosLocalesProvider).borrarTodo();
       } catch (_) {
-        borrado = false; // no se dice "se borraron" si algo falló; la marca lo termina al abrir
+        borrado =
+            false; // no se dice "se borraron" si algo falló; la marca lo termina al abrir
       }
       try {
         await ref.read(pinStoreProvider).borrar();
@@ -215,8 +231,9 @@ class AuthController extends Notifier<AuthState> {
       } catch (_) {}
     } finally {
       _olvidarDatosEnMemoria();
-      ref.read(avisoLoginProvider.notifier).state =
-          borrado ? AvisoLogin.cuentaDesactivada : AvisoLogin.cuentaDesactivadaSinBorrar;
+      ref.read(avisoLoginProvider.notifier).state = borrado
+          ? AvisoLogin.cuentaDesactivada
+          : AvisoLogin.cuentaDesactivadaSinBorrar;
       state = const AuthState(estado: EstadoSesion.sinSesion);
       _cerrando = false;
     }
@@ -260,7 +277,8 @@ class AuthController extends Notifier<AuthState> {
           await datos.borrarTodo();
           _olvidarDatosEnMemoria();
           await ref.read(pinStoreProvider).borrar();
-          ref.read(avisoLoginProvider.notifier).state = AvisoLogin.datosAnterioresBorrados;
+          ref.read(avisoLoginProvider.notifier).state =
+              AvisoLogin.datosAnterioresBorrados;
         }
         await store.marcarDuenoDatos(s.usuario.id);
         await ref.read(bloqueoControllerProvider.notifier).sesionIniciada();
@@ -271,7 +289,9 @@ class AuthController extends Notifier<AuthState> {
       }
       state = AuthState(estado: EstadoSesion.autenticada, usuario: s.usuario);
       await _descartarPaciente();
-      ref.read(syncServiceProvider).iniciarPrimerPlano(); // S1: tras iniciar sesión vuelve el pull periódico
+      ref
+          .read(syncServiceProvider)
+          .iniciarPrimerPlano(); // S1: tras iniciar sesión vuelve el pull periódico
     } catch (_) {
       throw const ApiFallo(FalloTipo.desconocido);
     }
@@ -283,7 +303,10 @@ class AuthController extends Notifier<AuthState> {
     final u = state.usuario;
     if (u == null) return;
     final nuevo = u.copiarSinCambioPendiente();
-    state = AuthState(estado: EstadoSesion.autenticada, usuario: nuevo, sinConexion: state.sinConexion);
+    state = AuthState(
+        estado: EstadoSesion.autenticada,
+        usuario: nuevo,
+        sinConexion: state.sinConexion);
     try {
       await ref.read(tokenStoreProvider).guardarUsuario(nuevo);
     } catch (_) {}
@@ -316,8 +339,9 @@ class AuthController extends Notifier<AuthState> {
         } catch (_) {}
       }
     } finally {
-      ref.read(avisoLoginProvider.notifier).state =
-          servidorSabe ? AvisoLogin.cerroSesion : AvisoLogin.cerroSesionSoloAqui;
+      ref.read(avisoLoginProvider.notifier).state = servidorSabe
+          ? AvisoLogin.cerroSesion
+          : AvisoLogin.cerroSesionSoloAqui;
       state = const AuthState(estado: EstadoSesion.sinSesion);
       _cerrando = false;
     }

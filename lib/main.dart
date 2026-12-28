@@ -35,7 +35,8 @@ Future<void> main() async {
   final base = await getApplicationSupportDirectory();
   const seguro = SecureStorage();
   final tema = await leerTema(seguro); // antes de pintar: sin parpadeo de tema
-  await verificarPrimeraEjecucionSegura(base, TokenStore(seguro), seguro: seguro);
+  await verificarPrimeraEjecucionSegura(base, TokenStore(seguro),
+      seguro: seguro);
   final apertura = await LocalDb.abrir(base, seguro);
   final descarte = apertura.descarte;
   if (descarte != null) {
@@ -67,7 +68,10 @@ Future<void> main() async {
 
 void _abrirApp(LocalDb db, ThemeMode tema) {
   runApp(ProviderScope(
-    overrides: [localDbProvider.overrideWithValue(db), temaInicialProvider.overrideWithValue(tema)],
+    overrides: [
+      localDbProvider.overrideWithValue(db),
+      temaInicialProvider.overrideWithValue(tema)
+    ],
     child: const DentApp(),
   ));
 }

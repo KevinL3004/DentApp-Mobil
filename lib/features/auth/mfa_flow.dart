@@ -21,7 +21,8 @@ class MfaFlowState {
   /// Tokens + códigos tras activar el MFA; se confirman con "Los guardé".
   final ActivacionMfa? activacion;
 
-  bool get puedeConfigurar => mfaToken != null && paso == PasoMfa.configurar && activacion == null;
+  bool get puedeConfigurar =>
+      mfaToken != null && paso == PasoMfa.configurar && activacion == null;
   bool get puedeVerificar => mfaToken != null && paso == PasoMfa.verificar;
   bool get puedeVerCodigos => activacion != null;
 }
@@ -35,7 +36,10 @@ class MfaFlow extends Notifier<MfaFlowState> {
   /// Paso 1. Lanza [ApiFallo] si falla.
   Future<void> iniciarSesion(String correo, String password) async {
     final r = await ref.read(authRepositoryProvider).login(correo, password);
-    state = MfaFlowState(correo: correo.trim().toLowerCase(), mfaToken: r.mfaToken, paso: r.paso);
+    state = MfaFlowState(
+        correo: correo.trim().toLowerCase(),
+        mfaToken: r.mfaToken,
+        paso: r.paso);
   }
 
   /// Pide la clave del MFA. No se guarda en el estado: vive en la pantalla.
@@ -43,7 +47,9 @@ class MfaFlow extends Notifier<MfaFlowState> {
       ref.read(authRepositoryProvider).configurarMfa(state.mfaToken!);
 
   Future<void> activar(String codigo) async {
-    final a = await ref.read(authRepositoryProvider).activarMfa(state.mfaToken!, codigo);
+    final a = await ref
+        .read(authRepositoryProvider)
+        .activarMfa(state.mfaToken!, codigo);
     state = MfaFlowState(correo: state.correo, activacion: a);
   }
 

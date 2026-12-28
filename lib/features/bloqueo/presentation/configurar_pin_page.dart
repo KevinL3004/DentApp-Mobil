@@ -39,7 +39,8 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
   }
 
   Future<void> _guardar() async {
-    final error = PinStore.validar(_pin.text) ?? (_pin.text != _repetir.text ? 'Los PIN no coinciden.' : null);
+    final error = PinStore.validar(_pin.text) ??
+        (_pin.text != _repetir.text ? 'Los PIN no coinciden.' : null);
     if (error != null) {
       setState(() => _error = error);
       anunciar(context, error);
@@ -50,10 +51,15 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
       _guardando = true;
     });
     try {
-      final r = await ref.read(bloqueoControllerProvider.notifier).configurar(_pin.text, usarBiometria: _biometria && _hayBiometria);
+      final r = await ref
+          .read(bloqueoControllerProvider.notifier)
+          .configurar(_pin.text, usarBiometria: _biometria && _hayBiometria);
       if (r.biometriaPedida && !r.biometriaActivada) {
         // Se queda solo con el PIN; se explica en vez de fingir que quedó activa.
-        if (mounted) anunciar(context, 'No se activó la huella o el rostro: no se pudo verificar. Puedes usar tu PIN.');
+        if (mounted) {
+          anunciar(context,
+              'No se activó la huella o el rostro: no se pudo verificar. Puedes usar tu PIN.');
+        }
       }
     } catch (_) {
       if (mounted) {
@@ -67,10 +73,15 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
 
   @override
   Widget build(BuildContext context) {
-    final formato = [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)];
+    final formato = [
+      FilteringTextInputFormatter.digitsOnly,
+      LengthLimitingTextInputFormatter(6)
+    ];
     return AuthScaffold(
       children: [
-        Text('Crea tu PIN', style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+        Text('Crea tu PIN',
+            style: Theme.of(context).textTheme.headlineSmall,
+            textAlign: TextAlign.center),
         const SizedBox(height: 8),
         const Text(
           'Lo pediremos al abrir la app y después de unos minutos en segundo plano. '
@@ -79,15 +90,24 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
         ),
         const SizedBox(height: 16),
         TextField(
-          controller: _pin, obscureText: true, keyboardType: TextInputType.number, inputFormatters: formato,
-          enableSuggestions: false, autocorrect: false,
+          controller: _pin,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: formato,
+          enableSuggestions: false,
+          autocorrect: false,
           decoration: const InputDecoration(labelText: 'PIN de 6 números'),
         ),
         const SizedBox(height: 12),
         TextField(
-          controller: _repetir, obscureText: true, keyboardType: TextInputType.number, inputFormatters: formato,
-          enableSuggestions: false, autocorrect: false,
-          decoration: InputDecoration(labelText: 'Repite el PIN', errorText: _error),
+          controller: _repetir,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: formato,
+          enableSuggestions: false,
+          autocorrect: false,
+          decoration:
+              InputDecoration(labelText: 'Repite el PIN', errorText: _error),
         ),
         if (_hayBiometria)
           SwitchListTile(
@@ -98,7 +118,11 @@ class _ConfigurarPinPageState extends ConsumerState<ConfigurarPinPage> {
             onChanged: (v) => setState(() => _biometria = v),
           ),
         const SizedBox(height: 16),
-        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)), onPressed: _guardando ? null : _guardar, child: Text(_guardando ? 'Guardando…' : 'Guardar PIN')),
+        FilledButton(
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: _guardando ? null : _guardar,
+            child: Text(_guardando ? 'Guardando…' : 'Guardar PIN')),
       ],
     );
   }

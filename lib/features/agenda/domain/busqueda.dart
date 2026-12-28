@@ -30,7 +30,9 @@ class IndiceBusqueda {
     final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
     final out = <String>[];
     for (final e in _entradas) {
-      final ok = soloDigitos ? d.isNotEmpty && e.digitos.contains(d) : tokens.every(e.texto.contains);
+      final ok = soloDigitos
+          ? d.isNotEmpty && e.digitos.contains(d)
+          : tokens.every(e.texto.contains);
       if (ok) out.add(e.id);
       if (out.length >= limite) break;
     }
@@ -38,7 +40,10 @@ class IndiceBusqueda {
   }
 
   /// Posibles repetidos al dar de alta: mismo teléfono, o mismo nombre y apellido.
-  List<String> duplicados({required String telefono8, required String nombres, required String apellidos}) {
+  List<String> duplicados(
+      {required String telefono8,
+      required String nombres,
+      required String apellidos}) {
     final nom = normalizar('$nombres $apellidos');
     return [
       for (final e in _entradas)

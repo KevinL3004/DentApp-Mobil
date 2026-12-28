@@ -77,13 +77,18 @@ class AlmacenObjectBox implements AlmacenAgenda {
   Doc? _aDoc(DocumentoLocal e) {
     _alinear();
     final hit = _memo[e.clave];
-    if (hit != null) return (_profunda(hit) as Map<String, dynamic>)..['_pendiente'] = e.pendiente;
+    if (hit != null) {
+      return (_profunda(hit) as Map<String, dynamic>)
+        ..['_pendiente'] = e.pendiente;
+    }
     try {
       final doc = _cod.decodificar(
         e.coleccion,
         e.docId,
         Map<String, dynamic>.from(jsonDecode(e.plano) as Map),
-        e.cifrado == null ? null : Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map),
+        e.cifrado == null
+            ? null
+            : Map<String, dynamic>.from(jsonDecode(e.cifrado!) as Map),
       );
       _memo[e.clave] = _profunda(doc) as Map<String, dynamic>;
       doc['_pendiente'] = e.pendiente;
@@ -100,7 +105,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   Doc? leer(Col c, String id) {
     if (_db.borrando) return null; // se están borrando los datos locales
-    final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
+    final q =
+        _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     try {
       final e = q.findFirst();
       return e == null ? null : _aDoc(e);
@@ -111,7 +117,9 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Doc> listar(Col c) {
-    if (_db.borrando) return const <Doc>[]; // se están borrando los datos locales
+    if (_db.borrando) {
+      return const <Doc>[]; // se están borrando los datos locales
+    }
     final q = _docs.query(DocumentoLocal_.coleccion.equals(c.name)).build();
     try {
       return q.find().map(_aDoc).whereType<Doc>().toList();
@@ -122,10 +130,13 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Doc> citasEntre(DateTime desde, DateTime hasta) {
-    if (_db.borrando) return const <Doc>[]; // se están borrando los datos locales
+    if (_db.borrando) {
+      return const <Doc>[]; // se están borrando los datos locales
+    }
     final q = _docs
         .query(DocumentoLocal_.coleccion.equals(Col.cita.name) &
-            DocumentoLocal_.inicioMs.greaterOrEqual(desde.millisecondsSinceEpoch) &
+            DocumentoLocal_.inicioMs
+                .greaterOrEqual(desde.millisecondsSinceEpoch) &
             DocumentoLocal_.inicioMs.lessThan(hasta.millisecondsSinceEpoch))
         .build();
     try {
@@ -141,7 +152,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
     final id = d['id'] as String;
     _memo.remove(claveDoc(c, id)); // se vuelve a llenar en la próxima lectura
     final partes = _cod.codificar(c.name, id, d, camposPlanos[c] ?? const {});
-    final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
+    final q =
+        _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     final previo = q.findFirst();
     q.close();
     int? ms;
@@ -167,7 +179,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
   void quitar(Col c, String id) {
     if (_db.borrando) return; // se están borrando los datos locales
     _memo.remove(claveDoc(c, id));
-    final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
+    final q =
+        _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     q.remove();
     q.close();
     _avisar();
@@ -176,7 +189,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
   @override
   void marcarPendiente(Col c, String id, bool pendiente) {
     if (_db.borrando) return; // se están borrando los datos locales
-    final q = _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
+    final q =
+        _docs.query(DocumentoLocal_.clave.equals(claveDoc(c, id))).build();
     final e = q.findFirst();
     q.close();
     if (e == null || e.pendiente == pendiente) return;
@@ -191,8 +205,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
   Operacion? _aOperacion(OperacionLocal e) {
     final Map<String, dynamic> cuerpo;
     try {
-      cuerpo = Map<String, dynamic>.from(
-          jsonDecode(_db.cifrado.descifrar('operacion', 'datos', e.opId, e.datosCifrado)) as Map);
+      cuerpo = Map<String, dynamic>.from(jsonDecode(_db.cifrado
+          .descifrar('operacion', 'datos', e.opId, e.datosCifrado)) as Map);
     } on CifradoInvalido {
       _ilegibles.add('op:${e.opId}');
       return null;
@@ -202,21 +216,25 @@ class AlmacenObjectBox implements AlmacenAgenda {
     }
     final antes = cuerpo['antes'] == null
         ? null
-        : (cuerpo['antes'] as Map).map((k, v) => MapEntry(k as String, v == null ? null : Map<String, dynamic>.from(v as Map)));
+        : (cuerpo['antes'] as Map).map((k, v) => MapEntry(k as String,
+            v == null ? null : Map<String, dynamic>.from(v as Map)));
     return Operacion(
       opId: e.opId,
       tipo: e.tipo,
       entidadId: e.entidadId,
       entidadCol: Col.values.byName(e.entidadCol),
       versionEsperada: e.versionEsperada,
-      realizadaEn: DateTime.fromMillisecondsSinceEpoch(e.realizadaEnMs, isUtc: true),
+      realizadaEn:
+          DateTime.fromMillisecondsSinceEpoch(e.realizadaEnMs, isUtc: true),
       cursorBase: e.cursorBase,
       datos: Map<String, dynamic>.from(cuerpo['datos'] as Map),
       antes: antes,
       sinRed: e.sinRed,
       intentos: e.intentos,
-      proximoIntento:
-          e.proximoIntentoMs == null ? null : DateTime.fromMillisecondsSinceEpoch(e.proximoIntentoMs!, isUtc: true),
+      proximoIntento: e.proximoIntentoMs == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(e.proximoIntentoMs!,
+              isUtc: true),
       orden: e.orden,
       rechazosLote: e.rechazosLote,
     );
@@ -236,7 +254,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
         intentos: o.intentos,
         proximoIntentoMs: o.proximoIntento?.millisecondsSinceEpoch,
         rechazosLote: o.rechazosLote,
-        datosCifrado: _db.cifrado.cifrar('operacion', 'datos', o.opId, jsonEncode({'datos': o.datos, 'antes': o.antes})),
+        datosCifrado: _db.cifrado.cifrar('operacion', 'datos', o.opId,
+            jsonEncode({'datos': o.datos, 'antes': o.antes})),
       );
 
   OperacionLocal? _porOpId(String opId) {
@@ -248,13 +267,16 @@ class AlmacenObjectBox implements AlmacenAgenda {
 
   @override
   List<Operacion> operaciones() {
-    if (_db.borrando) return const <Operacion>[]; // se están borrando los datos locales
+    if (_db.borrando) {
+      return const <Operacion>[]; // se están borrando los datos locales
+    }
     _alinear();
     final cache = _opsCache;
     if (cache != null) return List.of(cache);
     final q = _ops.query().order(OperacionLocal_.orden).build();
     try {
-      return List.of(_opsCache = q.find().map(_aOperacion).whereType<Operacion>().toList());
+      return List.of(_opsCache =
+          q.find().map(_aOperacion).whereType<Operacion>().toList());
     } finally {
       q.close();
     }
@@ -267,7 +289,10 @@ class AlmacenObjectBox implements AlmacenAgenda {
   void encolar(Operacion op) {
     if (_db.borrando) return; // se están borrando los datos locales
     _opsCache = null;
-    final q = _ops.query().order(OperacionLocal_.orden, flags: Order.descending).build();
+    final q = _ops
+        .query()
+        .order(OperacionLocal_.orden, flags: Order.descending)
+        .build();
     final ultima = q.findFirst();
     q.close();
     op.orden = (ultima?.orden ?? 0) + 1;
@@ -303,19 +328,24 @@ class AlmacenObjectBox implements AlmacenAgenda {
     final out = <ConflictoSync>[];
     for (final e in _confs.getAll()) {
       try {
-        final c = Map<String, dynamic>.from(
-            jsonDecode(_db.cifrado.descifrar('conflicto', 'tuCambio', e.id, e.tuCambioCifrado)) as Map);
+        final c = Map<String, dynamic>.from(jsonDecode(_db.cifrado.descifrar(
+            'conflicto', 'tuCambio', e.id, e.tuCambioCifrado)) as Map);
         out.add(ConflictoSync(
           id: e.id,
           entidadCol: Col.values.byName(e.entidadCol),
           entidadId: e.entidadId,
           codigo: e.codigo,
-          creadoEn: DateTime.fromMillisecondsSinceEpoch(e.creadoEnMs, isUtc: true),
-          tuCambio: List<Map<String, dynamic>>.from((c['tuCambio'] as List).map((x) => Map<String, dynamic>.from(x as Map))),
-          detalle: c['detalle'] == null ? null : Map<String, dynamic>.from(c['detalle'] as Map),
+          creadoEn:
+              DateTime.fromMillisecondsSinceEpoch(e.creadoEnMs, isUtc: true),
+          tuCambio: List<Map<String, dynamic>>.from((c['tuCambio'] as List)
+              .map((x) => Map<String, dynamic>.from(x as Map))),
+          detalle: c['detalle'] == null
+              ? null
+              : Map<String, dynamic>.from(c['detalle'] as Map),
         ));
       } on CifradoInvalido {
-        _ilegibles.add('conf:${e.id}'); // se omite y se reporta; no rompe la campana (S4)
+        _ilegibles.add(
+            'conf:${e.id}'); // se omite y se reporta; no rompe la campana (S4)
       } on FormatException {
         _ilegibles.add('conf:${e.id}');
       }
@@ -336,8 +366,8 @@ class AlmacenObjectBox implements AlmacenAgenda {
       entidadId: c.entidadId,
       codigo: c.codigo,
       creadoEnMs: c.creadoEn.millisecondsSinceEpoch,
-      tuCambioCifrado:
-          _db.cifrado.cifrar('conflicto', 'tuCambio', c.id, jsonEncode({'tuCambio': c.tuCambio, 'detalle': c.detalle})),
+      tuCambioCifrado: _db.cifrado.cifrar('conflicto', 'tuCambio', c.id,
+          jsonEncode({'tuCambio': c.tuCambio, 'detalle': c.detalle})),
     ));
     _avisar();
   }
@@ -368,17 +398,24 @@ class AlmacenObjectBox implements AlmacenAgenda {
       if (e != null) _estado.remove(e.id);
       return;
     }
-    _estado.put(SyncState(id: e?.id ?? 0, collection: k, valor: v, lastSyncedAt: DateTime.now()));
+    _estado.put(SyncState(
+        id: e?.id ?? 0, collection: k, valor: v, lastSyncedAt: DateTime.now()));
   }
 
   @override
-  EstadoSync estado() => _db.borrando ? EstadoSync() : EstadoSync(
-        cursor: _valor('cursor'),
-        ventanaHasta: _valor('ventanaHasta') == null ? null : DateTime.parse(_valor('ventanaHasta')!),
-        rolDatos: _valor('rolDatos'),
-        ultimaVentana: _valor('ultimaVentana') == null ? null : DateTime.parse(_valor('ultimaVentana')!),
-        descartadas: int.tryParse(_valor('descartadas') ?? '') ?? 0,
-      );
+  EstadoSync estado() => _db.borrando
+      ? EstadoSync()
+      : EstadoSync(
+          cursor: _valor('cursor'),
+          ventanaHasta: _valor('ventanaHasta') == null
+              ? null
+              : DateTime.parse(_valor('ventanaHasta')!),
+          rolDatos: _valor('rolDatos'),
+          ultimaVentana: _valor('ultimaVentana') == null
+              ? null
+              : DateTime.parse(_valor('ultimaVentana')!),
+          descartadas: int.tryParse(_valor('descartadas') ?? '') ?? 0,
+        );
 
   @override
   void guardarEstado(EstadoSync e) {

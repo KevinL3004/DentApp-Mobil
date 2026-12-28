@@ -28,13 +28,20 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.read(inactividadPortalProvider); // cierre del portal a los 30 min sin uso
+    ref.read(
+        inactividadPortalProvider); // cierre del portal a los 30 min sin uso
     // Arranque: decide entre login y agenda (UX-2).
     Future.microtask(() async {
-      await ref.read(bloqueoControllerProvider.notifier).iniciar(); // el bloqueo va antes (H-10)
-      await ref.read(portalAuthControllerProvider.notifier).iniciar(); // sesión de paciente (M2)
+      await ref
+          .read(bloqueoControllerProvider.notifier)
+          .iniciar(); // el bloqueo va antes (H-10)
+      await ref
+          .read(portalAuthControllerProvider.notifier)
+          .iniciar(); // sesión de paciente (M2)
       await ref.read(authControllerProvider.notifier).iniciar();
-      ref.read(syncServiceProvider).iniciarPrimerPlano(); // pull cada 2 min en primer plano
+      ref
+          .read(syncServiceProvider)
+          .iniciarPrimerPlano(); // pull cada 2 min en primer plano
     });
   }
 
@@ -59,12 +66,20 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
         ref.read(inactividadPortalProvider.notifier).alSegundoPlano();
         ref.read(syncServiceProvider).detenerPrimerPlano();
       case AppLifecycleState.resumed:
-        ref.read(inactividadPortalProvider.notifier).alPrimerPlano(); // 30 min o más: cierra ya
-        unawaited(ref.read(bloqueoControllerProvider.notifier).alReanudar().then((_) => cubierta.state = false));
-        unawaited(ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
+        ref
+            .read(inactividadPortalProvider.notifier)
+            .alPrimerPlano(); // 30 min o más: cierra ya
+        unawaited(ref
+            .read(bloqueoControllerProvider.notifier)
+            .alReanudar()
+            .then((_) => cubierta.state = false));
+        unawaited(
+            ref.read(authControllerProvider.notifier).renovarEnSegundoPlano());
         // Al volver a primer plano: sincroniza ya y reanuda el pull periódico.
         final sync = ref.read(syncServiceProvider);
-        if (ref.read(authControllerProvider).autenticada) unawaited(sync.sincronizar());
+        if (ref.read(authControllerProvider).autenticada) {
+          unawaited(sync.sincronizar());
+        }
         sync.iniciarPrimerPlano();
       case AppLifecycleState.detached:
         break;
@@ -82,8 +97,10 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       }
     }
 
-    ref.listen(authControllerProvider.select((a) => a.autenticada), vaciarImagenes);
-    ref.listen(portalAuthControllerProvider.select((a) => a.autenticada), vaciarImagenes);
+    ref.listen(
+        authControllerProvider.select((a) => a.autenticada), vaciarImagenes);
+    ref.listen(portalAuthControllerProvider.select((a) => a.autenticada),
+        vaciarImagenes);
     return MaterialApp.router(
       title: 'DentApp',
       debugShowCheckedModeBanner: false,
@@ -97,11 +114,13 @@ class _DentAppState extends ConsumerState<DentApp> with WidgetsBindingObserver {
       builder: (context, child) => Listener(
         // Cualquier toque cuenta como actividad del portal (no mira ni guarda lo que se toca).
         behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => ref.read(inactividadPortalProvider.notifier).registrarActividad(),
+        onPointerDown: (_) =>
+            ref.read(inactividadPortalProvider.notifier).registrarActividad(),
         child: Stack(
           children: [
             child ?? const SizedBox.shrink(),
-            if (ref.watch(inactividadPortalProvider.select((e) => e.aviso))) const AvisoInactividadPortal(),
+            if (ref.watch(inactividadPortalProvider.select((e) => e.aviso)))
+              const AvisoInactividadPortal(),
             if (ref.watch(cubiertaProvider)) const _CapaDeMarca(),
           ],
         ),
@@ -117,13 +136,16 @@ class _CapaDeMarca extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.dc;
-    final base = TextStyle(fontSize: 32, color: c.text, decoration: TextDecoration.none);
+    final base =
+        TextStyle(fontSize: 32, color: c.text, decoration: TextDecoration.none);
     return Positioned.fill(
       child: ColoredBox(
         color: c.bg,
         child: Center(
           child: Text.rich(TextSpan(children: [
-            TextSpan(text: 'Dent', style: base.copyWith(fontWeight: FontWeight.w700)),
+            TextSpan(
+                text: 'Dent',
+                style: base.copyWith(fontWeight: FontWeight.w700)),
             TextSpan(text: 'App', style: base.copyWith(color: c.primary)),
           ])),
         ),

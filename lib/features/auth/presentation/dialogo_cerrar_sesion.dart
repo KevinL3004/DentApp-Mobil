@@ -7,14 +7,16 @@ import '../auth_providers.dart';
 
 /// Pide confirmación (P9) y, si se confirma, cierra la sesión. Tras cerrar, el
 /// router lleva a login con el aviso que corresponda.
-Future<void> confirmarYCerrarSesion(BuildContext context, WidgetRef ref, {bool todas = false}) async {
+Future<void> confirmarYCerrarSesion(BuildContext context, WidgetRef ref,
+    {bool todas = false}) async {
   // Se toman antes del await: el widget que llama puede desmontarse mientras tanto.
   final auth = ref.read(authControllerProvider.notifier);
   final sincronizacion = ref.read(sincronizacionProvider);
   final confirmado = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => DialogoCerrarSesion(sincronizacion: sincronizacion, todas: todas),
+    builder: (_) =>
+        DialogoCerrarSesion(sincronizacion: sincronizacion, todas: todas),
   );
   if (confirmado == true) {
     await auth.cerrarSesion(todas: todas);
@@ -22,7 +24,8 @@ Future<void> confirmarYCerrarSesion(BuildContext context, WidgetRef ref, {bool t
 }
 
 class DialogoCerrarSesion extends StatefulWidget {
-  const DialogoCerrarSesion({super.key, required this.sincronizacion, this.todas = false});
+  const DialogoCerrarSesion(
+      {super.key, required this.sincronizacion, this.todas = false});
 
   final Sincronizacion sincronizacion;
   final bool todas;
@@ -87,7 +90,8 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
     if (!ok) {
       setState(() {
         _sincronizando = false;
-        _errorSync = 'No se pudieron enviar los cambios. Revisa tu internet e inténtalo de nuevo.';
+        _errorSync =
+            'No se pudieron enviar los cambios. Revisa tu internet e inténtalo de nuevo.';
       });
       return;
     }
@@ -99,18 +103,26 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
   Widget build(BuildContext context) {
     if (_cargando) {
       return const AlertDialog(
-        content: Row(children: [CircularProgressIndicator(), SizedBox(width: 16), Text('Cargando…')]),
+        content: Row(children: [
+          CircularProgressIndicator(),
+          SizedBox(width: 16),
+          Text('Cargando…')
+        ]),
       );
     }
     if (!_hayPendientes) {
       return AlertDialog(
-        title: Text(widget.todas ? '¿Cerrar sesión en todos los dispositivos?' : '¿Cerrar sesión?'),
+        title: Text(widget.todas
+            ? '¿Cerrar sesión en todos los dispositivos?'
+            : '¿Cerrar sesión?'),
         content: Text(
           '${widget.todas ? 'Incluye este teléfono. ' : ''}'
           'Se borrarán los datos guardados en este teléfono. Para volver a ver tu agenda necesitarás internet.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
           FilledButton(
             style: FilledButton.styleFrom(
               minimumSize: const Size(0, 48),
@@ -123,48 +135,64 @@ class _DialogoCerrarSesionState extends State<DialogoCerrarSesion> {
         ],
       );
     }
-    final cuantos = _pendientes == null ? 'cambios sin enviar' : '$_pendientes cambios';
+    final cuantos =
+        _pendientes == null ? 'cambios sin enviar' : '$_pendientes cambios';
     return AlertDialog(
       title: const Text('Tienes cambios sin enviar'),
       content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Hay $cuantos guardados solo en este teléfono. Si cierras sesión ahora, se perderán.'),
-          if (_sincronizando)
-            Semantics(
-              liveRegion: true,
-              child: const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Row(children: [
-                  SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 12),
-                  Text('Enviando cambios…'),
-                ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                  'Hay $cuantos guardados solo en este teléfono. Si cierras sesión ahora, se perderán.'),
+              if (_sincronizando)
+                Semantics(
+                  liveRegion: true,
+                  child: const Padding(
+                    padding: EdgeInsets.only(top: 12),
+                    child: Row(children: [
+                      SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2)),
+                      SizedBox(width: 12),
+                      Text('Enviando cambios…'),
+                    ]),
+                  ),
+                ),
+              if (_errorSync != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(_errorSync!,
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.error)),
+                ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _entiendo,
+                onChanged: _sincronizando
+                    ? null
+                    : (v) => setState(() => _entiendo = v ?? false),
+                title: Text(_pendientes == null
+                    ? 'Entiendo que perderé los cambios'
+                    : 'Entiendo que perderé $_pendientes cambios'),
               ),
-            ),
-          if (_errorSync != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(_errorSync!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _entiendo,
-            onChanged: _sincronizando ? null : (v) => setState(() => _entiendo = v ?? false),
-            title: Text(_pendientes == null
-                ? 'Entiendo que perderé los cambios'
-                : 'Entiendo que perderé $_pendientes cambios'),
-          ),
-        ]),
+            ]),
       ),
       actions: [
         TextButton(
-          onPressed: _sincronizando ? null : () => Navigator.pop(context, false),
+          onPressed:
+              _sincronizando ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar'),
         ),
         TextButton(
-          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-          onPressed: _entiendo && !_sincronizando ? () => Navigator.pop(context, true) : null,
+          style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error),
+          onPressed: _entiendo && !_sincronizando
+              ? () => Navigator.pop(context, true)
+              : null,
           child: const Text('Cerrar sesión y perder los cambios'),
         ),
         FilledButton(

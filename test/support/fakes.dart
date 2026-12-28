@@ -25,22 +25,25 @@ ResponseBody json(int status, Object? cuerpo) => ResponseBody.fromString(
 
 ResponseBody sinCuerpo(int status) => ResponseBody.fromString('', status);
 
-Never sinRed(RequestOptions o) =>
-    throw DioException(requestOptions: o, type: DioExceptionType.connectionError);
+Never sinRed(RequestOptions o) => throw DioException(
+    requestOptions: o, type: DioExceptionType.connectionError);
 
 /// Servidor simulado: rutas "METODO /ruta" -> manejador. Registra las peticiones.
 class FakeAdapter implements HttpClientAdapter {
   final Map<String, Manejador> rutas = {};
   final List<RequestOptions> peticiones = [];
 
-  int contar(String clave) => peticiones.where((p) => '${p.method} ${p.path}' == clave).length;
+  int contar(String clave) =>
+      peticiones.where((p) => '${p.method} ${p.path}' == clave).length;
 
   @override
-  Future<ResponseBody> fetch(
-      RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     peticiones.add(options);
     final m = rutas['${options.method} ${options.path}'];
-    if (m == null) return json(404, {'statusCode': 404, 'codigo': 'NO_ENCONTRADO'});
+    if (m == null) {
+      return json(404, {'statusCode': 404, 'codigo': 'NO_ENCONTRADO'});
+    }
     return m(options);
   }
 
@@ -122,7 +125,11 @@ class FakeSincronizacion implements Sincronizacion {
   }
 }
 
-Map<String, dynamic> usuarioJson({String id = 'u1', bool debeCambiar = false, String rol = 'ASISTENTE'}) => {
+Map<String, dynamic> usuarioJson(
+        {String id = 'u1',
+        bool debeCambiar = false,
+        String rol = 'ASISTENTE'}) =>
+    {
       'id': id,
       'nombre': 'Ana Pérez',
       'correo': 'ana@clinica.gt',
@@ -150,7 +157,8 @@ Map<String, dynamic> errorJson(int status, String codigo) =>
 
 /// Todo lo que las pruebas necesitan para armar un contenedor de Riverpod.
 class Entorno {
-  Entorno({FakeSincronizacion? sync, this.bloqueoReal = false}) : sync = sync ?? FakeSincronizacion();
+  Entorno({FakeSincronizacion? sync, this.bloqueoReal = false})
+      : sync = sync ?? FakeSincronizacion();
 
   /// `true` para probar el bloqueo con PIN; por defecto la app arranca desbloqueada.
   final bool bloqueoReal;
@@ -172,7 +180,8 @@ class Entorno {
         datosLocalesProvider.overrideWithValue(datos),
         sincronizacionProvider.overrideWithValue(sync),
         relojProvider.overrideWithValue(() => ahora),
-        if (!bloqueoReal) bloqueoControllerProvider.overrideWith(BloqueoAbierto.new),
+        if (!bloqueoReal)
+          bloqueoControllerProvider.overrideWith(BloqueoAbierto.new),
         almacenAgendaProvider.overrideWithValue(almacenAgenda),
       ];
 
@@ -190,7 +199,8 @@ class Entorno {
     String rol = 'ASISTENTE',
   }) {
     if (hace != null) {
-      almacen.datos['ultima_renovacion'] = ahora.subtract(hace).toIso8601String();
+      almacen.datos['ultima_renovacion'] =
+          ahora.subtract(hace).toIso8601String();
     }
     almacen.datos['access_token'] = access;
     almacen.datos['refresh_token'] = refresh;

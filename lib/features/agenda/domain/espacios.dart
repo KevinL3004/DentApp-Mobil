@@ -54,15 +54,18 @@ class Intervalo {
   Duration get duracion => fin.difference(inicio);
 
   @override
-  bool operator ==(Object other) => other is Intervalo && other.inicio == inicio && other.fin == fin;
+  bool operator ==(Object other) =>
+      other is Intervalo && other.inicio == inicio && other.fin == fin;
   @override
   int get hashCode => Object.hash(inicio, fin);
   @override
-  String toString() => '[${inicio.toIso8601String()} - ${fin.toIso8601String()})';
+  String toString() =>
+      '[${inicio.toIso8601String()} - ${fin.toIso8601String()})';
 }
 
 class BloqueoEsp {
-  const BloqueoEsp({this.doctorId, required this.inicio, required this.fin, this.tipo});
+  const BloqueoEsp(
+      {this.doctorId, required this.inicio, required this.fin, this.tipo});
   final String? doctorId; // null = toda la clínica
   final String? tipo; // FERIADO, CURSO… (para mostrar el motivo del día, AG-07)
   final DateTime inicio;
@@ -70,19 +73,26 @@ class BloqueoEsp {
 }
 
 class CitaEsp {
-  const CitaEsp({required this.doctorId, required this.inicio, required this.fin, required this.estado});
+  const CitaEsp(
+      {required this.doctorId,
+      required this.inicio,
+      required this.fin,
+      required this.estado});
   final String doctorId;
   final DateTime inicio;
   final DateTime fin;
   final String estado;
+
   /// `SOLICITADA` ocupa el horario igual que AGENDADA (contrato §6, caso P compartido).
-  bool get activa => estado == 'AGENDADA' || estado == 'CONFIRMADA' || estado == 'SOLICITADA';
+  bool get activa =>
+      estado == 'AGENDADA' || estado == 'CONFIRMADA' || estado == 'SOLICITADA';
 }
 
 enum EstadoDia { abierto, cerrado, bloqueado }
 
 class EspaciosDoctor {
-  const EspaciosDoctor({required this.huecos, required this.tramos, required this.cerrado});
+  const EspaciosDoctor(
+      {required this.huecos, required this.tramos, required this.cerrado});
   final List<Intervalo> huecos;
   final List<Intervalo> tramos;
   final bool cerrado;
@@ -155,7 +165,10 @@ List<Intervalo> intervalosDeAtencion(EntradaEspacios e, String doctorId) {
   final cierre = z.aUtc(e.fecha, d.cierre);
   final pi = d.pausaInicio, pf = d.pausaFin;
   if (pi != null && pf != null) {
-    return [Intervalo(apertura, z.aUtc(e.fecha, pi)), Intervalo(z.aUtc(e.fecha, pf), cierre)];
+    return [
+      Intervalo(apertura, z.aUtc(e.fecha, pi)),
+      Intervalo(z.aUtc(e.fecha, pf), cierre)
+    ];
   }
   return [Intervalo(apertura, cierre)];
 }
@@ -190,18 +203,24 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
   }
   var todosCerrados = true;
   var algunoAbiertoPeroBloqueado = false;
-  final hoy = e.ahora != null && e.zona.fechaLocal(e.ahora!) == DateTime.utc(e.fecha.year, e.fecha.month, e.fecha.day);
-  final largo = tramoMinutos > (e.duracionMin ?? 0) ? tramoMinutos : e.duracionMin!;
+  final hoy = e.ahora != null &&
+      e.zona.fechaLocal(e.ahora!) ==
+          DateTime.utc(e.fecha.year, e.fecha.month, e.fecha.day);
+  final largo =
+      tramoMinutos > (e.duracionMin ?? 0) ? tramoMinutos : e.duracionMin!;
   final minLongitud = Duration(minutes: largo);
   // Un día anterior a hoy nunca tiene espacios libres.
-  final pasado = e.ahora != null && e.fecha.isBefore(e.zona.fechaLocal(e.ahora!));
+  final pasado =
+      e.ahora != null && e.fecha.isBefore(e.zona.fechaLocal(e.ahora!));
 
   for (final d in e.doctores) {
     var ints = intervalosDeAtencion(e, d);
     final cerrado = ints.isEmpty;
     if (!cerrado) todosCerrados = false;
     for (final b in bloqueosDelDia) {
-      if (b.doctorId == null || b.doctorId == d) ints = restar(ints, b.inicio, b.fin);
+      if (b.doctorId == null || b.doctorId == d) {
+        ints = restar(ints, b.inicio, b.fin);
+      }
     }
     if (!cerrado && ints.isEmpty) algunoAbiertoPeroBloqueado = true;
     for (final c in e.citas) {
@@ -209,7 +228,8 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
     }
     if (hoy) {
       final desde = _redondearArriba(e.ahora!, pasoMinutos);
-      ints = restar(ints, DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), desde);
+      ints = restar(
+          ints, DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), desde);
     }
     if (pasado) ints = const [];
     final huecos = ints.where((i) => i.duracion >= minLongitud).toList()
@@ -223,23 +243,30 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
         t = t.add(const Duration(minutes: tramoMinutos));
       }
     }
-    porDoctor[d] = EspaciosDoctor(huecos: huecos, tramos: tramos, cerrado: cerrado);
+    porDoctor[d] =
+        EspaciosDoctor(huecos: huecos, tramos: tramos, cerrado: cerrado);
   }
 
   // "Todos": unión por tramo con los doctores disponibles, en el orden de e.doctores.
-  final mapa = <Intervalo, List<String>>{}; // clave: tramo (inicio y fin = inicio + L)
+  final mapa =
+      <Intervalo, List<String>>{}; // clave: tramo (inicio y fin = inicio + L)
   for (final d in e.doctores) {
     for (final t in porDoctor[d]!.tramos) {
       mapa.putIfAbsent(t, () => []).add(d);
     }
   }
-  final todos = (mapa.entries.toList()..sort((a, b) => a.key.inicio.compareTo(b.key.inicio)))
+  final todos = (mapa.entries.toList()
+        ..sort((a, b) => a.key.inicio.compareTo(b.key.inicio)))
       .map((en) => TramoTodos(en.key, en.value))
       .toList();
 
   final conjunto = e.doctores.toSet();
   final activas = e.citas
-      .where((c) => c.activa && conjunto.contains(c.doctorId) && !c.inicio.isBefore(dia0) && c.inicio.isBefore(dia1))
+      .where((c) =>
+          c.activa &&
+          conjunto.contains(c.doctorId) &&
+          !c.inicio.isBefore(dia0) &&
+          c.inicio.isBefore(dia1))
       .length;
   final EstadoDia estado;
   if (e.doctores.isNotEmpty && todosCerrados) {
@@ -257,7 +284,9 @@ ResultadoEspacios calcularEspacios(EntradaEspacios e) {
     estadoDia: estado,
     bloqueos: {
       for (final b in bloqueosDelDia)
-        if (b.tipo != null && (b.doctorId == null || conjunto.contains(b.doctorId))) b.tipo!,
+        if (b.tipo != null &&
+            (b.doctorId == null || conjunto.contains(b.doctorId)))
+          b.tipo!,
     }.toList(),
   );
 }
@@ -277,16 +306,21 @@ List<MotivoFuera> motivosFueraDeHorario({
   final z = base.zona;
   if (d == null || !d.abierto) {
     motivos.add(MotivoFuera.cerrado);
-  } else if (inicio.isBefore(z.aUtc(base.fecha, d.apertura)) || fin.isAfter(z.aUtc(base.fecha, d.cierre))) {
+  } else if (inicio.isBefore(z.aUtc(base.fecha, d.apertura)) ||
+      fin.isAfter(z.aUtc(base.fecha, d.cierre))) {
     motivos.add(MotivoFuera.cerrado);
   }
   final pi = d?.pausaInicio, pf = d?.pausaFin;
   if (d != null && d.abierto && pi != null && pf != null) {
     final pIni = z.aUtc(base.fecha, pi), pFin = z.aUtc(base.fecha, pf);
-    if (inicio.isBefore(pFin) && fin.isAfter(pIni)) motivos.add(MotivoFuera.pausa);
+    if (inicio.isBefore(pFin) && fin.isAfter(pIni)) {
+      motivos.add(MotivoFuera.pausa);
+    }
   }
   for (final b in base.bloqueos) {
-    if ((b.doctorId == null || b.doctorId == doctorId) && inicio.isBefore(b.fin) && fin.isAfter(b.inicio)) {
+    if ((b.doctorId == null || b.doctorId == doctorId) &&
+        inicio.isBefore(b.fin) &&
+        fin.isAfter(b.inicio)) {
       motivos.add(MotivoFuera.bloqueo);
       break;
     }
@@ -327,19 +361,32 @@ List<Intervalo> sugerencias({
     final c = dist(a).compareTo(dist(b));
     return c != 0 ? c : a.inicio.compareTo(b.inicio);
   });
-  return (candidatos.take(n).toList())..sort((a, b) => a.inicio.compareTo(b.inicio));
+  return (candidatos.take(n).toList())
+    ..sort((a, b) => a.inicio.compareTo(b.inicio));
 }
 
 /// Sillones activos sin cita activa que se cruce con `[inicio, fin)` (AG-24).
 List<String> sillonesLibres({
   required List<String> sillonesActivos,
-  required List<({String? sillonId, DateTime inicio, DateTime fin, bool activa, String id})> citas,
+  required List<
+          ({
+            String? sillonId,
+            DateTime inicio,
+            DateTime fin,
+            bool activa,
+            String id
+          })>
+      citas,
   required DateTime inicio,
   required DateTime fin,
   String? ignorarCitaId,
 }) {
   return sillonesActivos.where((s) {
     return !citas.any((c) =>
-        c.activa && c.sillonId == s && c.id != ignorarCitaId && c.inicio.isBefore(fin) && c.fin.isAfter(inicio));
+        c.activa &&
+        c.sillonId == s &&
+        c.id != ignorarCitaId &&
+        c.inicio.isBefore(fin) &&
+        c.fin.isAfter(inicio));
   }).toList();
 }

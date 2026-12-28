@@ -11,10 +11,12 @@ class CodigosRecuperacionPage extends ConsumerStatefulWidget {
   const CodigosRecuperacionPage({super.key});
 
   @override
-  ConsumerState<CodigosRecuperacionPage> createState() => _CodigosRecuperacionPageState();
+  ConsumerState<CodigosRecuperacionPage> createState() =>
+      _CodigosRecuperacionPageState();
 }
 
-class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPage> {
+class _CodigosRecuperacionPageState
+    extends ConsumerState<CodigosRecuperacionPage> {
   bool _guardados = false;
   bool _enviando = false;
   String? _error;
@@ -49,7 +51,9 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
 
   @override
   Widget build(BuildContext context) {
-    final codigos = ref.watch(mfaFlowProvider.select((s) => s.activacion?.codigosRecuperacion)) ?? const [];
+    final codigos = ref.watch(
+            mfaFlowProvider.select((s) => s.activacion?.codigosRecuperacion)) ??
+        const [];
     return PopScope(
       canPop: false,
       child: AuthScaffold(
@@ -78,7 +82,8 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
                         excludeSemantics: true,
                         child: Text(
                           codigos[i],
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 17),
+                          style: const TextStyle(
+                              fontFamily: 'monospace', fontSize: 17),
                         ),
                       ),
                     ),
@@ -91,7 +96,9 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             value: _guardados,
-            onChanged: _enviando ? null : (v) => setState(() => _guardados = v ?? false),
+            onChanged: _enviando
+                ? null
+                : (v) => setState(() => _guardados = v ?? false),
             title: const Text('Los guardé en un lugar seguro'),
           ),
           if (_error != null) ...[
@@ -100,7 +107,8 @@ class _CodigosRecuperacionPageState extends ConsumerState<CodigosRecuperacionPag
           ],
           const SizedBox(height: 8),
           FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
             onPressed: _guardados && !_enviando ? _continuar : null,
             child: const Text('Continuar'),
           ),

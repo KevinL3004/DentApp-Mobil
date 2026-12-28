@@ -35,13 +35,15 @@ const intervaloPull = Duration(minutes: 2);
 const maxDiasRango = 62;
 const _maxTramosVentana = 4;
 
-final _reUuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+final _reUuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
 
 /// Temporizadores inyectables (las pruebas los controlan sin esperar tiempo real).
 class Temporizadores {
   const Temporizadores();
   Timer una(Duration espera, void Function() accion) => Timer(espera, accion);
-  Timer periodico(Duration cada, void Function() accion) => Timer.periodic(cada, (_) => accion());
+  Timer periodico(Duration cada, void Function() accion) =>
+      Timer.periodic(cada, (_) => accion());
 }
 
 /// Espera exponencial de reintento: 2 s, 4 s, … hasta 5 min.
@@ -51,7 +53,10 @@ Duration esperaReintento(int intentos) {
 }
 
 class ResumenPush {
-  const ResumenPush({this.resultados = const {}, this.huboFalloDeTransporte = false, this.retryAfter});
+  const ResumenPush(
+      {this.resultados = const {},
+      this.huboFalloDeTransporte = false,
+      this.retryAfter});
   final Map<String, ResultadoOp> resultados;
   final bool huboFalloDeTransporte;
   final Duration? retryAfter;
@@ -71,8 +76,15 @@ class SyncService implements Sincronizacion {
     Zona? zona,
     Temporizadores temporizadores = const Temporizadores(),
   }) : this._(
-          almacen: almacen, api: api, dispositivoId: dispositivoId, rolActual: rolActual, seguro: seguro,
-          ahora: ahora, zona: zona, temporizadores: temporizadores, idsEstrictos: true,
+          almacen: almacen,
+          api: api,
+          dispositivoId: dispositivoId,
+          rolActual: rolActual,
+          seguro: seguro,
+          ahora: ahora,
+          zona: zona,
+          temporizadores: temporizadores,
+          idsEstrictos: true,
         );
 
   /// Solo pruebas con ids cortos: no valida UUID. No existe en producción.
@@ -87,8 +99,15 @@ class SyncService implements Sincronizacion {
     Zona? zona,
     Temporizadores temporizadores = const Temporizadores(),
   }) : this._(
-          almacen: almacen, api: api, dispositivoId: dispositivoId, rolActual: rolActual, seguro: seguro,
-          ahora: ahora, zona: zona, temporizadores: temporizadores, idsEstrictos: false,
+          almacen: almacen,
+          api: api,
+          dispositivoId: dispositivoId,
+          rolActual: rolActual,
+          seguro: seguro,
+          ahora: ahora,
+          zona: zona,
+          temporizadores: temporizadores,
+          idsEstrictos: false,
         );
 
   SyncService._({
@@ -164,7 +183,9 @@ class SyncService implements Sincronizacion {
       if (ops.isEmpty) break;
       final ahora = _ahora();
       final cabeza = ops.first;
-      if (!forzar && cabeza.proximoIntento != null && cabeza.proximoIntento!.isAfter(ahora)) break;
+      if (!forzar &&
+          cabeza.proximoIntento != null &&
+          cabeza.proximoIntento!.isAfter(ahora)) break;
       final lote = ops.take(_tamanoLote).toList();
       estadoEnvio.add(EstadoEnvio.enviando);
       RespuestaPush resp;
@@ -199,16 +220,26 @@ class SyncService implements Sincronizacion {
             _tamanoLote = lote.length ~/ 2;
             continue;
           }
-          _moverAConflicto(cabeza, ResultadoOp(opId: cabeza.opId, resultado: 'RECHAZADA', codigo: 'CUERPO_DEMASIADO_GRANDE'));
+          _moverAConflicto(
+              cabeza,
+              ResultadoOp(
+                  opId: cabeza.opId,
+                  resultado: 'RECHAZADA',
+                  codigo: 'CUERPO_DEMASIADO_GRANDE'));
           continue;
         }
         // La sesión (401, baja, contraseña), un 403 por cambio de rol o el límite de dispositivos no
         // son culpa de la operación: se propagan sin contarlas (S2). El pull detecta el cambio de rol.
         const deSesion = {
-          FalloTipo.sesionInvalida, FalloTipo.cuentaDesactivada, FalloTipo.refreshConcurrente,
-          FalloTipo.cambioPasswordRequerido, FalloTipo.almacenamiento, FalloTipo.accesoDenegado,
+          FalloTipo.sesionInvalida,
+          FalloTipo.cuentaDesactivada,
+          FalloTipo.refreshConcurrente,
+          FalloTipo.cambioPasswordRequerido,
+          FalloTipo.almacenamiento,
+          FalloTipo.accesoDenegado,
         };
-        if (deSesion.contains(f.tipo) || f.codigo == 'DEMASIADOS_DISPOSITIVOS') {
+        if (deSesion.contains(f.tipo) ||
+            f.codigo == 'DEMASIADOS_DISPOSITIVOS') {
           ultimoFallo = f;
           rethrow;
         }
@@ -216,7 +247,13 @@ class SyncService implements Sincronizacion {
         // la operación de la cabeza pasa a conflicto visible (con su código).
         cabeza.rechazosLote++;
         if (cabeza.rechazosLote >= maxRechazosLote) {
-          _moverAConflicto(cabeza, ResultadoOp(opId: cabeza.opId, resultado: 'RECHAZADA', codigo: f.codigo ?? 'RECHAZO_DEL_LOTE', detalle: f.detalle));
+          _moverAConflicto(
+              cabeza,
+              ResultadoOp(
+                  opId: cabeza.opId,
+                  resultado: 'RECHAZADA',
+                  codigo: f.codigo ?? 'RECHAZO_DEL_LOTE',
+                  detalle: f.detalle));
           continue;
         }
         almacen.actualizarOperacion(cabeza);
@@ -233,14 +270,22 @@ class SyncService implements Sincronizacion {
         }
         // Resultado desconocido o error interno del servidor: reintento con espera, nunca conflicto.
         if (!_aplicarResultado(r)) {
-          final op = almacen.operaciones().where((o) => o.opId == r.opId).firstOrNull;
+          final op =
+              almacen.operaciones().where((o) => o.opId == r.opId).firstOrNull;
           if (op != null) _marcarReintento([op], null, ahora);
           detener = true;
         }
       }
       if (detener || resp.retryAfter != null) {
-        final noProc = almacen.operaciones().where((o) => lote.any((l) => l.opId == o.opId) && o.proximoIntento == null).toList();
-        if (noProc.isNotEmpty) _marcarReintento(noProc.take(1).toList(), resp.retryAfter, ahora, sumarIntento: false);
+        final noProc = almacen
+            .operaciones()
+            .where((o) =>
+                lote.any((l) => l.opId == o.opId) && o.proximoIntento == null)
+            .toList();
+        if (noProc.isNotEmpty) {
+          _marcarReintento(noProc.take(1).toList(), resp.retryAfter, ahora,
+              sumarIntento: false);
+        }
         retry = resp.retryAfter;
         break;
       }
@@ -248,11 +293,18 @@ class SyncService implements Sincronizacion {
       // mandar en bucle: se reintenta en el siguiente ciclo.
       if (resp.resultados.isEmpty) break;
     }
-    estadoEnvio.add(almacen.operaciones().isEmpty ? EstadoEnvio.todoEnviado : EstadoEnvio.pendiente);
-    return ResumenPush(resultados: resultados, huboFalloDeTransporte: transporte, retryAfter: retry);
+    estadoEnvio.add(almacen.operaciones().isEmpty
+        ? EstadoEnvio.todoEnviado
+        : EstadoEnvio.pendiente);
+    return ResumenPush(
+        resultados: resultados,
+        huboFalloDeTransporte: transporte,
+        retryAfter: retry);
   }
 
-  void _marcarReintento(List<Operacion> ops, Duration? retryAfter, DateTime ahora, {bool sumarIntento = true}) {
+  void _marcarReintento(
+      List<Operacion> ops, Duration? retryAfter, DateTime ahora,
+      {bool sumarIntento = true}) {
     // Solo cambian `intentos` y `proximoIntento`: el cuerpo de la operación (y su hash) no se toca.
     for (final o in ops) {
       if (sumarIntento) o.intentos++;
@@ -268,7 +320,10 @@ class SyncService implements Sincronizacion {
   /// Un temporizador para cuando venza el primer `proximoIntento` (disparador de sincronización).
   void _programarReintento(DateTime ahora) {
     if (_cerrado) return;
-    final fechas = [for (final o in almacen.operaciones()) if (o.proximoIntento != null) o.proximoIntento!];
+    final fechas = [
+      for (final o in almacen.operaciones())
+        if (o.proximoIntento != null) o.proximoIntento!
+    ];
     if (fechas.isEmpty) return;
     final primera = fechas.reduce((a, b) => a.isBefore(b) ? a : b);
     var espera = primera.difference(ahora);
@@ -282,7 +337,9 @@ class SyncService implements Sincronizacion {
   /// `false` = hay que reintentar la operación (resultado desconocido o error interno).
   bool _aplicarResultado(ResultadoOp r) {
     final op = almacen.operaciones().where((o) => o.opId == r.opId).firstOrNull;
-    if (op == null) return true; // ya resuelta antes (respuesta repetida): idempotente
+    if (op == null) {
+      return true; // ya resuelta antes (respuesta repetida): idempotente
+    }
     switch (r.resultado) {
       case 'APLICADA':
         almacen.quitarOperacion(op.opId);
@@ -292,7 +349,8 @@ class SyncService implements Sincronizacion {
           final p = almacen.leer(Col.paciente, op.entidadId);
           if (p != null) {
             p['duplicadoAvisado'] = true;
-            almacen.guardar(Col.paciente, p, pendiente: p['_pendiente'] == true);
+            almacen.guardar(Col.paciente, p,
+                pendiente: p['_pendiente'] == true);
           }
         }
       case 'CONFLICTO_HORARIO':
@@ -304,7 +362,9 @@ class SyncService implements Sincronizacion {
         _moverAConflicto(op, r);
       case 'RECHAZADA':
         // ERROR_INTERNO / REINTENTAR no son culpa del cambio: se reintenta con espera (M6).
-        if (r.codigo == 'ERROR_INTERNO' || r.codigo == 'REINTENTAR') return false;
+        if (r.codigo == 'ERROR_INTERNO' || r.codigo == 'REINTENTAR') {
+          return false;
+        }
         _moverAConflicto(op, r);
       default:
         return false;
@@ -317,7 +377,9 @@ class SyncService implements Sincronizacion {
     final restantes = almacen.operaciones();
     for (final k in (op.antes ?? {op.clave: null}).keys) {
       final (col, id) = _partirClave(k);
-      if (!restantes.any((o) => o.toca(col, id))) almacen.marcarPendiente(col, id, false);
+      if (!restantes.any((o) => o.toca(col, id))) {
+        almacen.marcarPendiente(col, id, false);
+      }
     }
   }
 
@@ -330,7 +392,8 @@ class SyncService implements Sincronizacion {
       for (final o in todas)
         if (o.opId == op.opId ||
             (o.orden > op.orden &&
-                ((o.entidadId == op.entidadId && o.entidadCol == op.entidadCol) ||
+                ((o.entidadId == op.entidadId &&
+                        o.entidadCol == op.entidadCol) ||
                     (cargoDeOp != null && _cargoRelacionado(o) == cargoDeOp))))
           o,
     ];
@@ -341,14 +404,18 @@ class SyncService implements Sincronizacion {
         if (e.value == null) {
           almacen.quitar(col, id);
         } else {
-          almacen.guardar(col, Map<String, dynamic>.from(e.value!), pendiente: false);
+          almacen.guardar(col, Map<String, dynamic>.from(e.value!),
+              pendiente: false);
         }
       }
     }
     // Lo vigente en el servidor manda sobre la copia restaurada (`entidades` o `detalle.actual`).
     _aplicarEntidades(r.entidades, tras: op, forzar: true);
     final actual = r.detalle?['actual'];
-    if (actual is Map) _upsertRemoto(op.entidadCol, Map<String, dynamic>.from(actual), forzar: true);
+    if (actual is Map) {
+      _upsertRemoto(op.entidadCol, Map<String, dynamic>.from(actual),
+          forzar: true);
+    }
     for (final o in afectadas) {
       almacen.quitarOperacion(o.opId);
     }
@@ -359,10 +426,18 @@ class SyncService implements Sincronizacion {
       id: const Uuid().v4(),
       entidadCol: op.entidadCol,
       entidadId: op.entidadId,
-      codigo: r.resultado == 'CONFLICTO_VERSION' ? 'VERSION_DESACTUALIZADA' : (r.codigo ?? 'RECHAZADA'),
+      codigo: r.resultado == 'CONFLICTO_VERSION'
+          ? 'VERSION_DESACTUALIZADA'
+          : (r.codigo ?? 'RECHAZADA'),
       creadoEn: _ahora().toUtc(),
       tuCambio: [
-        for (final o in afectadas) {'opId': o.opId, 'tipo': o.tipo, 'datos': o.datos, 'versionEsperada': o.versionEsperada},
+        for (final o in afectadas)
+          {
+            'opId': o.opId,
+            'tipo': o.tipo,
+            'datos': o.datos,
+            'versionEsperada': o.versionEsperada
+          },
       ],
       detalle: r.detalle,
     ));
@@ -390,7 +465,8 @@ class SyncService implements Sincronizacion {
     'bloqueos': Col.bloqueo,
   };
 
-  void _aplicarEntidades(Map<String, List<Map<String, dynamic>>> ent, {required Operacion tras, bool forzar = false}) {
+  void _aplicarEntidades(Map<String, List<Map<String, dynamic>>> ent,
+      {required Operacion tras, bool forzar = false}) {
     _pendientesCache = forzar ? null : _clavesPendientes();
     try {
       _aplicarEntidadesInterno(ent, forzar);
@@ -399,7 +475,8 @@ class SyncService implements Sincronizacion {
     }
   }
 
-  void _aplicarEntidadesInterno(Map<String, List<Map<String, dynamic>>> ent, bool forzar) {
+  void _aplicarEntidadesInterno(
+      Map<String, List<Map<String, dynamic>>> ent, bool forzar) {
     for (final e in ent.entries) {
       final col = _clavesEntidades[e.key];
       if (col == null) continue;
@@ -429,12 +506,15 @@ class SyncService implements Sincronizacion {
     return r;
   }
 
-  bool _hayPendiente(Col c, String id) => (_pendientesCache ?? _clavesPendientes()).contains(claveDoc(c, id));
+  bool _hayPendiente(Col c, String id) =>
+      (_pendientesCache ?? _clavesPendientes()).contains(claveDoc(c, id));
 
   /// Aplica un documento del servidor respetando las operaciones pendientes del teléfono.
   void _upsertRemoto(Col col, Map<String, dynamic> d, {bool forzar = false}) {
     final id = d['id'] as String?;
-    if (id == null || (idsEstrictos && !_reUuid.hasMatch(id))) return; // B5: ids ajenos se ignoran
+    if (id == null || (idsEstrictos && !_reUuid.hasMatch(id))) {
+      return; // B5: ids ajenos se ignoran
+    }
     final pendiente = !forzar && _hayPendiente(col, id);
     if (d['borradoEn'] != null || d['fueraDeVentana'] == true) {
       if (!pendiente) almacen.quitar(col, id);
@@ -443,7 +523,9 @@ class SyncService implements Sincronizacion {
     if (pendiente) return; // el resultado del push traerá lo vigente
     final local = almacen.leer(col, id);
     final vRemota = (d['version'] as int?) ?? 0;
-    if (forzar || local == null || vRemota >= ((local['version'] as int?) ?? 0)) {
+    if (forzar ||
+        local == null ||
+        vRemota >= ((local['version'] as int?) ?? 0)) {
       final nuevo = Map<String, dynamic>.from(d);
       // Se conservan marcas solo locales (retención de paciente, aviso de duplicado).
       if (local != null && col == Col.paciente) {
@@ -500,7 +582,8 @@ class SyncService implements Sincronizacion {
   Future<void> descargar() async {
     var est = almacen.estado();
     final rol = rolActual();
-    var inicial = est.cursor == null || (est.rolDatos != null && rol != null && est.rolDatos != rol);
+    var inicial = est.cursor == null ||
+        (est.rolDatos != null && rol != null && est.rolDatos != rol);
     while (true) {
       try {
         if (inicial) {
@@ -510,7 +593,8 @@ class SyncService implements Sincronizacion {
         }
         break;
       } on TypeError {
-        throw const ApiFallo(FalloTipo.desconocido); // respuesta con otra forma: fallo de sincronización
+        throw const ApiFallo(FalloTipo
+            .desconocido); // respuesta con otra forma: fallo de sincronización
       } on FormatException {
         throw const ApiFallo(FalloTipo.desconocido);
       } on ApiFallo catch (f) {
@@ -530,8 +614,11 @@ class SyncService implements Sincronizacion {
     var hayMas = true;
     var paginas = 0;
     while (hayMas) {
-      if (++paginas > maxPaginasPull) throw const ApiFallo(FalloTipo.desconocido);
-      final r = await api.cambios(almacen.estado().cursor, rolDatos: almacen.estado().rolDatos);
+      if (++paginas > maxPaginasPull) {
+        throw const ApiFallo(FalloTipo.desconocido);
+      }
+      final r = await api.cambios(almacen.estado().cursor,
+          rolDatos: almacen.estado().rolDatos);
       _aplicarPagina(r, null);
       final est = almacen.estado();
       est.cursor = (r['cursor'] as String?) ?? est.cursor;
@@ -548,17 +635,27 @@ class SyncService implements Sincronizacion {
     String? cursorFinal;
     var paginas = 0;
     do {
-      if (++paginas > maxPaginasPull) throw const ApiFallo(FalloTipo.desconocido);
+      if (++paginas > maxPaginasPull) {
+        throw const ApiFallo(FalloTipo.desconocido);
+      }
       final r = await api.inicial(pagina: pagina);
       _aplicarPagina(r, vistos);
       cursorFinal = (r['cursor'] as String?) ?? cursorFinal;
       pagina = r['siguiente'] as String?;
     } while (pagina != null);
     final conPendientes = _clavesPendientes();
-    for (final c in [Col.cita, Col.cargo, Col.pago, Col.paciente, Col.bloqueo]) {
+    for (final c in [
+      Col.cita,
+      Col.cargo,
+      Col.pago,
+      Col.paciente,
+      Col.bloqueo
+    ]) {
       for (final d in almacen.listar(c)) {
         final id = d['id'] as String;
-        if (!vistos.contains(claveDoc(c, id)) && d['_pendiente'] != true && !conPendientes.contains(claveDoc(c, id))) {
+        if (!vistos.contains(claveDoc(c, id)) &&
+            d['_pendiente'] != true &&
+            !conPendientes.contains(claveDoc(c, id))) {
           almacen.quitar(c, id);
         }
       }
@@ -587,7 +684,8 @@ class SyncService implements Sincronizacion {
     final hoy = _hoyUtc();
     if (est.ultimaVentana != null && est.ultimaVentana!.isAfter(hoy)) return;
     final tope = hoy.add(const Duration(days: ventanaAdelanteDias));
-    var desde = est.ventanaHasta ?? hoy.subtract(const Duration(days: ventanaAtrasDias));
+    var desde = est.ventanaHasta ??
+        hoy.subtract(const Duration(days: ventanaAtrasDias));
     if (tope.difference(desde).inDays > maxDiasRango * _maxTramosVentana) {
       await _cargaInicial(); // hueco grande (el teléfono estuvo mucho tiempo sin abrirse)
       return;
@@ -596,14 +694,20 @@ class SyncService implements Sincronizacion {
       final fin = desde.add(const Duration(days: maxDiasRango));
       final hasta = fin.isAfter(tope) ? tope : fin;
       final r = await api.citas(desde, hasta);
-      for (final e in const [('pacientes', Col.paciente), ('citas', Col.cita), ('cargos', Col.cargo), ('pagos', Col.pago)]) {
+      for (final e in const [
+        ('pacientes', Col.paciente),
+        ('citas', Col.cita),
+        ('cargos', Col.cargo),
+        ('pagos', Col.pago)
+      ]) {
         for (final x in (r[e.$1] as List? ?? const [])) {
           _upsertRemoto(e.$2, Map<String, dynamic>.from(x as Map));
         }
       }
       desde = hasta;
       final parcial = almacen.estado();
-      parcial.ventanaHasta = hasta; // si falla un tramo, el siguiente ciclo sigue desde aquí
+      parcial.ventanaHasta =
+          hasta; // si falla un tramo, el siguiente ciclo sigue desde aquí
       almacen.guardarEstado(parcial);
     }
     final fin = almacen.estado();
@@ -616,30 +720,49 @@ class SyncService implements Sincronizacion {
     final corte = _hoyUtc().subtract(const Duration(days: ventanaAtrasDias));
     final ops = almacen.operaciones();
     bool libre(Col c, String id) => !ops.any((o) => o.toca(c, id));
-    for (final d in almacen.citasEntre(DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), corte)) {
+    for (final d in almacen.citasEntre(
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true), corte)) {
       final id = d['id'] as String;
-      if (d['_pendiente'] != true && libre(Col.cita, id)) almacen.quitar(Col.cita, id);
+      if (d['_pendiente'] != true && libre(Col.cita, id)) {
+        almacen.quitar(Col.cita, id);
+      }
     }
     final citas = {for (final c in almacen.listar(Col.cita)) c['id'] as String};
     final cargos = almacen.listar(Col.cargo);
     for (final c in cargos) {
       final id = c['id'] as String;
       final citaId = c['citaId'] as String?;
-      if (c['estado'] != 'PENDIENTE' && citaId != null && !citas.contains(citaId) && c['_pendiente'] != true && libre(Col.cargo, id)) {
+      if (c['estado'] != 'PENDIENTE' &&
+          citaId != null &&
+          !citas.contains(citaId) &&
+          c['_pendiente'] != true &&
+          libre(Col.cargo, id)) {
         almacen.quitar(Col.cargo, id);
       }
     }
-    final cargosVivos = {for (final c in almacen.listar(Col.cargo)) c['id'] as String};
+    final cargosVivos = {
+      for (final c in almacen.listar(Col.cargo)) c['id'] as String
+    };
     for (final p in almacen.listar(Col.pago)) {
-      if (!cargosVivos.contains(p['cargoId']) && p['_pendiente'] != true) almacen.quitar(Col.pago, p['id'] as String);
+      if (!cargosVivos.contains(p['cargoId']) && p['_pendiente'] != true) {
+        almacen.quitar(Col.pago, p['id'] as String);
+      }
     }
-    final conCita = {for (final c in almacen.listar(Col.cita)) c['pacienteId'] as String};
-    final conCargo = {for (final c in almacen.listar(Col.cargo)) c['pacienteId'] as String};
+    final conCita = {
+      for (final c in almacen.listar(Col.cita)) c['pacienteId'] as String
+    };
+    final conCargo = {
+      for (final c in almacen.listar(Col.cargo)) c['pacienteId'] as String
+    };
     final ahoraMs = _ahora().millisecondsSinceEpoch;
     for (final p in almacen.listar(Col.paciente)) {
       final id = p['id'] as String;
       final retenido = (p['retenidoHasta'] as int?) ?? 0;
-      if (!conCita.contains(id) && !conCargo.contains(id) && p['_pendiente'] != true && libre(Col.paciente, id) && retenido < ahoraMs) {
+      if (!conCita.contains(id) &&
+          !conCargo.contains(id) &&
+          p['_pendiente'] != true &&
+          libre(Col.paciente, id) &&
+          retenido < ahoraMs) {
         almacen.quitar(Col.paciente, id);
       }
     }
@@ -649,7 +772,9 @@ class SyncService implements Sincronizacion {
   void retenerPaciente(String id) {
     final p = almacen.leer(Col.paciente, id);
     if (p == null) return;
-    p['retenidoHasta'] = _ahora().add(const Duration(days: _retenerPacienteDias)).millisecondsSinceEpoch;
+    p['retenidoHasta'] = _ahora()
+        .add(const Duration(days: _retenerPacienteDias))
+        .millisecondsSinceEpoch;
     almacen.guardar(Col.paciente, p, pendiente: p['_pendiente'] == true);
   }
 
@@ -662,18 +787,22 @@ class SyncService implements Sincronizacion {
     if (raw == null) return;
     // El servidor admite 5 incidentes por hora: tras un fallo no se insiste en cada ciclo.
     final ultimo = _ultimoIntentoIncidente;
-    if (ultimo != null && _ahora().difference(ultimo) < const Duration(minutes: 15)) return;
+    if (ultimo != null &&
+        _ahora().difference(ultimo) < const Duration(minutes: 15)) return;
     _ultimoIntentoIncidente = _ahora();
     try {
       final c = Map<String, dynamic>.from(jsonDecode(raw) as Map);
       final perdidas = (c['operacionesPerdidas'] as int?) ?? 0;
-      c['operacionesPerdidas'] = perdidas > maxOperacionesIncidente ? maxOperacionesIncidente : perdidas; // contrato: <= 1000
+      c['operacionesPerdidas'] = perdidas > maxOperacionesIncidente
+          ? maxOperacionesIncidente
+          : perdidas; // contrato: <= 1000
       await api.incidente(c);
       await seguro.delete(claveIncidentePendiente);
     } on ApiFallo {
       // Sin red, servidor caído o 429: la marca queda para más tarde.
     } on FormatException {
-      await seguro.delete(claveIncidentePendiente); // marca ilegible: no se puede enviar nunca
+      await seguro.delete(
+          claveIncidentePendiente); // marca ilegible: no se puede enviar nunca
     }
   }
 
@@ -752,7 +881,8 @@ class SyncService implements Sincronizacion {
       if (i <= 0) continue;
       final tipo = k.substring(0, i), id = k.substring(i + 1);
       if (tipo == 'op') {
-        almacen.quitarOperacion(id); // una operación que no se puede leer no se puede enviar
+        almacen.quitarOperacion(
+            id); // una operación que no se puede leer no se puede enviar
         descartadas++; // y la persona debe enterarse: era un cambio suyo (M-B)
       } else if (tipo == 'conf') {
         almacen.quitarConflicto(id);
@@ -829,5 +959,6 @@ extension OperacionX on Operacion {
 
   /// ¿Esta operación toca el documento (por su entidad o por los que modifica)?
   bool toca(Col c, String id) =>
-      (entidadCol == c && entidadId == id) || (antes?.containsKey(claveDoc(c, id)) ?? false);
+      (entidadCol == c && entidadId == id) ||
+      (antes?.containsKey(claveDoc(c, id)) ?? false);
 }

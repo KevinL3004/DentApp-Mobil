@@ -30,8 +30,8 @@ class PlanApi {
 
   /// `GET /planes/opciones` (cualquier rol del personal, `no-store`): doctores activos y motivos de rechazo.
   Future<OpcionesPlan> opciones() => _llamar(() async {
-        final r = await _dio.get<dynamic>('/planes/opciones',
-            options: await _opts());
+        final r =
+            await _dio.get<dynamic>('/planes/opciones', options: await _opts());
         if (r.data is! Map) throw const ApiFallo(FalloTipo.servidor);
         return OpcionesPlan.desde(Map<String, dynamic>.from(r.data as Map));
       });

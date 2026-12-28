@@ -21,11 +21,27 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
+      # Formato: todos los .dart versionados salvo lib/objectbox.g.dart (generado; build_runner lo regenera arriba).
+      - name: Verificar formato (dart format)
+        run: git ls-files -z '*.dart' | grep -zv '^lib/objectbox\.g\.dart$' | xargs -0 dart format --output=none --set-exit-if-changed
       - run: flutter analyze
-      # Librería nativa de ObjectBox para Linux (script oficial de objectbox-dart fijado al commit de la etiqueta v4.1.0,
-      # igual que el paquete). Sin ella, las pruebas de integración de test/integracion fallan en CI.
-      - name: Instalar libobjectbox (4.1.0)
-        run: bash <(curl -fsSL https://raw.githubusercontent.com/objectbox/objectbox-dart/3522b2fdb30fe0a297bfc498e032dcca1ec990ce/install.sh) --quiet
+      # Librería nativa de ObjectBox 4.1.0 para Linux x64 (misma versión que el paquete objectbox). Se descarga
+      # directamente de la release oficial y se verifica su SHA-256 antes de extraerla; ya no se ejecuta el script
+      # install.sh de objectbox-dart, que a su vez ejecutaba download.sh de objectbox-c (rama main, sin fijar).
+      # Al actualizar objectbox, cambia la versión en la URL y el hash (sha256sum del nuevo tar.gz).
+      # URL: https://github.com/objectbox/objectbox-c/releases/download/v4.1.0/objectbox-linux-x64.tar.gz
+      # SHA-256: dd4b725f2215485557e649bd44206004c6ee30519bd75d167670d7cc33104825
+      # Sin ella, las pruebas de integración de test/integracion fallan en CI.
+      - name: Instalar libobjectbox (4.1.0, verificada por SHA-256)
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --output objectbox-linux-x64.tar.gz \
+            https://github.com/objectbox/objectbox-c/releases/download/v4.1.0/objectbox-linux-x64.tar.gz
+          echo "dd4b725f2215485557e649bd44206004c6ee30519bd75d167670d7cc33104825  objectbox-linux-x64.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/objectbox" lib
+          tar -xzf objectbox-linux-x64.tar.gz -C "$RUNNER_TEMP/objectbox"
+          cp "$RUNNER_TEMP/objectbox/lib/libobjectbox.so" lib/
+          rm objectbox-linux-x64.tar.gz
       - run: flutter test
         env:
           CI: 'true'

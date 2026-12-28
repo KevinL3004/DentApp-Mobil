@@ -10,13 +10,15 @@ abstract class Biometria {
 
 /// `local_auth` 2.3.0: solo biometría (`biometricOnly`); el respaldo es el PIN propio.
 class BiometriaLocalAuth implements Biometria {
-  BiometriaLocalAuth([LocalAuthentication? la]) : _la = la ?? LocalAuthentication();
+  BiometriaLocalAuth([LocalAuthentication? la])
+      : _la = la ?? LocalAuthentication();
   final LocalAuthentication _la;
 
   @override
   Future<bool> disponible() async {
     try {
-      return await _la.canCheckBiometrics && (await _la.getAvailableBiometrics()).isNotEmpty;
+      return await _la.canCheckBiometrics &&
+          (await _la.getAvailableBiometrics()).isNotEmpty;
     } catch (_) {
       return false;
     }
@@ -27,7 +29,8 @@ class BiometriaLocalAuth implements Biometria {
     try {
       return await _la.authenticate(
         localizedReason: motivo,
-        options: const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
+        options:
+            const AuthenticationOptions(biometricOnly: true, stickyAuth: true),
       );
     } catch (_) {
       return false; // cancelado o no disponible: se usa el PIN

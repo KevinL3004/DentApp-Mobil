@@ -37,11 +37,14 @@ void main() {
   setUp(() {
     almacen = FakeAlmacen();
     ahora = DateTime.utc(2026, 12, 10, 14);
-    pin = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+    pin = PinStore(almacen,
+        iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
   });
 
   group('PIN', () {
-    test('no se guarda en claro: pin_v1 = base64(sal ‖ hash) con iteraciones aparte', () async {
+    test(
+        'no se guarda en claro: pin_v1 = base64(sal ‖ hash) con iteraciones aparte',
+        () async {
       await pin.guardar('482915');
       final raw = almacen.datos['pin_v1']!;
       final bytes = base64.decode(raw);
@@ -60,14 +63,26 @@ void main() {
     });
 
     test('rechaza PIN triviales o mal formados', () {
-      for (final malo in ['000000', '111111', '123456', '654321', '234567', '121212', '12345', 'abcdef', '1234567']) {
+      for (final malo in [
+        '000000',
+        '111111',
+        '123456',
+        '654321',
+        '234567',
+        '121212',
+        '12345',
+        'abcdef',
+        '1234567'
+      ]) {
         expect(PinStore.validar(malo), isNotNull, reason: malo);
       }
       expect(PinStore.validar('482915'), isNull);
       expect(() => pin.guardar('123456'), throwsArgumentError);
     });
 
-    test('4 fallos sin espera; del 5.º en adelante espera de 30 s que se duplica', () async {
+    test(
+        '4 fallos sin espera; del 5.º en adelante espera de 30 s que se duplica',
+        () async {
       await pin.guardar('482915');
       for (var i = 1; i <= 4; i++) {
         final r = await pin.verificar('000001');
@@ -83,13 +98,17 @@ void main() {
       expect(sexto.esperaHasta, ahora.add(const Duration(seconds: 60)));
     });
 
-    test('el contador sobrevive a reinicios, el acierto lo reinicia y a los 10 fallos se agota', () async {
+    test(
+        'el contador sobrevive a reinicios, el acierto lo reinicia y a los 10 fallos se agota',
+        () async {
       await pin.guardar('482915');
       await pin.verificar('000001');
       await pin.verificar('000001');
-      final otroProceso = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+      final otroProceso = PinStore(almacen,
+          iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
       expect((await otroProceso.verificar('000001')).fallos, 3);
-      expect((await otroProceso.verificar('482915')).resultado, ResultadoPin.correcto);
+      expect((await otroProceso.verificar('482915')).resultado,
+          ResultadoPin.correcto);
       expect(almacen.datos.containsKey('pin_fallos'), isFalse);
       for (var i = 0; i < 9; i++) {
         ahora = ahora.add(const Duration(hours: 5));
@@ -122,7 +141,8 @@ void main() {
       env.sesionGuardada();
       c = ProviderContainer(overrides: [
         ...env.overrides,
-        pinStoreProvider.overrideWithValue(PinStore(env.almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora)),
+        pinStoreProvider.overrideWithValue(PinStore(env.almacen,
+            iteraciones: 1000, usarIsolate: false, ahora: () => ahora)),
         biometriaProvider.overrideWithValue(bio),
         cronometroProvider.overrideWithValue(() => reloj),
       ]);
@@ -136,30 +156,53 @@ void main() {
       await c.read(authControllerProvider.notifier).iniciar();
     }
 
-    test('al abrir con sesión y PIN pide desbloqueo antes de la agenda', () async {
+    test('al abrir con sesión y PIN pide desbloqueo antes de la agenda',
+        () async {
       await conSesionYPin();
       await c.read(bloqueoControllerProvider.notifier).iniciar();
       expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.bloqueada);
-      expect(decidirRedireccion('/agenda', c.read(authControllerProvider), const MfaFlowState(), c.read(bloqueoControllerProvider)), '/bloqueo');
+      expect(
+          decidirRedireccion('/agenda', c.read(authControllerProvider),
+              const MfaFlowState(), c.read(bloqueoControllerProvider)),
+          '/bloqueo');
       // También mientras se comprueba la sesión (antes del chequeo del tope).
-      expect(decidirRedireccion('/cargando', const AuthState(estado: EstadoSesion.iniciando), const MfaFlowState(), c.read(bloqueoControllerProvider)), '/bloqueo');
+      expect(
+          decidirRedireccion(
+              '/cargando',
+              const AuthState(estado: EstadoSesion.iniciando),
+              const MfaFlowState(),
+              c.read(bloqueoControllerProvider)),
+          '/bloqueo');
     });
 
-    test('sin sesión no hay nada que bloquear; sesión sin PIN obliga a crearlo', () async {
+    test('sin sesión no hay nada que bloquear; sesión sin PIN obliga a crearlo',
+        () async {
       final limpio = Entorno(bloqueoReal: true);
       final c2 = ProviderContainer(overrides: [
         ...limpio.overrides,
-        pinStoreProvider.overrideWithValue(PinStore(limpio.almacen, iteraciones: 1000, usarIsolate: false)),
+        pinStoreProvider.overrideWithValue(
+            PinStore(limpio.almacen, iteraciones: 1000, usarIsolate: false)),
       ]);
       addTearDown(c2.dispose);
       await c2.read(bloqueoControllerProvider.notifier).iniciar();
-      expect(c2.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
-      await c.read(bloqueoControllerProvider.notifier).iniciar(); // hay sesión y no hay PIN
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.configurarPin);
-      expect(decidirRedireccion('/agenda', const AuthState(estado: EstadoSesion.autenticada), const MfaFlowState(), c.read(bloqueoControllerProvider)), '/bloqueo/configurar');
+      expect(c2.read(bloqueoControllerProvider).estado,
+          EstadoBloqueo.desbloqueada);
+      await c
+          .read(bloqueoControllerProvider.notifier)
+          .iniciar(); // hay sesión y no hay PIN
+      expect(c.read(bloqueoControllerProvider).estado,
+          EstadoBloqueo.configurarPin);
+      expect(
+          decidirRedireccion(
+              '/agenda',
+              const AuthState(estado: EstadoSesion.autenticada),
+              const MfaFlowState(),
+              c.read(bloqueoControllerProvider)),
+          '/bloqueo/configurar');
     });
 
-    test('la biometría desbloquea; si falla o se cancela se usa el PIN', () async {
+    test('la biometría desbloquea; si falla o se cancela se usa el PIN',
+        () async {
       await conSesionYPin(biometria: true);
       final n = c.read(bloqueoControllerProvider.notifier);
       await n.iniciar();
@@ -168,7 +211,8 @@ void main() {
       expect(await n.desbloquearConBiometria(), isFalse);
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
       await n.desbloquearConPin('482915');
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      expect(
+          c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
       bio.resultado = true;
       await n.configurar('482915', usarBiometria: true);
       bio.resultado = false;
@@ -179,18 +223,22 @@ void main() {
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
       bio.resultado = true;
       expect(await n.desbloquearConBiometria(), isTrue);
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      expect(
+          c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
       expect(bio.llamadas, 3);
     });
 
-    test('sin biometría disponible no se ofrece aunque esté activada', () async {
+    test('sin biometría disponible no se ofrece aunque esté activada',
+        () async {
       await conSesionYPin(biometria: true);
       bio.hay = false;
       await c.read(bloqueoControllerProvider.notifier).iniciar();
       expect(c.read(bloqueoControllerProvider).biometria, isFalse);
     });
 
-    test('menos de 5 min en segundo plano no bloquea; 5 min o más sí (reloj monotónico)', () async {
+    test(
+        'menos de 5 min en segundo plano no bloquea; 5 min o más sí (reloj monotónico)',
+        () async {
       await conSesionYPin();
       final n = c.read(bloqueoControllerProvider.notifier);
       await n.iniciar();
@@ -198,25 +246,30 @@ void main() {
       n.alPausar();
       reloj = const Duration(minutes: 4, seconds: 59);
       await n.alReanudar();
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      expect(
+          c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
       n.alPausar();
       reloj += const Duration(minutes: 5);
       await n.alReanudar();
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
     });
 
-    test('M1: el reloj de pared también cuenta (el monotónico no avanza con el teléfono dormido)', () async {
+    test(
+        'M1: el reloj de pared también cuenta (el monotónico no avanza con el teléfono dormido)',
+        () async {
       await conSesionYPin();
       final n = c.read(bloqueoControllerProvider.notifier);
       await n.iniciar();
       await n.desbloquearConPin('482915');
       n.alPausar();
-      env.ahora = env.ahora.add(const Duration(minutes: 6)); // el monotónico quedó en 0
+      env.ahora =
+          env.ahora.add(const Duration(minutes: 6)); // el monotónico quedó en 0
       await n.alReanudar();
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
     });
 
-    test('M1: si el reloj de pared retrocedió se bloquea (alguien lo movió)', () async {
+    test('M1: si el reloj de pared retrocedió se bloquea (alguien lo movió)',
+        () async {
       await conSesionYPin();
       final n = c.read(bloqueoControllerProvider.notifier);
       await n.iniciar();
@@ -227,7 +280,8 @@ void main() {
       expect(c.read(bloqueoControllerProvider).bloqueada, isTrue);
     });
 
-    test('M1: con ambos relojes por debajo de 5 minutos no se bloquea', () async {
+    test('M1: con ambos relojes por debajo de 5 minutos no se bloquea',
+        () async {
       await conSesionYPin();
       final n = c.read(bloqueoControllerProvider.notifier);
       await n.iniciar();
@@ -236,30 +290,42 @@ void main() {
       env.ahora = env.ahora.add(const Duration(minutes: 4));
       reloj = const Duration(minutes: 4);
       await n.alReanudar();
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      expect(
+          c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
     });
 
-    test('M3: el PIN se guarda antes y la biometría se verifica una vez al activarla', () async {
+    test(
+        'M3: el PIN se guarda antes y la biometría se verifica una vez al activarla',
+        () async {
       await c.read(bloqueoControllerProvider.notifier).iniciar(); // sin PIN
       final vistoPin = <bool>[];
-      bio.alAutenticar = () async => vistoPin.add(await c.read(pinStoreProvider).tienePin());
-      await c.read(bloqueoControllerProvider.notifier).configurar('482915', usarBiometria: true);
+      bio.alAutenticar =
+          () async => vistoPin.add(await c.read(pinStoreProvider).tienePin());
+      await c
+          .read(bloqueoControllerProvider.notifier)
+          .configurar('482915', usarBiometria: true);
       expect(bio.llamadas, 1);
       expect(vistoPin, [true], reason: 'primero el PIN, luego la biometría');
       expect(await c.read(pinStoreProvider).biometriaActivada(), isTrue);
     });
 
-    test('M3: si la biometría no se verifica no se activa (queda solo el PIN)', () async {
+    test('M3: si la biometría no se verifica no se activa (queda solo el PIN)',
+        () async {
       bio.resultado = false;
       await c.read(bloqueoControllerProvider.notifier).iniciar();
-      final r = await c.read(bloqueoControllerProvider.notifier).configurar('482915', usarBiometria: true);
+      final r = await c
+          .read(bloqueoControllerProvider.notifier)
+          .configurar('482915', usarBiometria: true);
       expect(r.biometriaActivada, isFalse);
       expect(await c.read(pinStoreProvider).tienePin(), isTrue);
       expect(await c.read(pinStoreProvider).biometriaActivada(), isFalse);
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
+      expect(
+          c.read(bloqueoControllerProvider).estado, EstadoBloqueo.desbloqueada);
     });
 
-    test('10 fallos: cierra la sesión (tokens) pero conserva los datos y borra el PIN', () async {
+    test(
+        '10 fallos: cierra la sesión (tokens) pero conserva los datos y borra el PIN',
+        () async {
       await conSesionYPin();
       env.almacen.datos['dueno_datos_id'] = 'u1';
       final n = c.read(bloqueoControllerProvider.notifier);
@@ -276,7 +342,8 @@ void main() {
       expect(await c.read(pinStoreProvider).tienePin(), isFalse);
       // Tras el login completo se pide un PIN nuevo.
       await n.sesionIniciada();
-      expect(c.read(bloqueoControllerProvider).estado, EstadoBloqueo.configurarPin);
+      expect(c.read(bloqueoControllerProvider).estado,
+          EstadoBloqueo.configurarPin);
     });
 
     test('"Olvidé mi PIN" hace lo mismo sin esperar a los 10 fallos', () async {
@@ -300,12 +367,17 @@ void main() {
       env.almacen.datos['pin_v1'] = 'x';
     });
 
-    test('un 401 con ese código borra datos locales (llave y base), PIN y tokens, sin enviar pendientes', () async {
-      env.adapter.rutas['GET /agenda/citas'] = (_) => json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
+    test(
+        'un 401 con ese código borra datos locales (llave y base), PIN y tokens, sin enviar pendientes',
+        () async {
+      env.adapter.rutas['GET /agenda/citas'] =
+          (_) => json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
       await c.read(authControllerProvider.notifier).iniciar();
       env.sync.pendientes = 3;
-      await expectLater(c.read(dioProvider).get<dynamic>('/agenda/citas'), throwsA(anything));
-      await esperarHasta(() => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
+      await expectLater(
+          c.read(dioProvider).get<dynamic>('/agenda/citas'), throwsA(anything));
+      await esperarHasta(
+          () => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
       expect(env.datos.borrados, 1);
       expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
       expect(env.almacen.datos.containsKey('dueno_datos_id'), isFalse);
@@ -316,19 +388,26 @@ void main() {
     });
 
     test('SESION_INVALIDA conserva los datos locales (UX-3)', () async {
-      env.adapter.rutas['GET /agenda/citas'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
-      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
+      env.adapter.rutas['GET /agenda/citas'] =
+          (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
+      env.adapter.rutas['POST /auth/refresh'] =
+          (_) => json(401, errorJson(401, 'SESION_INVALIDA'));
       await c.read(authControllerProvider.notifier).iniciar();
-      await expectLater(c.read(dioProvider).get<dynamic>('/agenda/citas'), throwsA(anything));
+      await expectLater(
+          c.read(dioProvider).get<dynamic>('/agenda/citas'), throwsA(anything));
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(env.datos.borrados, 0);
       expect(c.read(avisoLoginProvider), AvisoLogin.sesionExpirada);
     });
 
-    test('también al renovar la sesión: refresh con CUENTA_DESACTIVADA borra todo', () async {
-      env.adapter.rutas['POST /auth/refresh'] = (_) => json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
+    test(
+        'también al renovar la sesión: refresh con CUENTA_DESACTIVADA borra todo',
+        () async {
+      env.adapter.rutas['POST /auth/refresh'] =
+          (_) => json(401, errorJson(401, 'CUENTA_DESACTIVADA'));
       await c.read(authControllerProvider.notifier).iniciar();
-      await esperarHasta(() => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
+      await esperarHasta(
+          () => c.read(avisoLoginProvider) == AvisoLogin.cuentaDesactivada);
       expect(env.datos.borrados, 1);
       expect(c.read(avisoLoginProvider), AvisoLogin.cuentaDesactivada);
       expect(env.almacen.datos.containsKey('refresh_token'), isFalse);
@@ -338,10 +417,13 @@ void main() {
 
 // B1 (seguridad): la espera del PIN usa el reloj de pared; si retrocedió no puede dejar al usuario esperando días.
 void pruebasEsperaPin() {
-  test('B1: si el reloj retrocedió la espera guardada se ignora (no queda bloqueado por un reloj adelantado antes)', () async {
+  test(
+      'B1: si el reloj retrocedió la espera guardada se ignora (no queda bloqueado por un reloj adelantado antes)',
+      () async {
     final almacen = FakeAlmacen();
     var ahora = DateTime.utc(2026, 12, 10, 14);
-    final pin = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+    final pin = PinStore(almacen,
+        iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
     await pin.guardar('482915');
     for (var i = 0; i < 5; i++) {
       await pin.verificar('000001'); // el 5.º fija una espera de 30 s
@@ -351,10 +433,12 @@ void pruebasEsperaPin() {
     expect((await pin.verificar('482915')).resultado, ResultadoPin.correcto);
   });
 
-  test('B1: sin retroceso la espera sigue vigente y vence con el tiempo', () async {
+  test('B1: sin retroceso la espera sigue vigente y vence con el tiempo',
+      () async {
     final almacen = FakeAlmacen();
     var ahora = DateTime.utc(2026, 12, 10, 14);
-    final pin = PinStore(almacen, iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
+    final pin = PinStore(almacen,
+        iteraciones: 1000, usarIsolate: false, ahora: () => ahora);
     await pin.guardar('482915');
     for (var i = 0; i < 5; i++) {
       await pin.verificar('000001');

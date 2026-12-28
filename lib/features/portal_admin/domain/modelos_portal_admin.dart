@@ -17,7 +17,8 @@ class PacienteRef {
   const PacienteRef(this.id, this.nombres, this.apellidos);
   factory PacienteRef.desde(Object? j) {
     if (j is! Map) throw const FormatException('paciente');
-    return PacienteRef(_texto(j['id']), _texto(j['nombres']), _texto(j['apellidos']));
+    return PacienteRef(
+        _texto(j['id']), _texto(j['nombres']), _texto(j['apellidos']));
   }
   final String id;
   final String nombres;
@@ -28,8 +29,15 @@ class PacienteRef {
 /// Solicitud de cuenta del portal pendiente (aviso `solicitudesPortal`). El móvil solo la **lee**:
 /// aprobar o denegar (con verificación de identidad) se hace en la web.
 class SolicitudCuentaAviso {
-  const SolicitudCuentaAviso({required this.id, required this.tipo, required this.nombres, required this.apellidos, required this.creadoEn, required this.vencida72h});
-  factory SolicitudCuentaAviso.desde(Map<String, dynamic> j) => SolicitudCuentaAviso(
+  const SolicitudCuentaAviso(
+      {required this.id,
+      required this.tipo,
+      required this.nombres,
+      required this.apellidos,
+      required this.creadoEn,
+      required this.vencida72h});
+  factory SolicitudCuentaAviso.desde(Map<String, dynamic> j) =>
+      SolicitudCuentaAviso(
         id: _texto(j['id']),
         tipo: _texto(j['tipo']),
         nombres: _texto(j['nombres']),
@@ -54,7 +62,12 @@ class SolicitudCuentaAviso {
 /// Cita `SOLICITADA` con inicio en las próximas 24 h o ya pasada (aviso `citasSinPago`).
 /// Sigue apartada y **nunca** se cancela sola.
 class CitaSinPagoAviso {
-  const CitaSinPagoAviso({required this.citaId, required this.inicio, required this.doctorId, required this.paciente, required this.comprobantePendiente});
+  const CitaSinPagoAviso(
+      {required this.citaId,
+      required this.inicio,
+      required this.doctorId,
+      required this.paciente,
+      required this.comprobantePendiente});
   factory CitaSinPagoAviso.desde(Map<String, dynamic> j) => CitaSinPagoAviso(
         citaId: _texto(j['citaId']),
         inicio: _fecha(j['inicio']),
@@ -89,19 +102,26 @@ class AvisosPortal {
 }
 
 /// Motivos de rechazo de un comprobante (enum cerrado del servidor).
-enum MotivoRechazoComprobante { ilegible, montoIncorrecto, depositoNoEncontrado, otro }
+enum MotivoRechazoComprobante {
+  ilegible,
+  montoIncorrecto,
+  depositoNoEncontrado,
+  otro
+}
 
 extension MotivoRechazoComprobanteX on MotivoRechazoComprobante {
   String get api => switch (this) {
         MotivoRechazoComprobante.ilegible => 'ILEGIBLE',
         MotivoRechazoComprobante.montoIncorrecto => 'MONTO_INCORRECTO',
-        MotivoRechazoComprobante.depositoNoEncontrado => 'DEPOSITO_NO_ENCONTRADO',
+        MotivoRechazoComprobante.depositoNoEncontrado =>
+          'DEPOSITO_NO_ENCONTRADO',
         MotivoRechazoComprobante.otro => 'OTRO',
       };
   String get etiqueta => switch (this) {
         MotivoRechazoComprobante.ilegible => 'Ilegible',
         MotivoRechazoComprobante.montoIncorrecto => 'Monto incorrecto',
-        MotivoRechazoComprobante.depositoNoEncontrado => 'No encontré el depósito',
+        MotivoRechazoComprobante.depositoNoEncontrado =>
+          'No encontré el depósito',
         MotivoRechazoComprobante.otro => 'Otro',
       };
 }
@@ -128,7 +148,9 @@ class ComprobantePendiente {
     if (cita is! Map) throw const FormatException('cita');
     final monto = parseQuetzales(_texto(j['monto']));
     final version = j['version'];
-    if (monto == null || version is! int) throw const FormatException('comprobante');
+    if (monto == null || version is! int) {
+      throw const FormatException('comprobante');
+    }
     return ComprobantePendiente(
       id: _texto(j['id']),
       version: version,
@@ -158,6 +180,10 @@ class ComprobantePendiente {
 }
 
 /// Medios que admite un comprobante: nunca efectivo (hay una imagen de un depósito o transferencia).
-List<MedioPago> get mediosDeComprobante => [for (final m in MedioPago.values) if (m != MedioPago.efectivo) m];
+List<MedioPago> get mediosDeComprobante => [
+      for (final m in MedioPago.values)
+        if (m != MedioPago.efectivo) m
+    ];
 
-MedioPago medioDe(String api) => MedioPago.values.firstWhere((m) => m.api == api, orElse: () => MedioPago.transferencia);
+MedioPago medioDe(String api) => MedioPago.values
+    .firstWhere((m) => m.api == api, orElse: () => MedioPago.transferencia);

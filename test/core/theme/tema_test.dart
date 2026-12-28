@@ -13,7 +13,9 @@ import '../../support/fakes.dart';
 /// Luminancia relativa WCAG 2.x y razón de contraste.
 double _lum(Color c) {
   double f(double v) => v <= 0.03928 ? v / 12.92 : _pow((v + 0.055) / 1.055);
-  return 0.2126 * f(c.red / 255) + 0.7152 * f(c.green / 255) + 0.0722 * f(c.blue / 255);
+  return 0.2126 * f(c.red / 255) +
+      0.7152 * f(c.green / 255) +
+      0.0722 * f(c.blue / 255);
 }
 
 double _pow(double b) => b <= 0 ? 0 : _exp(2.4 * _ln(b));
@@ -51,7 +53,8 @@ void main() {
       expect(c.read(temaProvider), ThemeMode.system);
     });
 
-    test('elegir cambia el estado y lo guarda solo en el dispositivo', () async {
+    test('elegir cambia el estado y lo guarda solo en el dispositivo',
+        () async {
       final env = Entorno();
       final c = env.contenedor();
       addTearDown(c.dispose);
@@ -62,7 +65,8 @@ void main() {
       expect(env.almacen.datos[claveTema], 'claro');
     });
 
-    test('leerTema: valores válidos, ausente y basura caen en Sistema', () async {
+    test('leerTema: valores válidos, ausente y basura caen en Sistema',
+        () async {
       final a = FakeAlmacen();
       expect(await leerTema(a), ThemeMode.system);
       a.datos[claveTema] = 'oscuro';
@@ -101,13 +105,17 @@ void main() {
   });
 
   group('la app arranca en cada tema', () {
-    Future<Brightness> arrancar(WidgetTester tester, ThemeMode modo, {Brightness sistema = Brightness.light}) async {
+    Future<Brightness> arrancar(WidgetTester tester, ThemeMode modo,
+        {Brightness sistema = Brightness.light}) async {
       tester.platformDispatcher.platformBrightnessTestValue = sistema;
       addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
       final env = Entorno()..sesionGuardada();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await tester.pumpWidget(ProviderScope(
-        overrides: [...env.overrides, temaInicialProvider.overrideWithValue(modo)],
+        overrides: [
+          ...env.overrides,
+          temaInicialProvider.overrideWithValue(modo)
+        ],
         child: const DentApp(),
       ));
       await tester.pumpAndSettle();
@@ -115,14 +123,24 @@ void main() {
       return Theme.of(tester.element(find.text('Agenda'))).brightness;
     }
 
-    testWidgets('claro', (t) async => expect(await arrancar(t, ThemeMode.light, sistema: Brightness.dark), Brightness.light));
-    testWidgets('oscuro', (t) async => expect(await arrancar(t, ThemeMode.dark), Brightness.dark));
+    testWidgets(
+        'claro',
+        (t) async => expect(
+            await arrancar(t, ThemeMode.light, sistema: Brightness.dark),
+            Brightness.light));
+    testWidgets(
+        'oscuro',
+        (t) async =>
+            expect(await arrancar(t, ThemeMode.dark), Brightness.dark));
     testWidgets('sistema sigue al dispositivo', (t) async {
-      expect(await arrancar(t, ThemeMode.system, sistema: Brightness.dark), Brightness.dark);
+      expect(await arrancar(t, ThemeMode.system, sistema: Brightness.dark),
+          Brightness.dark);
     });
   });
 
-  testWidgets('Apariencia: elegir Oscuro cambia el tema al instante y se guarda', (tester) async {
+  testWidgets(
+      'Apariencia: elegir Oscuro cambia el tema al instante y se guarda',
+      (tester) async {
     final env = Entorno();
     await tester.pumpWidget(ProviderScope(
       overrides: env.overrides,
@@ -139,13 +157,14 @@ void main() {
     expect(find.text('Claro'), findsOneWidget);
     await tester.tap(find.text('Oscuro'));
     await tester.pumpAndSettle();
-    expect(Theme.of(tester.element(find.byType(AparienciaPage))).brightness, Brightness.dark);
+    expect(Theme.of(tester.element(find.byType(AparienciaPage))).brightness,
+        Brightness.dark);
     expect(env.almacen.datos[claveTema], 'oscuro');
   });
 
   group('EstadoVista', () {
-    Future<void> montar(WidgetTester t, Widget w) =>
-        t.pumpWidget(MaterialApp(theme: AppTheme.dark(), home: Scaffold(body: w)));
+    Future<void> montar(WidgetTester t, Widget w) => t.pumpWidget(
+        MaterialApp(theme: AppTheme.dark(), home: Scaffold(body: w)));
 
     testWidgets('vacío', (t) async {
       await montar(t, const EstadoVista.vacio(mensaje: 'Nada por aquí'));
@@ -160,7 +179,8 @@ void main() {
 
     testWidgets('error con acción outline', (t) async {
       var reintentos = 0;
-      await montar(t, EstadoVista.error(mensaje: 'Falló', alAccion: () => reintentos++));
+      await montar(
+          t, EstadoVista.error(mensaje: 'Falló', alAccion: () => reintentos++));
       expect(find.widgetWithText(OutlinedButton, 'Reintentar'), findsOneWidget);
       await t.tap(find.text('Reintentar'));
       expect(reintentos, 1);

@@ -6,11 +6,14 @@ import '../../auth/auth_providers.dart';
 import '../domain/modelos_portal_admin.dart';
 import 'portal_admin_api.dart';
 
-final portalAdminApiProvider = Provider<PortalAdminApi>((ref) => PortalAdminApi(ref.watch(dioProvider), dispositivoId: () => ref.read(tokenStoreProvider).dispositivoId()));
+final portalAdminApiProvider = Provider<PortalAdminApi>((ref) => PortalAdminApi(
+    ref.watch(dioProvider),
+    dispositivoId: () => ref.read(tokenStoreProvider).dispositivoId()));
 
 /// Estado de la bandeja del portal. Solo memoria: nunca se escribe en disco.
 class EstadoBandeja {
-  const EstadoBandeja({this.avisos, this.comprobantes, this.cargando = false, this.error});
+  const EstadoBandeja(
+      {this.avisos, this.comprobantes, this.cargando = false, this.error});
   final AvisosPortal? avisos;
   final List<ComprobantePendiente>? comprobantes;
   final bool cargando;
@@ -19,9 +22,18 @@ class EstadoBandeja {
   bool get hayDatos => avisos != null || comprobantes != null;
 
   /// Pendientes que atender (insignia de la agenda): solicitudes de cuenta, comprobantes y citas sin pagar.
-  int get pendientes => (avisos?.solicitudes.length ?? 0) + (comprobantes?.length ?? 0) + (avisos?.citasSinPago.length ?? 0);
+  int get pendientes =>
+      (avisos?.solicitudes.length ?? 0) +
+      (comprobantes?.length ?? 0) +
+      (avisos?.citasSinPago.length ?? 0);
 
-  EstadoBandeja copiar({bool? cargando, ApiFallo? error, bool borrarError = false, AvisosPortal? avisos, List<ComprobantePendiente>? comprobantes}) => EstadoBandeja(
+  EstadoBandeja copiar(
+          {bool? cargando,
+          ApiFallo? error,
+          bool borrarError = false,
+          AvisosPortal? avisos,
+          List<ComprobantePendiente>? comprobantes}) =>
+      EstadoBandeja(
         avisos: avisos ?? this.avisos,
         comprobantes: comprobantes ?? this.comprobantes,
         cargando: cargando ?? this.cargando,
@@ -54,7 +66,9 @@ class BandejaPortal extends AutoDisposeNotifier<EstadoBandeja> {
       final api = ref.read(portalAdminApiProvider);
       final r = await Future.wait<Object>([api.avisos(), api.comprobantes()]);
       if (mia != _generacion) return;
-      state = EstadoBandeja(avisos: r[0] as AvisosPortal, comprobantes: r[1] as List<ComprobantePendiente>);
+      state = EstadoBandeja(
+          avisos: r[0] as AvisosPortal,
+          comprobantes: r[1] as List<ComprobantePendiente>);
     } catch (e) {
       if (mia != _generacion) return;
       state = state.copiar(cargando: false, error: ApiFallo.desde(e));
@@ -62,4 +76,6 @@ class BandejaPortal extends AutoDisposeNotifier<EstadoBandeja> {
   }
 }
 
-final bandejaPortalProvider = NotifierProvider.autoDispose<BandejaPortal, EstadoBandeja>(BandejaPortal.new);
+final bandejaPortalProvider =
+    NotifierProvider.autoDispose<BandejaPortal, EstadoBandeja>(
+        BandejaPortal.new);

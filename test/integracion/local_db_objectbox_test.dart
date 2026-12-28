@@ -17,7 +17,11 @@ final _enCi = Platform.environment['CI'] == 'true';
 /// ¿Está la librería nativa en el equipo? (En esta Mac no: descargarla y copiarla a /usr/local/lib
 /// exige un binario de internet y permisos de administrador, y no se hizo.)
 String? _sinLibreria() {
-  final nombre = Platform.isMacOS ? 'libobjectbox.dylib' : Platform.isWindows ? 'objectbox.dll' : 'libobjectbox.so';
+  final nombre = Platform.isMacOS
+      ? 'libobjectbox.dylib'
+      : Platform.isWindows
+          ? 'objectbox.dll'
+          : 'libobjectbox.so';
   try {
     DynamicLibrary.open(nombre);
     return null;
@@ -41,11 +45,20 @@ void main() {
     if (skip == null) base.deleteSync(recursive: true);
   });
 
-  test(skip: skip, 'abre, cifra por campo, canario válido, y borrarTodo deja la base vacía con llave nueva', () async {
+  test(
+      skip: skip,
+      'abre, cifra por campo, canario válido, y borrarTodo deja la base vacía con llave nueva',
+      () async {
     final ap = await LocalDb.abrir(base, seguro);
     expect(ap.descarte, isNull);
     final almacen = AlmacenObjectBox(ap.db);
-    almacen.guardar(Col.paciente, {'id': 'p1', 'version': 1, 'nombres': 'Ana', 'telefono': '+50255551234', 'campoNuevo': 'x'});
+    almacen.guardar(Col.paciente, {
+      'id': 'p1',
+      'version': 1,
+      'nombres': 'Ana',
+      'telefono': '+50255551234',
+      'campoNuevo': 'x'
+    });
     expect(almacen.leer(Col.paciente, 'p1')!['nombres'], 'Ana');
     expect(almacen.leer(Col.paciente, 'p1')!['campoNuevo'], 'x');
     final llaveAntes = seguro.datos['llave_datos_v1'];
@@ -56,9 +69,13 @@ void main() {
     ap.db.close();
   });
 
-  test(skip: skip, 'llave perdida con datos: descarte LLAVE_PERDIDA con el número de operaciones', () async {
+  test(
+      skip: skip,
+      'llave perdida con datos: descarte LLAVE_PERDIDA con el número de operaciones',
+      () async {
     final ap = await LocalDb.abrir(base, seguro);
-    AlmacenObjectBox(ap.db).guardar(Col.paciente, {'id': 'p1', 'version': 1, 'nombres': 'Ana'});
+    AlmacenObjectBox(ap.db)
+        .guardar(Col.paciente, {'id': 'p1', 'version': 1, 'nombres': 'Ana'});
     ap.db.close();
     seguro.datos.remove('llave_datos_v1');
     final otra = await LocalDb.abrir(base, seguro);
@@ -66,9 +83,13 @@ void main() {
     otra.db.close();
   });
 
-  test(skip: skip, 'borrado_pendiente al arrancar se completa y NO es llave perdida', () async {
+  test(
+      skip: skip,
+      'borrado_pendiente al arrancar se completa y NO es llave perdida',
+      () async {
     final ap = await LocalDb.abrir(base, seguro);
-    AlmacenObjectBox(ap.db).guardar(Col.paciente, {'id': 'p1', 'version': 1, 'nombres': 'Ana'});
+    AlmacenObjectBox(ap.db)
+        .guardar(Col.paciente, {'id': 'p1', 'version': 1, 'nombres': 'Ana'});
     ap.db.close();
     seguro.datos[claveBorradoPendiente] = '1';
     final otra = await LocalDb.abrir(base, seguro);

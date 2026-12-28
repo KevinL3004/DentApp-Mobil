@@ -30,7 +30,8 @@ enum FalloTipo {
 
 /// Error de la API ya clasificado. Nunca guarda el `mensaje` crudo ni datos del cuerpo.
 class ApiFallo implements Exception {
-  const ApiFallo(this.tipo, {this.statusCode, this.codigo, this.detalle, this.retryAfter});
+  const ApiFallo(this.tipo,
+      {this.statusCode, this.codigo, this.detalle, this.retryAfter});
 
   final FalloTipo tipo;
   final int? statusCode;
@@ -53,22 +54,30 @@ class ApiFallo implements Exception {
       if (r == null) return const ApiFallo(FalloTipo.sinRed);
       final status = r.statusCode ?? 0;
       final data = r.data;
-      final codigo = data is Map && data['codigo'] is String ? data['codigo'] as String : null;
-      final detalle = data is Map && data['detalle'] is Map ? Map<String, dynamic>.from(data['detalle'] as Map) : null;
+      final codigo = data is Map && data['codigo'] is String
+          ? data['codigo'] as String
+          : null;
+      final detalle = data is Map && data['detalle'] is Map
+          ? Map<String, dynamic>.from(data['detalle'] as Map)
+          : null;
       final ra = int.tryParse(r.headers.value('retry-after') ?? '');
       return ApiFallo(
         _tipo(status, codigo),
         statusCode: status,
         codigo: codigo,
         detalle: detalle,
-        retryAfter: ra == null ? null : Duration(seconds: ra > 3600 ? 3600 : ra), // tope de 1 h
+        retryAfter: ra == null
+            ? null
+            : Duration(seconds: ra > 3600 ? 3600 : ra), // tope de 1 h
       );
     }
     return const ApiFallo(FalloTipo.desconocido);
   }
 
   static FalloTipo _tipo(int status, String? codigo) {
-    if (status == 429) return FalloTipo.demasiadosIntentos; // con o sin DEMASIADOS_INTENTOS
+    if (status == 429) {
+      return FalloTipo.demasiadosIntentos; // con o sin DEMASIADOS_INTENTOS
+    }
     switch (codigo) {
       case 'CREDENCIALES_INVALIDAS':
         return FalloTipo.credencialesInvalidas;

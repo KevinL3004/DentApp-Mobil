@@ -124,6 +124,8 @@ String textoFallo(ApiFallo f) {
     case FalloTipo.accesoDenegado:
       return 'No tienes permiso para esta acción.';
     default:
-      return f.codigo != null ? textoError(f.codigo) : 'No pudimos completar la acción. Inténtalo de nuevo.';
+      return f.codigo != null
+          ? textoError(f.codigo)
+          : 'No pudimos completar la acción. Inténtalo de nuevo.';
   }
 }

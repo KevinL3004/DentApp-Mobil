@@ -38,35 +38,71 @@ class PortalAdminApi {
 
   /// `GET /admin-portal/comprobantes?estado=PENDIENTE` (más antiguos primero).
   Future<List<ComprobantePendiente>> comprobantes() => _llamar(() async {
-        final r = await _dio.get<dynamic>('/admin-portal/comprobantes', queryParameters: {'estado': 'PENDIENTE'}, options: await _opts());
+        final r = await _dio.get<dynamic>('/admin-portal/comprobantes',
+            queryParameters: {'estado': 'PENDIENTE'}, options: await _opts());
         if (r.data is! List) throw const ApiFallo(FalloTipo.servidor);
-        return [for (final x in r.data as List) ComprobantePendiente.desde(Map<String, dynamic>.from(x as Map))];
+        return [
+          for (final x in r.data as List)
+            ComprobantePendiente.desde(Map<String, dynamic>.from(x as Map))
+        ];
       });
 
   /// `POST /admin-portal/comprobantes/:id/validar`: registra el pago, adjunta el comprobante y confirma la cita.
   /// El mismo [opId] en un reintento devuelve el resultado original y no duplica el pago.
   Future<void> validar(String id,
-          {required String opId, required int versionEsperada, required int montoCentavos, required String pagadoEn, required MedioPago medio, required String referencia}) =>
+          {required String opId,
+          required int versionEsperada,
+          required int montoCentavos,
+          required String pagadoEn,
+          required MedioPago medio,
+          required String referencia}) =>
       _llamar(() async {
         await _dio.post<dynamic>('/admin-portal/comprobantes/$id/validar',
-            data: {'opId': opId, 'versionEsperada': versionEsperada, 'monto': montoApi(montoCentavos), 'pagadoEn': pagadoEn, 'medio': medio.api, 'referencia': referencia},
+            data: {
+              'opId': opId,
+              'versionEsperada': versionEsperada,
+              'monto': montoApi(montoCentavos),
+              'pagadoEn': pagadoEn,
+              'medio': medio.api,
+              'referencia': referencia
+            },
             options: await _opts());
       });
 
   /// `POST /admin-portal/comprobantes/:id/rechazar`: la cita sigue SOLICITADA y se avisa al paciente.
-  Future<void> rechazar(String id, {required int versionEsperada, required MotivoRechazoComprobante motivo}) => _llamar(() async {
-        await _dio.post<dynamic>('/admin-portal/comprobantes/$id/rechazar', data: {'versionEsperada': versionEsperada, 'motivo': motivo.api}, options: await _opts());
+  Future<void> rechazar(String id,
+          {required int versionEsperada,
+          required MotivoRechazoComprobante motivo}) =>
+      _llamar(() async {
+        await _dio.post<dynamic>('/admin-portal/comprobantes/$id/rechazar',
+            data: {'versionEsperada': versionEsperada, 'motivo': motivo.api},
+            options: await _opts());
       });
 
   /// `POST /agenda/citas/:id/aceptar-sin-pago` (solo REST, no va al push): SOLICITADA → CONFIRMADA, reserva PENDIENTE.
-  Future<void> aceptarSinPago(String citaId, {required String opId, required int versionEsperada}) => _llamar(() async {
-        await _dio.post<dynamic>('/agenda/citas/$citaId/aceptar-sin-pago', data: {'opId': opId, 'versionEsperada': versionEsperada}, options: await _opts());
+  Future<void> aceptarSinPago(String citaId,
+          {required String opId, required int versionEsperada}) =>
+      _llamar(() async {
+        await _dio.post<dynamic>('/agenda/citas/$citaId/aceptar-sin-pago',
+            data: {'opId': opId, 'versionEsperada': versionEsperada},
+            options: await _opts());
       });
 
   /// `POST /agenda/citas/:id/rechazar-solicitud` (solo REST): SOLICITADA → CANCELADA por la clínica, sin cobro.
-  Future<void> rechazarSolicitud(String citaId, {required String opId, required int versionEsperada, required String motivoCancelacionId, String? motivoTexto}) => _llamar(() async {
+  Future<void> rechazarSolicitud(String citaId,
+          {required String opId,
+          required int versionEsperada,
+          required String motivoCancelacionId,
+          String? motivoTexto}) =>
+      _llamar(() async {
         await _dio.post<dynamic>('/agenda/citas/$citaId/rechazar-solicitud',
-            data: {'opId': opId, 'versionEsperada': versionEsperada, 'motivoCancelacionId': motivoCancelacionId, if (motivoTexto != null && motivoTexto.trim().isNotEmpty) 'motivoTexto': motivoTexto.trim()},
+            data: {
+              'opId': opId,
+              'versionEsperada': versionEsperada,
+              'motivoCancelacionId': motivoCancelacionId,
+              if (motivoTexto != null && motivoTexto.trim().isNotEmpty)
+                'motivoTexto': motivoTexto.trim()
+            },
             options: await _opts());
       });
 }

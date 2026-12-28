@@ -17,8 +17,10 @@ import 'widgets/auth_widgets.dart';
 /// Agrupa la clave en bloques de 4 para leerla y teclearla (`ABCD EFGH …`).
 String clavePorBloques(String clave) {
   final limpia = clave.replaceAll(RegExp(r'\s'), '');
-  return [for (var i = 0; i < limpia.length; i += 4) limpia.substring(i, (i + 4).clamp(0, limpia.length))]
-      .join(' ');
+  return [
+    for (var i = 0; i < limpia.length; i += 4)
+      limpia.substring(i, (i + 4).clamp(0, limpia.length))
+  ].join(' ');
 }
 
 Uint8List? _bytesDeDataUrl(String dataUrl) {
@@ -82,7 +84,8 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
       });
     } on ApiFallo catch (f) {
       if (!mounted) return;
-      final texto = manejarFalloMfa(ref, f, textoCodigoInvalido: Textos.generico);
+      final texto =
+          manejarFalloMfa(ref, f, textoCodigoInvalido: Textos.generico);
       if (texto == null) return;
       setState(() {
         _cargando = false;
@@ -96,25 +99,32 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
     if (!mounted) return;
     anunciar(context, 'Clave copiada');
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Clave copiada. Se borrará del portapapeles en 1 minuto.')),
+      const SnackBar(
+          content:
+              Text('Clave copiada. Se borrará del portapapeles en 1 minuto.')),
     );
   }
 
   Future<void> _activar() async {
     if (_enviando) return;
     _form.currentState!.validate();
-    if (Validadores.codigo6(_codigo.text) != null) return _codigoFoco.requestFocus();
+    if (Validadores.codigo6(_codigo.text) != null) {
+      return _codigoFoco.requestFocus();
+    }
     setState(() {
       _enviando = true;
       _errorCodigo = null;
     });
     try {
-      await ref.read(mfaFlowProvider.notifier).activar(Validadores.soloDigitos(_codigo.text));
+      await ref
+          .read(mfaFlowProvider.notifier)
+          .activar(Validadores.soloDigitos(_codigo.text));
       if (!mounted) return;
       context.go('/mfa/codigos');
     } on ApiFallo catch (f) {
       if (!mounted) return;
-      final texto = manejarFalloMfa(ref, f, textoCodigoInvalido: Textos.codigoMfa);
+      final texto =
+          manejarFalloMfa(ref, f, textoCodigoInvalido: Textos.codigoMfa);
       if (texto == null) return;
       setState(() {
         _enviando = false;
@@ -139,7 +149,11 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
           Semantics(
             liveRegion: true,
             label: 'Preparando tu clave…',
-            child: const Column(children: [LinearProgressIndicator(), SizedBox(height: 8), Text('Preparando tu clave…')]),
+            child: const Column(children: [
+              LinearProgressIndicator(),
+              SizedBox(height: 8),
+              Text('Preparando tu clave…')
+            ]),
           )
         else if (_errorCarga != null) ...[
           BannerMensaje(_errorCarga!, tipo: TipoBanner.error),
@@ -164,7 +178,8 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('1. Instala una app autenticadora', style: estiloPaso),
             const SizedBox(height: 8),
             const Text(
@@ -177,7 +192,8 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('2. Agrega DentApp a la app', style: estiloPaso),
             const SizedBox(height: 8),
             const Text(
@@ -209,7 +225,8 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
                     child: Container(
                       color: Colors.white,
                       padding: const EdgeInsets.all(12),
-                      child: Image.memory(qr, width: 176, height: 176, gaplessPlayback: true),
+                      child: Image.memory(qr,
+                          width: 176, height: 176, gaplessPlayback: true),
                     ),
                   ),
                 ],
@@ -222,27 +239,33 @@ class _MfaConfigurarPageState extends ConsumerState<MfaConfigurarPage> {
           padding: const EdgeInsets.all(16),
           child: Form(
             key: _form,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text('3. Escribe el código de 6 dígitos', style: estiloPaso),
-              const SizedBox(height: 8),
-              const Text('Es el que muestra la app ahora.'),
-              const SizedBox(height: 12),
-              CampoCodigo6(
-                controller: _codigo,
-                focusNode: _codigoFoco,
-                validator: Validadores.codigo6,
-                errorTexto: _errorCodigo,
-                readOnly: _enviando,
-                onSubmitted: _activar,
-              ),
-              const SizedBox(height: 8),
-              if (_errorCodigo != null)
-                const Text(
-                  'Si sigue fallando, revisa que la fecha y hora de tu teléfono estén en automático.',
-                ),
-              const SizedBox(height: 8),
-              BotonEnvio(texto: 'Activar', textoEnviando: 'Verificando…', enviando: _enviando, onPressed: _activar),
-            ]),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('3. Escribe el código de 6 dígitos', style: estiloPaso),
+                  const SizedBox(height: 8),
+                  const Text('Es el que muestra la app ahora.'),
+                  const SizedBox(height: 12),
+                  CampoCodigo6(
+                    controller: _codigo,
+                    focusNode: _codigoFoco,
+                    validator: Validadores.codigo6,
+                    errorTexto: _errorCodigo,
+                    readOnly: _enviando,
+                    onSubmitted: _activar,
+                  ),
+                  const SizedBox(height: 8),
+                  if (_errorCodigo != null)
+                    const Text(
+                      'Si sigue fallando, revisa que la fecha y hora de tu teléfono estén en automático.',
+                    ),
+                  const SizedBox(height: 8),
+                  BotonEnvio(
+                      texto: 'Activar',
+                      textoEnviando: 'Verificando…',
+                      enviando: _enviando,
+                      onPressed: _activar),
+                ]),
           ),
         ),
       ),

@@ -16,30 +16,39 @@ typedef RespondeOp = Map<String, dynamic> Function(Map<String, dynamic> op);
 
 /// Todo lo necesario para probar sincronización y comandos sin red real.
 class AgendaHarness {
-  AgendaHarness({Rol rol = Rol.asistente, bool conSesion = true, String? rolActual = 'ASISTENTE', bool idsEstrictos = false}) : _rol = rol {
+  AgendaHarness(
+      {Rol rol = Rol.asistente,
+      bool conSesion = true,
+      String? rolActual = 'ASISTENTE',
+      bool idsEstrictos = false})
+      : _rol = rol {
     Zona.inicializar();
-    dio = Dio(BaseOptions(baseUrl: 'http://prueba.local'))..httpClientAdapter = adapter;
-    sync = idsEstrictos ? SyncService(
-      almacen: almacen,
-      api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
-      dispositivoId: () async => 'dispositivo-1',
-      rolActual: () => conSesion && rolActual != null ? rolTexto : null,
-      seguro: seguro,
-      ahora: () => ahora,
-      temporizadores: temporizadores,
-    ) : SyncService.sinValidarIds(
-      almacen: almacen,
-      api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
-      dispositivoId: () async => 'dispositivo-1',
-      rolActual: () => conSesion && rolActual != null ? rolTexto : null,
-      seguro: seguro,
-      ahora: () => ahora,
-      temporizadores: temporizadores,
-    );
+    dio = Dio(BaseOptions(baseUrl: 'http://prueba.local'))
+      ..httpClientAdapter = adapter;
+    sync = idsEstrictos
+        ? SyncService(
+            almacen: almacen,
+            api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
+            dispositivoId: () async => 'dispositivo-1',
+            rolActual: () => conSesion && rolActual != null ? rolTexto : null,
+            seguro: seguro,
+            ahora: () => ahora,
+            temporizadores: temporizadores,
+          )
+        : SyncService.sinValidarIds(
+            almacen: almacen,
+            api: AgendaApi(dio, dispositivoId: () async => 'dispositivo-1'),
+            dispositivoId: () async => 'dispositivo-1',
+            rolActual: () => conSesion && rolActual != null ? rolTexto : null,
+            seguro: seguro,
+            ahora: () => ahora,
+            temporizadores: temporizadores,
+          );
     cmd = AgendaComandos(
       almacen: almacen,
       sync: sync,
-      contexto: () => ContextoComando(usuarioId: 'u1', rol: _rol, clinicaId: 'c1'),
+      contexto: () =>
+          ContextoComando(usuarioId: 'u1', rol: _rol, clinicaId: 'c1'),
       ahora: () => ahora,
     );
   }
@@ -77,7 +86,9 @@ class AgendaHarness {
       if (f != null) return f(o);
       final ops = (o.data as Map)['operaciones'] as List;
       return json(200, {
-        'resultados': [for (final x in ops) responde(Map<String, dynamic>.from(x as Map))],
+        'resultados': [
+          for (final x in ops) responde(Map<String, dynamic>.from(x as Map))
+        ],
         'servidorAhora': ahora.toIso8601String(),
       });
     };
@@ -86,37 +97,77 @@ class AgendaHarness {
   /// Datos mínimos que el móvil necesita para trabajar.
   void sembrarBase({bool pacienteNuevo = true}) {
     almacen.guardar(Col.clinica, {
-      'id': 'clinica', 'nombre': 'Clínica Sonrisa', 'zonaHoraria': 'America/Guatemala',
-      'montoAnticipo': '200.00', 'montoCancelacion': '100.00', 'horarioProvisional': false,
+      'id': 'clinica',
+      'nombre': 'Clínica Sonrisa',
+      'zonaHoraria': 'America/Guatemala',
+      'montoAnticipo': '200.00',
+      'montoCancelacion': '100.00',
+      'horarioProvisional': false,
     });
     almacen.guardar(Col.paciente, {
-      'id': 'pac1', 'clinicaId': 'c1', 'nombres': 'Ana María', 'apellidos': 'Pérez López',
-      'telefono': '+50255551234', 'origenId': 'o1', 'aceptaWhatsapp': true, 'version': 1,
+      'id': 'pac1',
+      'clinicaId': 'c1',
+      'nombres': 'Ana María',
+      'apellidos': 'Pérez López',
+      'telefono': '+50255551234',
+      'origenId': 'o1',
+      'aceptaWhatsapp': true,
+      'version': 1,
       'primeraAtencionEn': pacienteNuevo ? null : '2026-01-10T15:00:00Z',
     });
-    almacen.guardar(Col.usuario, {'id': 'doc1', 'nombre': 'Dra. López', 'rol': 'DOCTOR', 'activo': true});
-    almacen.guardar(Col.catalogo, {'id': 'm1', 'catalogo': 'MOTIVO_CANCELACION', 'codigo': 'TRABAJO', 'nombre': 'Trabajo', 'activo': true, 'orden': 10});
+    almacen.guardar(Col.usuario, {
+      'id': 'doc1',
+      'nombre': 'Dra. López',
+      'rol': 'DOCTOR',
+      'activo': true
+    });
+    almacen.guardar(Col.catalogo, {
+      'id': 'm1',
+      'catalogo': 'MOTIVO_CANCELACION',
+      'codigo': 'TRABAJO',
+      'nombre': 'Trabajo',
+      'activo': true,
+      'orden': 10
+    });
   }
 
   String citaId = 'cita1';
 
-  void sembrarCita({String estado = 'AGENDADA', int version = 1, String inicio = '2026-12-11T15:00:00Z'}) {
+  void sembrarCita(
+      {String estado = 'AGENDADA',
+      int version = 1,
+      String inicio = '2026-12-11T15:00:00Z'}) {
     final ini = DateTime.parse(inicio);
     almacen.guardar(Col.cita, {
-      'id': citaId, 'clinicaId': 'c1', 'pacienteId': 'pac1', 'doctorId': 'doc1', 'sillonId': null,
-      'inicio': inicio, 'fin': ini.add(const Duration(minutes: 30)).toIso8601String(), 'duracionMin': 30,
-      'estado': estado, 'version': version, 'reprogramaciones': 0,
+      'id': citaId,
+      'clinicaId': 'c1',
+      'pacienteId': 'pac1',
+      'doctorId': 'doc1',
+      'sillonId': null,
+      'inicio': inicio,
+      'fin': ini.add(const Duration(minutes: 30)).toIso8601String(),
+      'duracionMin': 30,
+      'estado': estado,
+      'version': version,
+      'reprogramaciones': 0,
     });
   }
 
-  Doc cuerpoCitaServidor({int version = 2, String estado = 'AGENDADA', String? conflicto}) => {
-        'id': citaId, 'clinicaId': 'c1', 'pacienteId': 'pac1', 'doctorId': 'doc1',
-        'inicio': '2026-12-11T15:00:00Z', 'fin': '2026-12-11T15:30:00Z', 'duracionMin': 30,
-        'estado': estado, 'version': version, 'conflicto': conflicto,
+  Doc cuerpoCitaServidor(
+          {int version = 2, String estado = 'AGENDADA', String? conflicto}) =>
+      {
+        'id': citaId,
+        'clinicaId': 'c1',
+        'pacienteId': 'pac1',
+        'doctorId': 'doc1',
+        'inicio': '2026-12-11T15:00:00Z',
+        'fin': '2026-12-11T15:30:00Z',
+        'duracionMin': 30,
+        'estado': estado,
+        'version': version,
+        'conflicto': conflicto,
       };
 }
-
-
 
 /// Temporizadores controlados por la prueba (sin esperar tiempo real).
 class TemporizadoresFalsos implements Temporizadores {
@@ -169,7 +220,8 @@ class TimerFalso implements Timer {
 }
 
 /// Espera (sin depender de la velocidad de la máquina) a que se cumpla una condición asíncrona.
-Future<void> esperarHasta(bool Function() condicion, {Duration limite = const Duration(seconds: 5)}) async {
+Future<void> esperarHasta(bool Function() condicion,
+    {Duration limite = const Duration(seconds: 5)}) async {
   final fin = DateTime.now().add(limite);
   while (!condicion() && DateTime.now().isBefore(fin)) {
     await Future<void>.delayed(const Duration(milliseconds: 10));

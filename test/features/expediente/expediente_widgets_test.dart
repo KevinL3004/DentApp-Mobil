@@ -189,7 +189,8 @@ void main() {
           findsOneWidget);
     });
 
-    testWidgets('Plan y Cuenta ya no son «Próximamente»: piden sus datos al API',
+    testWidgets(
+        'Plan y Cuenta ya no son «Próximamente»: piden sus datos al API',
         (tester) async {
       rutasBase();
       env.adapter.rutas['GET /pacientes/pac1/planes'] = (_) => json(200, []);

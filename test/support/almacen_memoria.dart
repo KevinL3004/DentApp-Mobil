@@ -30,9 +30,11 @@ class AlmacenMemoria implements AlmacenAgenda {
     ilegiblesPendientes.clear();
     return l;
   }
+
   final _cambios = StreamController<void>.broadcast();
 
-  Doc _clon(Doc d) => Map<String, dynamic>.from(jsonDecode(jsonEncode(d)) as Map);
+  Doc _clon(Doc d) =>
+      Map<String, dynamic>.from(jsonDecode(jsonEncode(d)) as Map);
 
   /// Borra todo, como `LocalDb.borrarTodo`, y avisa a las pantallas.
   void limpiar() {
@@ -57,13 +59,16 @@ class AlmacenMemoria implements AlmacenAgenda {
   @override
   List<Doc> listar(Col c) => [
         for (final e in _docs.entries)
-          if (e.key.startsWith('${c.name}:')) _clon(e.value)..['_pendiente'] = _pend[e.key] ?? false,
+          if (e.key.startsWith('${c.name}:'))
+            _clon(e.value)..['_pendiente'] = _pend[e.key] ?? false,
       ];
 
   @override
   List<Doc> citasEntre(DateTime desde, DateTime hasta) => [
         for (final d in listar(Col.cita))
-          if (!DateTime.parse(d['inicio'] as String).isBefore(desde) && DateTime.parse(d['inicio'] as String).isBefore(hasta)) d,
+          if (!DateTime.parse(d['inicio'] as String).isBefore(desde) &&
+              DateTime.parse(d['inicio'] as String).isBefore(hasta))
+            d,
       ];
 
   @override
@@ -88,7 +93,8 @@ class AlmacenMemoria implements AlmacenAgenda {
   }
 
   @override
-  List<Operacion> operaciones() => List.of(_ops)..sort((a, b) => a.orden.compareTo(b.orden));
+  List<Operacion> operaciones() =>
+      List.of(_ops)..sort((a, b) => a.orden.compareTo(b.orden));
 
   @override
   void encolar(Operacion op) {
@@ -124,11 +130,19 @@ class AlmacenMemoria implements AlmacenAgenda {
 
   @override
   EstadoSync estado() => EstadoSync(
-      cursor: _estado.cursor, ventanaHasta: _estado.ventanaHasta, rolDatos: _estado.rolDatos, ultimaVentana: _estado.ultimaVentana, descartadas: _estado.descartadas);
+      cursor: _estado.cursor,
+      ventanaHasta: _estado.ventanaHasta,
+      rolDatos: _estado.rolDatos,
+      ultimaVentana: _estado.ultimaVentana,
+      descartadas: _estado.descartadas);
 
   @override
   void guardarEstado(EstadoSync e) => _estado = EstadoSync(
-      cursor: e.cursor, ventanaHasta: e.ventanaHasta, rolDatos: e.rolDatos, ultimaVentana: e.ultimaVentana, descartadas: e.descartadas);
+      cursor: e.cursor,
+      ventanaHasta: e.ventanaHasta,
+      rolDatos: e.rolDatos,
+      ultimaVentana: e.ultimaVentana,
+      descartadas: e.descartadas);
 
   @override
   bool hayDatos() => _docs.isNotEmpty || _ops.isNotEmpty || _confs.isNotEmpty;

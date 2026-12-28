@@ -105,7 +105,8 @@ class _AdjuntarComprobantePageState
   @override
   void dispose() {
     PantallaSegura.desactivar();
-    _imagen = null; // el comprobante solo vive en memoria mientras la pantalla esté abierta
+    _imagen =
+        null; // el comprobante solo vive en memoria mientras la pantalla esté abierta
     super.dispose();
   }
 
@@ -183,7 +184,8 @@ class _AdjuntarComprobantePageState
                       height: 220,
                       alignment: Alignment.center,
                       color: c.surfaceAlt,
-                      child: const Text('No se pudo mostrar la vista previa.'))),
+                      child:
+                          const Text('No se pudo mostrar la vista previa.'))),
             ),
           ),
         const SizedBox(height: 8),
@@ -296,7 +298,8 @@ class _DialogoAnularPagoState extends ConsumerState<_DialogoAnularPago> {
               Text(
                   'Pago de ${quetzales(p.monto)} del ${widget.fechaTexto}. El pago quedará anulado y el saldo se recalculará.'),
               const SizedBox(height: 12),
-              if (_error != null) AvisoExpediente(_error!, tipo: TipoAviso.error),
+              if (_error != null)
+                AvisoExpediente(_error!, tipo: TipoAviso.error),
               TextField(
                 controller: _motivo,
                 enabled: !_enviando,

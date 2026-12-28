@@ -8,7 +8,8 @@ import 'api_error.dart';
 /// (single-flight) y reintenta la petición original una sola vez.
 /// Los 401 `PASSWORD_ACTUAL_INCORRECTA`, `CODIGO_INVALIDO`, etc. NO disparan refresh.
 class AuthInterceptor extends Interceptor {
-  AuthInterceptor({required this.dio, required this.store, required this.sesiones});
+  AuthInterceptor(
+      {required this.dio, required this.store, required this.sesiones});
 
   final Dio dio;
   final TokenStore store;
@@ -21,7 +22,8 @@ class AuthInterceptor extends Interceptor {
   bool _esPublica(String path) => _rutasPublicas.any(path.startsWith);
 
   @override
-  Future<void> onRequest(RequestOptions options, RequestInterceptorHandler handler) async {
+  Future<void> onRequest(
+      RequestOptions options, RequestInterceptorHandler handler) async {
     // Generación de la sesión con la que sale la petición: una respuesta tardía de otra sesión no actúa.
     options.extra.putIfAbsent(_extraGeneracion, () => sesiones.generacion);
     if (!_esPublica(options.path)) {
@@ -32,12 +34,16 @@ class AuthInterceptor extends Interceptor {
   }
 
   @override
-  Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
+  Future<void> onError(
+      DioException err, ErrorInterceptorHandler handler) async {
     final req = err.requestOptions;
-    if (err.response?.statusCode == 401 && ApiFallo.desde(err).tipo == FalloTipo.cuentaDesactivada) {
+    if (err.response?.statusCode == 401 &&
+        ApiFallo.desde(err).tipo == FalloTipo.cuentaDesactivada) {
       // Baja de la cuenta: borrado local inmediato, sin renovar ni reintentar (H-10). Solo si la
       // petición salió con la sesión vigente (B4): si entre tanto cambió la sesión, se ignora.
-      if (req.extra[_extraGeneracion] == sesiones.generacion) sesiones.onCuentaDesactivada?.call();
+      if (req.extra[_extraGeneracion] == sesiones.generacion) {
+        sesiones.onCuentaDesactivada?.call();
+      }
       return handler.next(err);
     }
     final esSesionInvalida = err.response?.statusCode == 401 &&
@@ -65,7 +71,8 @@ class AuthInterceptor extends Interceptor {
     } on ApiFallo catch (fallo) {
       // Sin red o 5xx al renovar: no es "sesión inválida"; el error original engañaría.
       if (fallo.tipo == FalloTipo.sesionInvalida) return handler.next(err);
-      return handler.reject(DioException(requestOptions: req, error: fallo, type: DioExceptionType.unknown));
+      return handler.reject(DioException(
+          requestOptions: req, error: fallo, type: DioExceptionType.unknown));
     } on DioException catch (e) {
       return handler.next(e);
     }

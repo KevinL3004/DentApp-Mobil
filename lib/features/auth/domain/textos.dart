@@ -7,16 +7,23 @@ abstract final class Textos {
   static const credenciales =
       'Correo o contraseña incorrectos, o la cuenta no está disponible. Si sigues sin poder entrar, '
       'habla con el doctor o la encargada de tu clínica.';
-  static const sinRed = 'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
+  static const sinRed =
+      'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.';
   static const sinRedLogin = 'Necesitas internet para iniciar sesión.';
-  static const servidor = 'Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.';
-  static const demasiados = 'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
+  static const servidor =
+      'Algo salió mal de nuestro lado. Inténtalo de nuevo en unos minutos.';
+  static const demasiados =
+      'Demasiados intentos. Espera un minuto e inténtalo de nuevo.';
   static const generico = 'Revisa los datos e inténtalo de nuevo.';
-  static const passwordIgual = 'La contraseña nueva debe ser distinta de la actual.';
+  static const passwordIgual =
+      'La contraseña nueva debe ser distinta de la actual.';
   static const sinPermiso = 'No tienes permiso para esta acción.';
-  static const codigoMfa = 'El código no es correcto. Escribe el que muestra tu app ahora mismo.';
-  static const codigoMfaVerificar = 'El código no es correcto. Prueba con el que muestra tu app ahora.';
-  static const codigoRecuperacion = 'Ese código de recuperación no es válido o ya se usó.';
+  static const codigoMfa =
+      'El código no es correcto. Escribe el que muestra tu app ahora mismo.';
+  static const codigoMfaVerificar =
+      'El código no es correcto. Prueba con el que muestra tu app ahora.';
+  static const codigoRecuperacion =
+      'Ese código de recuperación no es válido o ya se usó.';
 
   /// Texto genérico por tipo de fallo; los específicos de cada pantalla se resuelven allí.
   static String fallo(FalloTipo t, {bool login = false}) {

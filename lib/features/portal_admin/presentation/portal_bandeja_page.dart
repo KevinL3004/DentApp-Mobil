@@ -63,12 +63,16 @@ class _PortalBandejaPageState extends ConsumerState<PortalBandejaPage> {
     Widget cuerpo;
     if (!estado.hayDatos) {
       cuerpo = estado.error != null
-          ? EstadoVista.error(mensaje: mensajeLecturaPortal(estado.error!), alAccion: () => ref.read(bandejaPortalProvider.notifier).cargar())
+          ? EstadoVista.error(
+              mensaje: mensajeLecturaPortal(estado.error!),
+              alAccion: () => ref.read(bandejaPortalProvider.notifier).cargar())
           : const EstadoVista.cargando();
     } else {
-      final comprobantes = estado.comprobantes ?? const <ComprobantePendiente>[];
+      final comprobantes =
+          estado.comprobantes ?? const <ComprobantePendiente>[];
       final sinPago = estado.avisos?.citasSinPago ?? const <CitaSinPagoAviso>[];
-      final solicitudes = estado.avisos?.solicitudes ?? const <SolicitudCuentaAviso>[];
+      final solicitudes =
+          estado.avisos?.solicitudes ?? const <SolicitudCuentaAviso>[];
       final zona = d.zona;
       String cuando(DateTime utc) {
         final l = zona.local(utc);
@@ -77,52 +81,89 @@ class _PortalBandejaPageState extends ConsumerState<PortalBandejaPage> {
 
       cuerpo = RefreshIndicator(
         onRefresh: () => ref.read(bandejaPortalProvider.notifier).cargar(),
-        child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
-          if (estado.error != null)
-            AvisoExpediente('No se pudo actualizar. Mostrando lo último que se cargó.', tipo: TipoAviso.advertencia, textoAccion: 'Reintentar', alAccion: () => ref.read(bandejaPortalProvider.notifier).cargar()),
-          const TituloSeccion('Comprobantes por validar'),
-          if (comprobantes.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text('No hay comprobantes por validar.', style: TextStyle(color: c.textMuted))),
-          for (final x in comprobantes)
-            _Fila(
-              titulo: x.paciente.nombreCompleto,
-              lineas: ['Cita: ${cuando(x.citaInicio)} · ${d.nombreDoctor(x.doctorId)}', '${quetzales(x.monto)} · ${medioDe(x.medio).etiqueta}'],
-              etiqueta: 'Comprobante de ${x.paciente.nombreCompleto}',
-              accion: BotonOutline('Revisar', alPulsar: () => _revisar(x)),
-            ),
-          const SizedBox(height: 8),
-          const TituloSeccion('Citas sin pagar'),
-          if (sinPago.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text('No hay citas apartadas por atender.', style: TextStyle(color: c.textMuted))),
-          for (final x in sinPago)
-            _Fila(
-              titulo: x.paciente.nombreCompleto,
-              lineas: [
-                '${cuando(x.inicio)} · ${d.nombreDoctor(x.doctorId)}',
-                x.comprobantePendiente ? 'Comprobante por validar' : 'Reserva sin pagar',
-                if (x.inicio.isBefore(ref.read(relojProvider)().toUtc())) 'Sigue apartada y no se cancela sola.',
-              ],
-              etiqueta: 'Cita sin pagar de ${x.paciente.nombreCompleto}',
-              advertencia: true,
-              accion: BotonOutline('Ver cita', alPulsar: () => context.push('/agenda/citas/${x.citaId}')),
-            ),
-          const SizedBox(height: 8),
-          const TituloSeccion('Solicitudes de cuenta'),
-          AvisoExpediente(rol.esGestor
-              ? 'Aprobar o denegar una solicitud necesita verificar la identidad y se hace en la versión web.'
-              : 'Solo el doctor o la encargada pueden aprobar o denegar. Puedes llamar al paciente.'),
-          if (solicitudes.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text('No hay solicitudes pendientes.', style: TextStyle(color: c.textMuted))),
-          for (final x in solicitudes)
-            _Fila(
-              titulo: x.nombreCompleto,
-              lineas: [x.etiquetaTipo, 'Pedida el ${cuando(x.creadoEn)}', if (x.vencida72h) 'Sin atender más de 72 h'],
-              etiqueta: 'Solicitud de cuenta de ${x.nombreCompleto}',
-              advertencia: x.vencida72h,
-            ),
-        ]),
+        child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (estado.error != null)
+                AvisoExpediente(
+                    'No se pudo actualizar. Mostrando lo último que se cargó.',
+                    tipo: TipoAviso.advertencia,
+                    textoAccion: 'Reintentar',
+                    alAccion: () =>
+                        ref.read(bandejaPortalProvider.notifier).cargar()),
+              const TituloSeccion('Comprobantes por validar'),
+              if (comprobantes.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text('No hay comprobantes por validar.',
+                        style: TextStyle(color: c.textMuted))),
+              for (final x in comprobantes)
+                _Fila(
+                  titulo: x.paciente.nombreCompleto,
+                  lineas: [
+                    'Cita: ${cuando(x.citaInicio)} · ${d.nombreDoctor(x.doctorId)}',
+                    '${quetzales(x.monto)} · ${medioDe(x.medio).etiqueta}'
+                  ],
+                  etiqueta: 'Comprobante de ${x.paciente.nombreCompleto}',
+                  accion: BotonOutline('Revisar', alPulsar: () => _revisar(x)),
+                ),
+              const SizedBox(height: 8),
+              const TituloSeccion('Citas sin pagar'),
+              if (sinPago.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text('No hay citas apartadas por atender.',
+                        style: TextStyle(color: c.textMuted))),
+              for (final x in sinPago)
+                _Fila(
+                  titulo: x.paciente.nombreCompleto,
+                  lineas: [
+                    '${cuando(x.inicio)} · ${d.nombreDoctor(x.doctorId)}',
+                    x.comprobantePendiente
+                        ? 'Comprobante por validar'
+                        : 'Reserva sin pagar',
+                    if (x.inicio.isBefore(ref.read(relojProvider)().toUtc()))
+                      'Sigue apartada y no se cancela sola.',
+                  ],
+                  etiqueta: 'Cita sin pagar de ${x.paciente.nombreCompleto}',
+                  advertencia: true,
+                  accion: BotonOutline('Ver cita',
+                      alPulsar: () =>
+                          context.push('/agenda/citas/${x.citaId}')),
+                ),
+              const SizedBox(height: 8),
+              const TituloSeccion('Solicitudes de cuenta'),
+              AvisoExpediente(rol.esGestor
+                  ? 'Aprobar o denegar una solicitud necesita verificar la identidad y se hace en la versión web.'
+                  : 'Solo el doctor o la encargada pueden aprobar o denegar. Puedes llamar al paciente.'),
+              if (solicitudes.isEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text('No hay solicitudes pendientes.',
+                        style: TextStyle(color: c.textMuted))),
+              for (final x in solicitudes)
+                _Fila(
+                  titulo: x.nombreCompleto,
+                  lineas: [
+                    x.etiquetaTipo,
+                    'Pedida el ${cuando(x.creadoEn)}',
+                    if (x.vencida72h) 'Sin atender más de 72 h'
+                  ],
+                  etiqueta: 'Solicitud de cuenta de ${x.nombreCompleto}',
+                  advertencia: x.vencida72h,
+                ),
+            ]),
       );
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Portal de pacientes'), actions: [
-        IconButton(tooltip: 'Actualizar', icon: const Icon(Icons.refresh), onPressed: estado.cargando ? null : () => ref.read(bandejaPortalProvider.notifier).cargar()),
+        IconButton(
+            tooltip: 'Actualizar',
+            icon: const Icon(Icons.refresh),
+            onPressed: estado.cargando
+                ? null
+                : () => ref.read(bandejaPortalProvider.notifier).cargar()),
       ]),
       body: cuerpo,
     );
@@ -130,7 +171,12 @@ class _PortalBandejaPageState extends ConsumerState<PortalBandejaPage> {
 }
 
 class _Fila extends StatelessWidget {
-  const _Fila({required this.titulo, required this.lineas, required this.etiqueta, this.accion, this.advertencia = false});
+  const _Fila(
+      {required this.titulo,
+      required this.lineas,
+      required this.etiqueta,
+      this.accion,
+      this.advertencia = false});
   final String titulo;
   final List<String> lineas;
   final String etiqueta;
@@ -144,7 +190,9 @@ class _Fila extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       color: c.surface,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: advertencia ? c.warning : c.divider)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: advertencia ? c.warning : c.divider)),
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -152,12 +200,17 @@ class _Fila extends StatelessWidget {
             container: true,
             label: '$etiqueta. ${lineas.join('. ')}.',
             excludeSemantics: true,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-              for (final l in lineas) Text(l, style: TextStyle(color: c.textMuted)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(titulo,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w600, fontSize: 16)),
+              for (final l in lineas)
+                Text(l, style: TextStyle(color: c.textMuted)),
             ]),
           ),
-          if (accion != null) Padding(padding: const EdgeInsets.only(top: 8), child: accion),
+          if (accion != null)
+            Padding(padding: const EdgeInsets.only(top: 8), child: accion),
         ]),
       ),
     );

@@ -7,7 +7,8 @@ import '../storage/secure_storage.dart';
 /// Llave de 32 bytes de los datos locales. Vive solo en el almacén seguro
 /// (Keychain/Keystore), nunca en ObjectBox ni en logs (diseño §3.6).
 class GestorLlave {
-  GestorLlave(this._almacen, {Random? random}) : _random = random ?? Random.secure();
+  GestorLlave(this._almacen, {Random? random})
+      : _random = random ?? Random.secure();
 
   static const clave = 'llave_datos_v1';
 
@@ -23,7 +24,8 @@ class GestorLlave {
       final bytes = base64.decode(guardada);
       if (bytes.length == 32) return Uint8List.fromList(bytes);
     }
-    final nueva = Uint8List.fromList(List<int>.generate(32, (_) => _random.nextInt(256)));
+    final nueva =
+        Uint8List.fromList(List<int>.generate(32, (_) => _random.nextInt(256)));
     await _almacen.write(clave, base64.encode(nueva));
     return nueva;
   }

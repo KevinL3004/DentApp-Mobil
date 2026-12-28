@@ -20,7 +20,8 @@ Future<void> borrarDatosLocales({
   required void Function() cerrarStore,
   required Future<void> Function() borrarDirectorio,
 }) async {
-  await seguro.write(claveBorradoPendiente, '1'); // si esto falla no se tocó nada: se propaga
+  await seguro.write(
+      claveBorradoPendiente, '1'); // si esto falla no se tocó nada: se propaga
   final fallos = <String>[];
   try {
     await borrarLlave();

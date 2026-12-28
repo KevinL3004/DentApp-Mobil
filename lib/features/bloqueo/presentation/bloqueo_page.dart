@@ -26,7 +26,9 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (ref.read(bloqueoControllerProvider).biometria) {
-        unawaited(ref.read(bloqueoControllerProvider.notifier).desbloquearConBiometria());
+        unawaited(ref
+            .read(bloqueoControllerProvider.notifier)
+            .desbloquearConBiometria());
       }
     });
     _tic = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -54,12 +56,15 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(bloqueoControllerProvider);
-    final espera = s.esperaHasta == null ? Duration.zero : s.esperaHasta!.difference(ref.read(relojProvider)());
+    final espera = s.esperaHasta == null
+        ? Duration.zero
+        : s.esperaHasta!.difference(ref.read(relojProvider)());
     final enEspera = espera > Duration.zero;
     return AuthScaffold(
       children: [
         Text('Desbloquea DentApp',
-            style: Theme.of(context).textTheme.headlineSmall, textAlign: TextAlign.center),
+            style: Theme.of(context).textTheme.headlineSmall,
+            textAlign: TextAlign.center),
         const SizedBox(height: 8),
         const Text('Escribe tu PIN de 6 números.', textAlign: TextAlign.center),
         const SizedBox(height: 16),
@@ -69,7 +74,10 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
           autofocus: true,
           obscureText: true,
           keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6)
+          ],
           enableSuggestions: false,
           autocorrect: false,
           textAlign: TextAlign.center,
@@ -83,7 +91,9 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text(s.mensaje!, style: TextStyle(color: context.dc.warning), textAlign: TextAlign.center),
+              child: Text(s.mensaje!,
+                  style: TextStyle(color: context.dc.warning),
+                  textAlign: TextAlign.center),
             ),
           ),
         if (enEspera)
@@ -91,8 +101,10 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
             padding: const EdgeInsets.only(top: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text('Demasiados intentos. Espera ${espera.inSeconds + 1} s para volver a intentar.',
-                  style: TextStyle(color: context.dc.warning), textAlign: TextAlign.center),
+              child: Text(
+                  'Demasiados intentos. Espera ${espera.inSeconds + 1} s para volver a intentar.',
+                  style: TextStyle(color: context.dc.warning),
+                  textAlign: TextAlign.center),
             ),
           ),
         const SizedBox(height: 16),
@@ -100,10 +112,13 @@ class _DesbloqueoPageState extends ConsumerState<DesbloqueoPage> {
           OutlinedButton.icon(
             icon: const Icon(Icons.fingerprint),
             label: const Text('Usar huella o rostro'),
-            onPressed: () => ref.read(bloqueoControllerProvider.notifier).desbloquearConBiometria(),
+            onPressed: () => ref
+                .read(bloqueoControllerProvider.notifier)
+                .desbloquearConBiometria(),
           ),
         TextButton(
-          onPressed: () => ref.read(bloqueoControllerProvider.notifier).olvideMiPin(),
+          onPressed: () =>
+              ref.read(bloqueoControllerProvider.notifier).olvideMiPin(),
           child: const Text('Olvidé mi PIN'),
         ),
       ],

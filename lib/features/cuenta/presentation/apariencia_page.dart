@@ -10,7 +10,11 @@ class AparienciaPage extends ConsumerWidget {
   const AparienciaPage({super.key});
 
   static const _opciones = [
-    (ThemeMode.system, 'Igual que el dispositivo', 'Tema del sistema activado.'),
+    (
+      ThemeMode.system,
+      'Igual que el dispositivo',
+      'Tema del sistema activado.'
+    ),
     (ThemeMode.light, 'Claro', 'Tema claro activado.'),
     (ThemeMode.dark, 'Oscuro', 'Tema oscuro activado.'),
   ];
@@ -28,7 +32,8 @@ class AparienciaPage extends ConsumerWidget {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: Text('Tema', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
+              child: Text('Tema',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500)),
             ),
             for (final (modo, etiqueta, anuncio) in _opciones)
               RadioListTile<ThemeMode>(
@@ -38,7 +43,8 @@ class AparienciaPage extends ConsumerWidget {
                 onChanged: (v) {
                   if (v == null) return;
                   ref.read(temaProvider.notifier).elegir(v);
-                  SemanticsService.announce(anuncio, Directionality.of(context));
+                  SemanticsService.announce(
+                      anuncio, Directionality.of(context));
                 },
               ),
           ],
