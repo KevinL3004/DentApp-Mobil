@@ -3,13 +3,44 @@
 library;
 
 const nbsp = ' ';
-const _dias = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const _dias = [
+  'lunes',
+  'martes',
+  'miércoles',
+  'jueves',
+  'viernes',
+  'sábado',
+  'domingo'
+];
 const _diasCortos = ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'];
 const _meses = [
-  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
-  'septiembre', 'octubre', 'noviembre', 'diciembre',
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
 ];
-const _mesesCortos = ['ene.', 'feb.', 'mar.', 'abr.', 'may.', 'jun.', 'jul.', 'ago.', 'sep.', 'oct.', 'nov.', 'dic.'];
+const _mesesCortos = [
+  'ene.',
+  'feb.',
+  'mar.',
+  'abr.',
+  'may.',
+  'jun.',
+  'jul.',
+  'ago.',
+  'sep.',
+  'oct.',
+  'nov.',
+  'dic.'
+];
 
 String _dos(int n) => n.toString().padLeft(2, '0');
 
@@ -19,7 +50,8 @@ String hora12(DateTime l) {
   return '$h:${_dos(l.minute)}$nbsp${l.hour < 12 ? 'a.' : 'p.'}${nbsp}m.';
 }
 
-String horaDeMinutos(int minutos) => hora12(DateTime(2000, 1, 1, minutos ~/ 60, minutos % 60));
+String horaDeMinutos(int minutos) =>
+    hora12(DateTime(2000, 1, 1, minutos ~/ 60, minutos % 60));
 
 String rangoHoras(DateTime i, DateTime f) => '${hora12(i)} a ${hora12(f)}';
 
@@ -27,13 +59,15 @@ String rangoHoras(DateTime i, DateTime f) => '${hora12(i)} a ${hora12(f)}';
 String fechaCorta(DateTime l) => '${_dos(l.day)}/${_dos(l.month)}/${l.year}';
 
 /// jue 10/12
-String diaLista(DateTime l) => '${_diasCortos[l.weekday - 1]} ${_dos(l.day)}/${_dos(l.month)}';
+String diaLista(DateTime l) =>
+    '${_diasCortos[l.weekday - 1]} ${_dos(l.day)}/${_dos(l.month)}';
 
 /// jueves 10/12/2026
 String diaConFecha(DateTime l) => '${_dias[l.weekday - 1]} ${fechaCorta(l)}';
 
 /// jueves 10 de diciembre
-String fechaLarga(DateTime l) => '${_dias[l.weekday - 1]} ${l.day} de ${_meses[l.month - 1]}';
+String fechaLarga(DateTime l) =>
+    '${_dias[l.weekday - 1]} ${l.day} de ${_meses[l.month - 1]}';
 
 /// jueves 10 de diciembre de 2026
 String fechaLargaConAnio(DateTime l) => '${fechaLarga(l)} de ${l.year}';
@@ -61,7 +95,8 @@ String quetzales(int centavos) {
   final neg = centavos < 0;
   final abs = centavos.abs();
   final enteros = (abs ~/ 100).toString();
-  final miles = enteros.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+  final miles =
+      enteros.replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
   return '${neg ? '-' : ''}Q$nbsp$miles.${_dos(abs % 100)}';
 }
 

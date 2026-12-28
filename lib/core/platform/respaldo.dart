@@ -12,11 +12,13 @@ abstract final class Respaldo {
 
   /// Llamada nativa; se sustituye en pruebas.
   @visibleForTesting
-  static Future<bool?> Function(String ruta) invocador = (ruta) => _canal.invokeMethod<bool>('excluir', {'ruta': ruta});
+  static Future<bool?> Function(String ruta) invocador =
+      (ruta) => _canal.invokeMethod<bool>('excluir', {'ruta': ruta});
 
   /// Registro no sensible del fallo (sin rutas ni datos).
   @visibleForTesting
-  static void Function(String mensaje) registro = (m) => developer.log(m, name: 'dentapp.respaldo');
+  static void Function(String mensaje) registro =
+      (m) => developer.log(m, name: 'dentapp.respaldo');
 
   /// `true` si quedó excluido; `false` si falló o no aplica. Captura cualquier error.
   static Future<bool> excluir(String ruta) async {

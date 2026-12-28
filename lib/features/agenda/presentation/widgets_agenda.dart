@@ -13,7 +13,8 @@ void avisar(BuildContext context, String mensaje) {
 
 /// Chip con icono + texto (nunca solo color, spec §1.3). El texto va en `ink`.
 class ChipAgenda extends StatelessWidget {
-  const ChipAgenda(this.texto, this.icono, {super.key, this.alerta = false, this.primario = false});
+  const ChipAgenda(this.texto, this.icono,
+      {super.key, this.alerta = false, this.primario = false});
   final String texto;
   final IconData icono;
   final bool alerta;
@@ -21,7 +22,9 @@ class ChipAgenda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = alerta ? context.dc.warning : (primario ? context.dc.primary : context.dc.textMuted);
+    final color = alerta
+        ? context.dc.warning
+        : (primario ? context.dc.primary : context.dc.textMuted);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
@@ -32,7 +35,9 @@ class ChipAgenda extends StatelessWidget {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icono, size: 16, color: color),
         const SizedBox(width: 4),
-        Flexible(child: Text(texto, style: TextStyle(fontSize: 13, color: context.dc.text))),
+        Flexible(
+            child: Text(texto,
+                style: TextStyle(fontSize: 13, color: context.dc.text))),
       ]),
     );
   }
@@ -56,22 +61,31 @@ class ChipEstado extends StatelessWidget {
   Widget build(BuildContext context) {
     final (i, t) = estadoVisual(estado);
     // SOLICITADA (pedida desde el portal, sin pago): marcada como pendiente de atender, nunca solo por color.
-    return ChipAgenda(t, i, alerta: estado == 'NO_ASISTIO' || estado == 'SOLICITADA', primario: estado == 'CONFIRMADA' || estado == 'ATENDIDA');
+    return ChipAgenda(t, i,
+        alerta: estado == 'NO_ASISTIO' || estado == 'SOLICITADA',
+        primario: estado == 'CONFIRMADA' || estado == 'ATENDIDA');
   }
 }
 
 /// Marcas de sincronización y conflicto de una cita (vocabulario único, spec §1.3).
 List<Widget> marcasCita(Cita c) => [
       if (c.esDePortal) const ChipAgenda('Desde el portal', Icons.public),
-      if (c.conflicto != null) const ChipAgenda('Conflicto de horario', Icons.event_busy, alerta: true),
-      if (c.conflictoSync) const ChipAgenda('Revisar mi cambio', Icons.sync_problem, alerta: true),
-      if (c.pendiente) const ChipAgenda('Pendiente de enviar', Icons.cloud_upload_outlined, primario: true),
+      if (c.conflicto != null)
+        const ChipAgenda('Conflicto de horario', Icons.event_busy,
+            alerta: true),
+      if (c.conflictoSync)
+        const ChipAgenda('Revisar mi cambio', Icons.sync_problem, alerta: true),
+      if (c.pendiente)
+        const ChipAgenda('Pendiente de enviar', Icons.cloud_upload_outlined,
+            primario: true),
       if (c.sobrecupo) const ChipAgenda('Sobrecupo', Icons.group_add),
-      if (c.fueraDeHorario) const ChipAgenda('Fuera de horario', Icons.schedule),
+      if (c.fueraDeHorario)
+        const ChipAgenda('Fuera de horario', Icons.schedule),
     ];
 
 class TarjetaSeccion extends StatelessWidget {
-  const TarjetaSeccion({super.key, required this.titulo, required this.children});
+  const TarjetaSeccion(
+      {super.key, required this.titulo, required this.children});
   final String titulo;
   final List<Widget> children;
   @override
@@ -82,11 +96,17 @@ class TarjetaSeccion extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         color: context.dc.surface,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: context.dc.divider)),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: context.dc.divider)),
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Semantics(header: true, child: Text(titulo, style: Theme.of(context).textTheme.titleMedium)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Semantics(
+                header: true,
+                child: Text(titulo,
+                    style: Theme.of(context).textTheme.titleMedium)),
             const SizedBox(height: 8),
             ...children,
           ]),
@@ -104,14 +124,17 @@ class FilaDato extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Text.rich(TextSpan(children: [
-          TextSpan(text: '$etiqueta: ', style: TextStyle(color: context.dc.textMuted)),
+          TextSpan(
+              text: '$etiqueta: ',
+              style: TextStyle(color: context.dc.textMuted)),
           TextSpan(text: valor),
         ])),
       );
 }
 
 /// Pregunta de confirmación simple.
-Future<bool> confirmar(BuildContext context, String titulo, String texto, {String si = 'Continuar', String no = 'Cancelar'}) async {
+Future<bool> confirmar(BuildContext context, String titulo, String texto,
+    {String si = 'Continuar', String no = 'Cancelar'}) async {
   final r = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
@@ -119,7 +142,10 @@ Future<bool> confirmar(BuildContext context, String titulo, String texto, {Strin
       content: Text(texto),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
-        FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 48)), onPressed: () => Navigator.pop(c, true), child: Text(si)),
+        FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(si)),
       ],
     ),
   );
@@ -127,19 +153,29 @@ Future<bool> confirmar(BuildContext context, String titulo, String texto, {Strin
 }
 
 /// Hoja inferior estándar (título h2, contenido con scroll, atajo de teclado).
-Future<T?> hojaInferior<T>(BuildContext context, {required String titulo, required Widget Function(BuildContext) cuerpo}) {
+Future<T?> hojaInferior<T>(BuildContext context,
+    {required String titulo, required Widget Function(BuildContext) cuerpo}) {
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (c) => Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(c).viewInsets.bottom + 16),
+      padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(c).viewInsets.bottom + 16),
       child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Semantics(header: true, child: Text(titulo, style: Theme.of(c).textTheme.titleLarge)),
-          const SizedBox(height: 12),
-          cuerpo(c),
-        ]),
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                  header: true,
+                  child: Text(titulo, style: Theme.of(c).textTheme.titleLarge)),
+              const SizedBox(height: 12),
+              cuerpo(c),
+            ]),
       ),
     ),
   );

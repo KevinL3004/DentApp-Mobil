@@ -5,16 +5,28 @@ import 'package:dentapp_mobile/features/agenda/domain/transiciones.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Cargo cargo(String id, String tipo, String monto, String estado) => Cargo({
-      'id': id, 'version': 1, 'pacienteId': 'p', 'tipo': tipo, 'monto': monto, 'estado': estado,
+      'id': id,
+      'version': 1,
+      'pacienteId': 'p',
+      'tipo': tipo,
+      'monto': monto,
+      'estado': estado,
     });
-Pago pago(String id, String cargoId, String monto, {bool anulado = false}) => Pago({
-      'id': id, 'version': 1, 'cargoId': cargoId, 'monto': monto, 'medio': 'EFECTIVO',
-      'pagadoEn': '2026-12-10T15:00:00Z', if (anulado) 'anuladoEn': '2026-12-11T15:00:00Z',
+Pago pago(String id, String cargoId, String monto, {bool anulado = false}) =>
+    Pago({
+      'id': id,
+      'version': 1,
+      'cargoId': cargoId,
+      'monto': monto,
+      'medio': 'EFECTIVO',
+      'pagadoEn': '2026-12-10T15:00:00Z',
+      if (anulado) 'anuladoEn': '2026-12-11T15:00:00Z',
     });
 
 void main() {
   test('uuid v5 del cargo: vector compartido con el backend', () {
-    expect(cargoIdDe('11111111-2222-4333-8444-555555555555'), '98b49816-653d-59e2-86c4-079917769840');
+    expect(cargoIdDe('11111111-2222-4333-8444-555555555555'),
+        '98b49816-653d-59e2-86c4-079917769840');
   });
 
   group('saldo con signo', () {
@@ -30,51 +42,103 @@ void main() {
       expect(textoSaldo(s, quetzales), 'Saldo a favor Q 50.00');
     });
 
-    test('ANULADO, EXONERADO y RETENIDO (y sus pagos) no cuentan; un pago anulado tampoco', () {
+    test(
+        'ANULADO, EXONERADO y RETENIDO (y sus pagos) no cuentan; un pago anulado tampoco',
+        () {
       final cs = [
         cargo('a', 'ANTICIPO', '200.00', 'RETENIDO'),
         cargo('b', 'CANCELACION', '100.00', 'EXONERADO'),
         cargo('c', 'CANCELACION', '100.00', 'ANULADO'),
         cargo('d', 'CANCELACION', '100.00', 'PENDIENTE'),
       ];
-      final ps = [pago('1', 'a', '200.00'), pago('2', 'd', '30.00', anulado: true)];
+      final ps = [
+        pago('1', 'a', '200.00'),
+        pago('2', 'd', '30.00', anulado: true)
+      ];
       expect(saldoPaciente(cs, ps), 10000);
     });
   });
 
-  test('estado del cargo según pagos: parcial sigue pendiente, total pasa a pagado', () {
+  test(
+      'estado del cargo según pagos: parcial sigue pendiente, total pasa a pagado',
+      () {
     final c = cargo('c1', 'ANTICIPO', '200.00', 'PENDIENTE');
     expect(estadoSegunPagos(c, [pago('a', 'c1', '50.00')]), 'PENDIENTE');
-    expect(estadoSegunPagos(c, [pago('a', 'c1', '50.00'), pago('b', 'c1', '150.00')]), 'PAGADO');
-    expect(estadoSegunPagos(cargo('c1', 'ANTICIPO', '200.00', 'PAGADO'), [pago('a', 'c1', '50.00', anulado: true)]), 'PENDIENTE');
-    expect(estadoSegunPagos(cargo('x', 'ANTICIPO', '200.00', 'EXONERADO'), []), 'EXONERADO');
+    expect(
+        estadoSegunPagos(
+            c, [pago('a', 'c1', '50.00'), pago('b', 'c1', '150.00')]),
+        'PAGADO');
+    expect(
+        estadoSegunPagos(cargo('c1', 'ANTICIPO', '200.00', 'PAGADO'),
+            [pago('a', 'c1', '50.00', anulado: true)]),
+        'PENDIENTE');
+    expect(estadoSegunPagos(cargo('x', 'ANTICIPO', '200.00', 'EXONERADO'), []),
+        'EXONERADO');
   });
 
-  test('anticipo al perder la cita: sin pagos se anula; con pagos queda RETENIDO', () {
+  test(
+      'anticipo al perder la cita: sin pagos se anula; con pagos queda RETENIDO',
+      () {
     final a = cargo('a', 'ANTICIPO', '200.00', 'PENDIENTE');
     expect(estadoAnticipoTrasPerderCita(a, []), 'ANULADO');
-    expect(estadoAnticipoTrasPerderCita(a, [pago('1', 'a', '50.00')]), 'RETENIDO');
-    expect(estadoAnticipoTrasPerderCita(cargo('a', 'ANTICIPO', '200.00', 'PAGADO'), [pago('1', 'a', '200.00')]), 'RETENIDO');
-    expect(estadoAnticipoTrasPerderCita(cargo('c', 'CANCELACION', '100.00', 'PENDIENTE'), []), isNull);
+    expect(
+        estadoAnticipoTrasPerderCita(a, [pago('1', 'a', '50.00')]), 'RETENIDO');
+    expect(
+        estadoAnticipoTrasPerderCita(cargo('a', 'ANTICIPO', '200.00', 'PAGADO'),
+            [pago('1', 'a', '200.00')]),
+        'RETENIDO');
+    expect(
+        estadoAnticipoTrasPerderCita(
+            cargo('c', 'CANCELACION', '100.00', 'PENDIENTE'), []),
+        isNull);
   });
 
-  test('requiere anticipo: nuevo sin anticipo vigente; ANULADO y RETENIDO no cuentan', () {
-    expect(requiereAnticipo(pacienteNuevo: false, cargosDelPaciente: []), isFalse);
-    expect(requiereAnticipo(pacienteNuevo: true, cargosDelPaciente: []), isTrue);
-    expect(requiereAnticipo(pacienteNuevo: true, cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'PENDIENTE')]), isFalse);
-    expect(requiereAnticipo(pacienteNuevo: true, cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'RETENIDO')]), isTrue);
-    expect(requiereAnticipo(pacienteNuevo: true, cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'ANULADO')]), isTrue);
+  test(
+      'requiere anticipo: nuevo sin anticipo vigente; ANULADO y RETENIDO no cuentan',
+      () {
+    expect(
+        requiereAnticipo(pacienteNuevo: false, cargosDelPaciente: []), isFalse);
+    expect(
+        requiereAnticipo(pacienteNuevo: true, cargosDelPaciente: []), isTrue);
+    expect(
+        requiereAnticipo(
+            pacienteNuevo: true,
+            cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'PENDIENTE')]),
+        isFalse);
+    expect(
+        requiereAnticipo(
+            pacienteNuevo: true,
+            cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'RETENIDO')]),
+        isTrue);
+    expect(
+        requiereAnticipo(
+            pacienteNuevo: true,
+            cargosDelPaciente: [cargo('a', 'ANTICIPO', '200.00', 'ANULADO')]),
+        isTrue);
   });
 
-  test('validar pago: monto, referencia obligatoria fuera de efectivo, fecha no futura', () {
+  test(
+      'validar pago: monto, referencia obligatoria fuera de efectivo, fecha no futura',
+      () {
     final ahora = DateTime.utc(2026, 12, 10, 15);
-    String? v({int monto = 100, String medio = 'EFECTIVO', String? ref, DateTime? en}) =>
-        validarPago(monto: monto, medio: medio, referencia: ref, pagadoEn: en ?? ahora, ahora: ahora);
+    String? v(
+            {int monto = 100,
+            String medio = 'EFECTIVO',
+            String? ref,
+            DateTime? en}) =>
+        validarPago(
+            monto: monto,
+            medio: medio,
+            referencia: ref,
+            pagadoEn: en ?? ahora,
+            ahora: ahora);
     expect(v(), isNull);
     expect(v(monto: 0), 'El monto debe ser mayor que cero.');
-    expect(v(medio: 'TRANSFERENCIA'), 'Escribe el número de referencia o de boleta.');
+    expect(v(medio: 'TRANSFERENCIA'),
+        'Escribe el número de referencia o de boleta.');
     expect(v(medio: 'TRANSFERENCIA', ref: 'ab 123'), isNull);
-    expect(v(en: ahora.add(const Duration(hours: 1))), 'La fecha del pago no puede ser futura.');
+    expect(v(en: ahora.add(const Duration(hours: 1))),
+        'La fecha del pago no puede ser futura.');
     expect(normalizarReferencia(' ab 12 c '), 'AB12C');
   });
 
@@ -102,8 +166,14 @@ void main() {
 
   group('acciones de la cita por rol, estado y hora', () {
     Cita cita(String estado, {String inicio = '2026-12-10T15:00:00Z'}) => Cita({
-          'id': 'c', 'version': 1, 'pacienteId': 'p', 'doctorId': 'd', 'inicio': inicio,
-          'fin': '2026-12-10T15:30:00Z', 'duracionMin': 30, 'estado': estado,
+          'id': 'c',
+          'version': 1,
+          'pacienteId': 'p',
+          'doctorId': 'd',
+          'inicio': inicio,
+          'fin': '2026-12-10T15:30:00Z',
+          'duracionMin': 30,
+          'estado': estado,
         });
     final antes = DateTime.utc(2026, 12, 10, 14);
     final enInicio = DateTime.utc(2026, 12, 10, 15, 5);
@@ -117,19 +187,38 @@ void main() {
       expect(a.atenderDesde, DateTime.utc(2026, 12, 10, 15));
       expect(a.noAsistioDesde, DateTime.utc(2026, 12, 10, 15, 15));
     });
-    test('CONFIRMADA no se confirma otra vez; desde el inicio se puede atender; no asistió tras 15 min', () {
-      expect(accionesDeCita(cita('CONFIRMADA'), Rol.doctor, antes).puede(Accion.confirmar), isFalse);
+    test(
+        'CONFIRMADA no se confirma otra vez; desde el inicio se puede atender; no asistió tras 15 min',
+        () {
+      expect(
+          accionesDeCita(cita('CONFIRMADA'), Rol.doctor, antes)
+              .puede(Accion.confirmar),
+          isFalse);
       final a = accionesDeCita(cita('CONFIRMADA'), Rol.doctor, enInicio);
       expect(a.puede(Accion.atender), isTrue);
       expect(a.puede(Accion.noAsistio), isFalse);
-      expect(accionesDeCita(cita('CONFIRMADA'), Rol.doctor, pasadaTolerancia).puede(Accion.noAsistio), isTrue);
+      expect(
+          accionesDeCita(cita('CONFIRMADA'), Rol.doctor, pasadaTolerancia)
+              .puede(Accion.noAsistio),
+          isTrue);
     });
     test('estados finales: agendar nueva; corregir solo gestores', () {
       for (final e in ['ATENDIDA', 'NO_ASISTIO', 'CANCELADA']) {
-        expect(accionesDeCita(cita(e), Rol.asistente, enInicio).puede(Accion.corregirEstado), isFalse);
-        expect(accionesDeCita(cita(e), Rol.encargada, enInicio).puede(Accion.corregirEstado), isTrue);
-        expect(accionesDeCita(cita(e), Rol.doctor, enInicio).puede(Accion.agendarNueva), isTrue);
-        expect(accionesDeCita(cita(e), Rol.doctor, enInicio).puede(Accion.editar), isFalse);
+        expect(
+            accionesDeCita(cita(e), Rol.asistente, enInicio)
+                .puede(Accion.corregirEstado),
+            isFalse);
+        expect(
+            accionesDeCita(cita(e), Rol.encargada, enInicio)
+                .puede(Accion.corregirEstado),
+            isTrue);
+        expect(
+            accionesDeCita(cita(e), Rol.doctor, enInicio)
+                .puede(Accion.agendarNueva),
+            isTrue);
+        expect(
+            accionesDeCita(cita(e), Rol.doctor, enInicio).puede(Accion.editar),
+            isFalse);
       }
     });
     test('tabla de transiciones y correcciones', () {

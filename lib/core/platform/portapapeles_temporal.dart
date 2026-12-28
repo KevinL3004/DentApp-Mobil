@@ -25,7 +25,9 @@ class PortapapelesTemporal {
     if (valor == null) return;
     try {
       final actual = await Clipboard.getData(Clipboard.kTextPlain);
-      if (actual?.text == valor) await Clipboard.setData(const ClipboardData(text: ''));
+      if (actual?.text == valor) {
+        await Clipboard.setData(const ClipboardData(text: ''));
+      }
     } catch (_) {}
   }
 }

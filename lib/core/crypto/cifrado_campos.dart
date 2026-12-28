@@ -33,9 +33,13 @@ class CifradoCampos {
       Uint8List.fromList(utf8.encode('$entidad|$campo|$id'));
 
   String cifrar(String entidad, String campo, String id, String texto) {
-    final nonce = Uint8List.fromList(List<int>.generate(_nonceBytes, (_) => _random.nextInt(256)));
+    final nonce = Uint8List.fromList(
+        List<int>.generate(_nonceBytes, (_) => _random.nextInt(256)));
     final cifra = GCMBlockCipher(AESEngine())
-      ..init(true, AEADParameters(KeyParameter(_llave), _tagBits, nonce, _aad(entidad, campo, id)));
+      ..init(
+          true,
+          AEADParameters(
+              KeyParameter(_llave), _tagBits, nonce, _aad(entidad, campo, id)));
     final salida = cifra.process(Uint8List.fromList(utf8.encode(texto)));
     final todo = BytesBuilder()
       ..addByte(versionFormato)
@@ -57,7 +61,10 @@ class CifradoCampos {
     final nonce = bytes.sublist(1, 1 + _nonceBytes);
     final datos = bytes.sublist(1 + _nonceBytes);
     final cifra = GCMBlockCipher(AESEngine())
-      ..init(false, AEADParameters(KeyParameter(_llave), _tagBits, nonce, _aad(entidad, campo, id)));
+      ..init(
+          false,
+          AEADParameters(
+              KeyParameter(_llave), _tagBits, nonce, _aad(entidad, campo, id)));
     try {
       return utf8.decode(cifra.process(datos));
     } on InvalidCipherTextException {

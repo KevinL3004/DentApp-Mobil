@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../../objectbox.g.dart' hide SyncState; // SyncState choca con el de ObjectBox Sync
+import '../../objectbox.g.dart'
+    hide SyncState; // SyncState choca con el de ObjectBox Sync
 import '../crypto/cifrado_campos.dart';
 import '../crypto/llave_datos.dart';
 import '../storage/secure_storage.dart';
@@ -14,7 +15,8 @@ import 'sync_state.dart';
 
 /// Datos locales que no se pueden leer: falta la llave o el canario no descifra (H-09).
 class DescarteDatos {
-  const DescarteDatos({required this.motivo, required this.operacionesPerdidas});
+  const DescarteDatos(
+      {required this.motivo, required this.operacionesPerdidas});
 
   /// `LLAVE_PERDIDA` o `CANARIO_INVALIDO` (valores del contrato de `POST /sync/incidentes`).
   final String motivo;
@@ -31,7 +33,8 @@ class AperturaDb {
 
 /// Base de datos local ObjectBox. Se abre una sola vez al iniciar la app.
 class LocalDb {
-  LocalDb._(this._base, this._seguro, this._store) : _gestor = GestorLlave(_seguro);
+  LocalDb._(this._base, this._seguro, this._store)
+      : _gestor = GestorLlave(_seguro);
 
   static const _canario = 'dentapp-canario-v1';
 
@@ -54,7 +57,8 @@ class LocalDb {
   Store get store => _store;
 
   /// Cifrado por campo. Lanza si la base está pendiente de descarte (llave perdida).
-  CifradoCampos get cifrado => _cifrado ?? (throw StateError('Datos locales sin llave'));
+  CifradoCampos get cifrado =>
+      _cifrado ?? (throw StateError('Datos locales sin llave'));
 
   static String _ruta(Directory base) => p.join(base.path, 'dentapp-db');
 
@@ -79,7 +83,9 @@ class LocalDb {
     var descarte = await db._prepararCifrado();
     if (descarte != null && pendiente) {
       // Seguía algo del borrado a medias: se informa sin acusar llave perdida.
-      descarte = DescarteDatos(motivo: 'BORRADO_PENDIENTE', operacionesPerdidas: descarte.operacionesPerdidas);
+      descarte = DescarteDatos(
+          motivo: 'BORRADO_PENDIENTE',
+          operacionesPerdidas: descarte.operacionesPerdidas);
     }
     return AperturaDb(db, descarte);
   }
@@ -89,7 +95,9 @@ class LocalDb {
     final hayLlave = await _gestor.existe();
     final datos = _hayDatosCifrables();
     if (!hayLlave && datos) {
-      return DescarteDatos(motivo: 'LLAVE_PERDIDA', operacionesPerdidas: operacionesPendientes());
+      return DescarteDatos(
+          motivo: 'LLAVE_PERDIDA',
+          operacionesPerdidas: operacionesPendientes());
     }
     final llave = await _gestor.cargarOCrear();
     final cifra = CifradoCampos(llave);
@@ -97,15 +105,21 @@ class LocalDb {
     final fila = box.getAll().firstOrNull;
     if (fila != null) {
       try {
-        if (cifra.descifrar('canario', 'valor', 'unico', fila.valor) != _canario) throw const CifradoInvalido();
+        if (cifra.descifrar('canario', 'valor', 'unico', fila.valor) !=
+            _canario) throw const CifradoInvalido();
       } on CifradoInvalido {
-        return DescarteDatos(motivo: 'CANARIO_INVALIDO', operacionesPerdidas: operacionesPendientes());
+        return DescarteDatos(
+            motivo: 'CANARIO_INVALIDO',
+            operacionesPerdidas: operacionesPendientes());
       }
     } else {
       if (datos) {
-        return DescarteDatos(motivo: 'CANARIO_INVALIDO', operacionesPerdidas: operacionesPendientes());
+        return DescarteDatos(
+            motivo: 'CANARIO_INVALIDO',
+            operacionesPerdidas: operacionesPendientes());
       }
-      box.put(CanarioCifrado(valor: cifra.cifrar('canario', 'valor', 'unico', _canario)));
+      box.put(CanarioCifrado(
+          valor: cifra.cifrar('canario', 'valor', 'unico', _canario)));
     }
     _cifrado = cifra;
     return null;
@@ -151,7 +165,8 @@ class LocalDb {
       final descarte = await _prepararCifrado();
       if (_cifrado == null || descarte != null) {
         // Nunca se deja el cifrado nulo sin avisar: el llamador sabe que la base no quedó usable.
-        throw fallo ?? StateError('No se pudo preparar el cifrado tras borrar los datos');
+        throw fallo ??
+            StateError('No se pudo preparar el cifrado tras borrar los datos');
       }
     } finally {
       borrando = false;

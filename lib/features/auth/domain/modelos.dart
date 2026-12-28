@@ -88,7 +88,8 @@ class ConfiguracionMfa {
 
 /// Resultado de activar el MFA: sesión nueva + códigos de recuperación (una sola vez).
 class ActivacionMfa {
-  const ActivacionMfa({required this.sesion, required this.codigosRecuperacion});
+  const ActivacionMfa(
+      {required this.sesion, required this.codigosRecuperacion});
 
   final SesionIniciada sesion;
   final List<String> codigosRecuperacion;

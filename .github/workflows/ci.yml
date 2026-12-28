@@ -21,6 +21,9 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: dart run build_runner build --delete-conflicting-outputs
+      # Formato: todos los .dart versionados salvo lib/objectbox.g.dart (generado; build_runner lo regenera arriba).
+      - name: Verificar formato (dart format)
+        run: git ls-files -z '*.dart' | grep -zv '^lib/objectbox\.g\.dart$' | xargs -0 dart format --output=none --set-exit-if-changed
       - run: flutter analyze
       # Librería nativa de ObjectBox 4.1.0 para Linux x64 (misma versión que el paquete objectbox). Se descarga
       # directamente de la release oficial y se verifica su SHA-256 antes de extraerla; ya no se ejecuta el script

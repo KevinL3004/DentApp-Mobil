@@ -6,7 +6,11 @@ import '../../../core/theme/app_theme.dart';
 /// Se muestra antes de la app cuando los datos locales no se pueden leer (llave perdida o
 /// canario inválido, H-09): informa cuántos cambios sin enviar se perderán y pide continuar.
 class PantallaDescarte extends StatefulWidget {
-  const PantallaDescarte({super.key, required this.descarte, required this.alContinuar, this.themeMode = ThemeMode.system});
+  const PantallaDescarte(
+      {super.key,
+      required this.descarte,
+      required this.alContinuar,
+      this.themeMode = ThemeMode.system});
 
   final DescarteDatos descarte;
   final Future<void> Function() alContinuar;
@@ -63,7 +67,10 @@ class _PantallaDescarteState extends State<PantallaDescarte> {
                     : n == 1
                         ? 'Se perderá 1 cambio sin enviar de este teléfono. Lo demás se descargará de nuevo.'
                         : 'Se perderán $n cambios sin enviar de este teléfono. Lo demás se descargará de nuevo.'),
-                if (_error != null) ...[const SizedBox(height: 12), Text(_error!)],
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  Text(_error!)
+                ],
                 const SizedBox(height: 24),
                 FilledButton(
                   onPressed: _trabajando ? null : _continuar,

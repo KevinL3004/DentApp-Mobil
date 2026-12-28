@@ -21,15 +21,22 @@ enum ResultadoSolicitada { hecho, yaResuelto }
 
 void _sincronizar(WidgetRef ref) {
   try {
-    unawaited(ref.read(syncServiceProvider).sincronizar().then((_) {}, onError: (_) {}));
+    unawaited(ref
+        .read(syncServiceProvider)
+        .sincronizar()
+        .then((_) {}, onError: (_) {}));
   } catch (_) {
     // El pull es solo para refrescar la cita local; el próximo disparador de sincronización lo hará.
   }
 }
 
 /// «Aceptar sin pago»: la cita queda CONFIRMADA y la reserva queda pendiente en el estado de cuenta.
-Future<ResultadoSolicitada?> aceptarSinPago(BuildContext context, WidgetRef ref, Cita cita) async {
-  final r = await showDialog<ResultadoSolicitada>(context: context, barrierDismissible: false, builder: (_) => _DialogoAceptar(cita: cita));
+Future<ResultadoSolicitada?> aceptarSinPago(
+    BuildContext context, WidgetRef ref, Cita cita) async {
+  final r = await showDialog<ResultadoSolicitada>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DialogoAceptar(cita: cita));
   if (r != null) {
     ref.read(bandejaPortalProvider.notifier).cargar();
     _sincronizar(ref);
@@ -39,8 +46,13 @@ Future<ResultadoSolicitada?> aceptarSinPago(BuildContext context, WidgetRef ref,
 
 /// «Rechazar solicitud» (cancelar la cita apartada): motivo del catálogo; se avisa al paciente y la
 /// reserva sin pagar se anula (pagada, queda como saldo a favor).
-Future<ResultadoSolicitada?> rechazarSolicitud(BuildContext context, WidgetRef ref, Cita cita, DatosAgenda d) async {
-  final r = await showDialog<ResultadoSolicitada>(context: context, barrierDismissible: false, builder: (_) => _DialogoRechazarSolicitud(cita: cita, motivos: d.entradasDe('MOTIVO_CANCELACION')));
+Future<ResultadoSolicitada?> rechazarSolicitud(
+    BuildContext context, WidgetRef ref, Cita cita, DatosAgenda d) async {
+  final r = await showDialog<ResultadoSolicitada>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _DialogoRechazarSolicitud(
+          cita: cita, motivos: d.entradasDe('MOTIVO_CANCELACION')));
   if (r != null) {
     ref.read(bandejaPortalProvider.notifier).cargar();
     _sincronizar(ref);
@@ -69,10 +81,14 @@ class _DialogoAceptarState extends ConsumerState<_DialogoAceptar> {
     final c = widget.cita;
     final opId = _op.para({'c': c.id, 'v': c.version});
     try {
-      await ref.read(portalAdminApiProvider).aceptarSinPago(c.id, opId: opId, versionEsperada: c.version);
+      await ref
+          .read(portalAdminApiProvider)
+          .aceptarSinPago(c.id, opId: opId, versionEsperada: c.version);
     } catch (e) {
       final f = ApiFallo.desde(e);
-      if (f.statusCode != null && f.statusCode! < 500 && f.tipo != FalloTipo.demasiadosIntentos) _op.rechazada();
+      if (f.statusCode != null &&
+          f.statusCode! < 500 &&
+          f.tipo != FalloTipo.demasiadosIntentos) _op.rechazada();
       if (!mounted) return;
       if (yaResuelto(f) && f.codigo != 'COMPROBANTE_PENDIENTE') {
         Navigator.pop(context, ResultadoSolicitada.yaResuelto);
@@ -91,14 +107,26 @@ class _DialogoAceptarState extends ConsumerState<_DialogoAceptar> {
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Aceptar sin pago'),
         content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('La cita queda confirmada y la reserva queda pendiente en el estado de cuenta.'),
-            if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: AvisoExpediente(_error!, tipo: TipoAviso.error)),
-          ]),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                    'La cita queda confirmada y la reserva queda pendiente en el estado de cuenta.'),
+                if (_error != null)
+                  Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: AvisoExpediente(_error!, tipo: TipoAviso.error)),
+              ]),
         ),
         actions: [
-          TextButton(onPressed: _enviando ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(style: FilledButton.styleFrom(minimumSize: const Size(96, 48)), onPressed: _enviando ? null : _aceptar, child: Text(_enviando ? 'Aceptando…' : 'Aceptar')),
+          TextButton(
+              onPressed: _enviando ? null : () => Navigator.pop(context),
+              child: const Text('Cancelar')),
+          FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+              onPressed: _enviando ? null : _aceptar,
+              child: Text(_enviando ? 'Aceptando…' : 'Aceptar')),
         ],
       );
 }
@@ -109,10 +137,12 @@ class _DialogoRechazarSolicitud extends ConsumerStatefulWidget {
   final List<Entrada> motivos;
 
   @override
-  ConsumerState<_DialogoRechazarSolicitud> createState() => _DialogoRechazarSolicitudState();
+  ConsumerState<_DialogoRechazarSolicitud> createState() =>
+      _DialogoRechazarSolicitudState();
 }
 
-class _DialogoRechazarSolicitudState extends ConsumerState<_DialogoRechazarSolicitud> {
+class _DialogoRechazarSolicitudState
+    extends ConsumerState<_DialogoRechazarSolicitud> {
   final _op = IdempotenciaOp();
   final _texto = TextEditingController();
   String? _motivoId;
@@ -125,12 +155,16 @@ class _DialogoRechazarSolicitudState extends ConsumerState<_DialogoRechazarSolic
     super.dispose();
   }
 
-  bool get _pideTexto => widget.motivos.where((m) => m.id == _motivoId).firstOrNull?.pideTexto == true;
+  bool get _pideTexto =>
+      widget.motivos.where((m) => m.id == _motivoId).firstOrNull?.pideTexto ==
+      true;
 
   Future<void> _rechazar() async {
     final motivo = _motivoId;
     if (motivo == null) return setState(() => _error = 'Elige el motivo.');
-    if (_pideTexto && _texto.text.trim().isEmpty) return setState(() => _error = 'Cuéntanos el motivo.');
+    if (_pideTexto && _texto.text.trim().isEmpty) {
+      return setState(() => _error = 'Cuéntanos el motivo.');
+    }
     setState(() {
       _enviando = true;
       _error = null;
@@ -139,10 +173,16 @@ class _DialogoRechazarSolicitudState extends ConsumerState<_DialogoRechazarSolic
     final texto = _pideTexto ? _texto.text.trim() : null;
     final opId = _op.para({'c': c.id, 'v': c.version, 'm': motivo, 't': texto});
     try {
-      await ref.read(portalAdminApiProvider).rechazarSolicitud(c.id, opId: opId, versionEsperada: c.version, motivoCancelacionId: motivo, motivoTexto: texto);
+      await ref.read(portalAdminApiProvider).rechazarSolicitud(c.id,
+          opId: opId,
+          versionEsperada: c.version,
+          motivoCancelacionId: motivo,
+          motivoTexto: texto);
     } catch (e) {
       final f = ApiFallo.desde(e);
-      if (f.statusCode != null && f.statusCode! < 500 && f.tipo != FalloTipo.demasiadosIntentos) _op.rechazada();
+      if (f.statusCode != null &&
+          f.statusCode! < 500 &&
+          f.tipo != FalloTipo.demasiadosIntentos) _op.rechazada();
       if (!mounted) return;
       if (yaResuelto(f)) {
         Navigator.pop(context, ResultadoSolicitada.yaResuelto);
@@ -163,27 +203,50 @@ class _DialogoRechazarSolicitudState extends ConsumerState<_DialogoRechazarSolic
     return AlertDialog(
       title: const Text('Rechazar solicitud'),
       content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Se cancela la cita y se avisa al paciente. La reserva sin pagar se anula; si ya estaba pagada, queda como saldo a favor.'),
-          if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: AvisoExpediente(_error!, tipo: TipoAviso.error)),
-          const SizedBox(height: 8),
-          const Text('Motivo'),
-          for (final m in widget.motivos)
-            ListTile(
-              minVerticalPadding: 12,
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(_motivoId == m.id ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: c.primary),
-              title: Text(m.nombre),
-              onTap: _enviando ? null : () => setState(() => _motivoId = m.id),
-            ),
-          if (_pideTexto) TextField(controller: _texto, maxLength: 200, decoration: const InputDecoration(labelText: 'Cuéntanos el motivo')),
-          Text('Anota solo la razón de la cancelación, sin datos de salud.', style: TextStyle(color: c.textMuted)),
-        ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                  'Se cancela la cita y se avisa al paciente. La reserva sin pagar se anula; si ya estaba pagada, queda como saldo a favor.'),
+              if (_error != null)
+                Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: AvisoExpediente(_error!, tipo: TipoAviso.error)),
+              const SizedBox(height: 8),
+              const Text('Motivo'),
+              for (final m in widget.motivos)
+                ListTile(
+                  minVerticalPadding: 12,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                      _motivoId == m.id
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: c.primary),
+                  title: Text(m.nombre),
+                  onTap:
+                      _enviando ? null : () => setState(() => _motivoId = m.id),
+                ),
+              if (_pideTexto)
+                TextField(
+                    controller: _texto,
+                    maxLength: 200,
+                    decoration: const InputDecoration(
+                        labelText: 'Cuéntanos el motivo')),
+              Text('Anota solo la razón de la cancelación, sin datos de salud.',
+                  style: TextStyle(color: c.textMuted)),
+            ]),
       ),
       actions: [
-        TextButton(onPressed: _enviando ? null : () => Navigator.pop(context), child: const Text('Cancelar')),
+        TextButton(
+            onPressed: _enviando ? null : () => Navigator.pop(context),
+            child: const Text('Cancelar')),
         FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(96, 48), backgroundColor: c.error, foregroundColor: c.onPrimary),
+          style: FilledButton.styleFrom(
+              minimumSize: const Size(96, 48),
+              backgroundColor: c.error,
+              foregroundColor: c.onPrimary),
           onPressed: _enviando ? null : _rechazar,
           child: Text(_enviando ? 'Rechazando…' : 'Rechazar solicitud'),
         ),

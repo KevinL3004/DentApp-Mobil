@@ -34,7 +34,8 @@ class CodificadorDocumentos {
   }
 
   /// Lanza [CifradoInvalido] si algún campo no autentica (llave o dato dañado).
-  Map<String, dynamic> decodificar(String coleccion, String id, Map<String, dynamic> plano, Map<String, dynamic>? cifrados) {
+  Map<String, dynamic> decodificar(String coleccion, String id,
+      Map<String, dynamic> plano, Map<String, dynamic>? cifrados) {
     final doc = Map<String, dynamic>.from(plano);
     for (final e in (cifrados ?? const <String, dynamic>{}).entries) {
       final texto = _cifrado.descifrar(coleccion, e.key, id, e.value as String);

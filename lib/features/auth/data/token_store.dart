@@ -6,7 +6,8 @@ import '../domain/modelos.dart';
 
 /// Sesión guardada en el almacenamiento seguro (Keychain/Keystore). Nunca en ObjectBox.
 class TokenStore {
-  TokenStore(this._almacen, {DateTime Function()? ahora}) : _ahora = ahora ?? DateTime.now;
+  TokenStore(this._almacen, {DateTime Function()? ahora})
+      : _ahora = ahora ?? DateTime.now;
 
   final AlmacenSeguro _almacen;
   final DateTime Function() _ahora;
@@ -21,7 +22,8 @@ class TokenStore {
 
   String? _accessEnMemoria;
 
-  Future<String?> accessToken() async => _accessEnMemoria ??= await _almacen.read(_kAccess);
+  Future<String?> accessToken() async =>
+      _accessEnMemoria ??= await _almacen.read(_kAccess);
 
   Future<String?> refreshToken() => _almacen.read(_kRefresh);
 
@@ -68,7 +70,8 @@ class TokenStore {
     await _almacen.write(_kRelojVisto, ahora.toUtc().toIso8601String());
   }
 
-  Future<void> guardarUsuario(Usuario u) => _almacen.write(_kUsuario, jsonEncode(u.toJson()));
+  Future<void> guardarUsuario(Usuario u) =>
+      _almacen.write(_kUsuario, jsonEncode(u.toJson()));
 
   /// Borra la sesión pero conserva el `dispositivoId` (identifica al teléfono).
   Future<void> borrarSesion() async {
@@ -83,8 +86,9 @@ class TokenStore {
   /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).
   Future<String?> duenoDatos() => _almacen.read(_kDueno);
 
-  Future<void> marcarDuenoDatos(String? usuarioId) =>
-      usuarioId == null ? _almacen.delete(_kDueno) : _almacen.write(_kDueno, usuarioId);
+  Future<void> marcarDuenoDatos(String? usuarioId) => usuarioId == null
+      ? _almacen.delete(_kDueno)
+      : _almacen.write(_kDueno, usuarioId);
 
   /// UUID v4 generado una sola vez para este teléfono.
   Future<String> dispositivoId() async {
@@ -101,7 +105,9 @@ String generarUuidV4([Random? random]) {
   final b = List<int>.generate(16, (_) => r.nextInt(256));
   b[6] = (b[6] & 0x0f) | 0x40;
   b[8] = (b[8] & 0x3f) | 0x80;
-  String h(int from, int to) =>
-      b.sublist(from, to).map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  String h(int from, int to) => b
+      .sublist(from, to)
+      .map((x) => x.toRadixString(16).padLeft(2, '0'))
+      .join();
   return '${h(0, 4)}-${h(4, 6)}-${h(6, 8)}-${h(8, 10)}-${h(10, 16)}';
 }

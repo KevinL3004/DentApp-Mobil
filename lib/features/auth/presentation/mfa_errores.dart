@@ -7,7 +7,8 @@ import '../mfa_flow.dart';
 
 /// Decide qué hacer ante un fallo en las pantallas MFA (spec UI §4.2, §4.4, §0.2-7).
 /// Devuelve el texto a mostrar bajo el campo, o `null` si ya se volvió a login.
-String? manejarFalloMfa(WidgetRef ref, ApiFallo f, {required String textoCodigoInvalido}) {
+String? manejarFalloMfa(WidgetRef ref, ApiFallo f,
+    {required String textoCodigoInvalido}) {
   final flujo = ref.read(mfaFlowProvider.notifier);
   switch (f.tipo) {
     case FalloTipo.codigoInvalido:

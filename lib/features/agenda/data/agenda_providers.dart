@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/zona.dart';
@@ -12,10 +11,12 @@ import 'comandos.dart';
 import 'sync_service.dart';
 
 /// Almacén de la agenda. En la app es ObjectBox; las pruebas lo reemplazan por memoria.
-final almacenAgendaProvider = Provider<AlmacenAgenda>((ref) => AlmacenObjectBox(ref.watch(localDbProvider)));
+final almacenAgendaProvider = Provider<AlmacenAgenda>(
+    (ref) => AlmacenObjectBox(ref.watch(localDbProvider)));
 
-final agendaApiProvider = Provider<AgendaApi>(
-    (ref) => AgendaApi(ref.watch(dioProvider), dispositivoId: () => ref.read(tokenStoreProvider).dispositivoId()));
+final agendaApiProvider = Provider<AgendaApi>((ref) => AgendaApi(
+    ref.watch(dioProvider),
+    dispositivoId: () => ref.read(tokenStoreProvider).dispositivoId()));
 
 final zonaClinicaProvider = Provider<Zona>((ref) {
   final cfg = ref.watch(almacenAgendaProvider).leer(Col.clinica, 'clinica');
@@ -35,12 +36,16 @@ final syncServiceProvider = Provider<SyncService>((ref) {
   return s;
 });
 
-final contextoComandoProvider = Provider<ContextoComando Function()>((ref) => () {
-      final u = ref.read(authControllerProvider).usuario;
-      final rol = rolDe(u?.rol);
-      if (u == null || rol == null) throw const ComandoInvalido('ACCION_NO_PERMITIDA');
-      return ContextoComando(usuarioId: u.id, rol: rol, clinicaId: u.clinicaId);
-    });
+final contextoComandoProvider =
+    Provider<ContextoComando Function()>((ref) => () {
+          final u = ref.read(authControllerProvider).usuario;
+          final rol = rolDe(u?.rol);
+          if (u == null || rol == null) {
+            throw const ComandoInvalido('ACCION_NO_PERMITIDA');
+          }
+          return ContextoComando(
+              usuarioId: u.id, rol: rol, clinicaId: u.clinicaId);
+        });
 
 final comandosProvider = Provider<AgendaComandos>((ref) => AgendaComandos(
       almacen: ref.watch(almacenAgendaProvider),
@@ -60,4 +65,5 @@ final cambiosLocalesProvider = StreamProvider<int>((ref) async* {
 });
 
 /// Rol de quien usa la app (null si no hay sesión).
-final rolActualProvider = Provider<Rol?>((ref) => rolDe(ref.watch(authControllerProvider).usuario?.rol));
+final rolActualProvider = Provider<Rol?>(
+    (ref) => rolDe(ref.watch(authControllerProvider).usuario?.rol));

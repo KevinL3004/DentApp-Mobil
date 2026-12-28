@@ -16,7 +16,8 @@ class CambiarPasswordPage extends ConsumerStatefulWidget {
   final bool obligatorio;
 
   @override
-  ConsumerState<CambiarPasswordPage> createState() => _CambiarPasswordPageState();
+  ConsumerState<CambiarPasswordPage> createState() =>
+      _CambiarPasswordPageState();
 }
 
 class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
@@ -50,10 +51,12 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
     super.dispose();
   }
 
-  String get _etiquetaActual => widget.obligatorio ? 'Contraseña temporal' : 'Contraseña actual';
+  String get _etiquetaActual =>
+      widget.obligatorio ? 'Contraseña temporal' : 'Contraseña actual';
 
-  String? _validarActual(String? v) =>
-      (v == null || v.isEmpty) ? 'Escribe tu ${_etiquetaActual.toLowerCase()}.' : null;
+  String? _validarActual(String? v) => (v == null || v.isEmpty)
+      ? 'Escribe tu ${_etiquetaActual.toLowerCase()}.'
+      : null;
 
   String? _validarNueva(String? v) {
     final base = Validadores.passwordNueva(v);
@@ -66,14 +69,17 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
     return null;
   }
 
-  String? _validarRepetir(String? v) => v != _nueva.text ? 'Las contraseñas no coinciden.' : null;
+  String? _validarRepetir(String? v) =>
+      v != _nueva.text ? 'Las contraseñas no coinciden.' : null;
 
   Future<void> _guardar() async {
     if (_enviando) return;
     _form.currentState!.validate();
     if (_validarActual(_actual.text) != null) return _focoActual.requestFocus();
     if (_validarNueva(_nueva.text) != null) return _focoNueva.requestFocus();
-    if (_validarRepetir(_repetir.text) != null) return _focoRepetir.requestFocus();
+    if (_validarRepetir(_repetir.text) != null) {
+      return _focoRepetir.requestFocus();
+    }
 
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
@@ -83,9 +89,12 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
       _exito = false;
     });
     try {
-      await ref.read(authRepositoryProvider).cambiarPassword(actual: _actual.text, nueva: _nueva.text);
+      await ref
+          .read(authRepositoryProvider)
+          .cambiarPassword(actual: _actual.text, nueva: _nueva.text);
       if (widget.obligatorio) {
-        messenger.showSnackBar(const SnackBar(content: Text('Contraseña guardada.')));
+        messenger.showSnackBar(
+            const SnackBar(content: Text('Contraseña guardada.')));
         await ref.read(authControllerProvider.notifier).contrasenaCambiada();
         return; // el router lleva a la agenda
       }
@@ -139,14 +148,16 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
     final contenido = AuthScaffold(
       appBar: widget.obligatorio ? null : AppBar(),
       children: [
-        Titulo(widget.obligatorio ? 'Crea tu contraseña' : 'Cambiar contraseña'),
+        Titulo(
+            widget.obligatorio ? 'Crea tu contraseña' : 'Cambiar contraseña'),
         const SizedBox(height: 8),
         Text(widget.obligatorio
             ? 'Entraste con una contraseña temporal. Crea una propia para continuar.'
             : 'Al cambiarla, cerraremos tus sesiones en otros dispositivos.'),
         const SizedBox(height: 16),
         if (_exito) ...[
-          const BannerMensaje('Contraseña actualizada. Cerramos tus otras sesiones por seguridad.',
+          const BannerMensaje(
+              'Contraseña actualizada. Cerramos tus otras sesiones por seguridad.',
               tipo: TipoBanner.exito),
           const SizedBox(height: 16),
         ],
@@ -157,48 +168,53 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
         AutofillGroup(
           child: Form(
             key: _form,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _campoConError(
-                CampoPassword(
-                  controller: _actual,
-                  focusNode: _focoActual,
-                  etiqueta: _etiquetaActual,
-                  readOnly: _enviando,
-                  validator: _validarActual,
-                  onSubmitted: () => _focoNueva.requestFocus(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              CampoPassword(
-                controller: _nueva,
-                focusNode: _focoNueva,
-                etiqueta: 'Contraseña nueva',
-                readOnly: _enviando,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: _validarNueva,
-                ayuda: 'Mínimo 12 caracteres. Una frase larga es mejor: por ejemplo, cuatro palabras que '
-                    'solo tú conozcas. No uses tu nombre ni tu correo.',
-                onSubmitted: () => _focoRepetir.requestFocus(),
-              ),
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 4, left: 12),
-                  child: Text(largo >= 12 ? '$largo caracteres: largo suficiente.' : '$largo de 12 caracteres.'),
-                ),
-              ),
-              const SizedBox(height: 16),
-              CampoPassword(
-                controller: _repetir,
-                focusNode: _focoRepetir,
-                etiqueta: 'Repite la contraseña nueva',
-                readOnly: _enviando,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: _validarRepetir,
-                textInputAction: TextInputAction.done,
-                onSubmitted: _guardar,
-              ),
-            ]),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _campoConError(
+                    CampoPassword(
+                      controller: _actual,
+                      focusNode: _focoActual,
+                      etiqueta: _etiquetaActual,
+                      readOnly: _enviando,
+                      validator: _validarActual,
+                      onSubmitted: () => _focoNueva.requestFocus(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  CampoPassword(
+                    controller: _nueva,
+                    focusNode: _focoNueva,
+                    etiqueta: 'Contraseña nueva',
+                    readOnly: _enviando,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator: _validarNueva,
+                    ayuda:
+                        'Mínimo 12 caracteres. Una frase larga es mejor: por ejemplo, cuatro palabras que '
+                        'solo tú conozcas. No uses tu nombre ni tu correo.',
+                    onSubmitted: () => _focoRepetir.requestFocus(),
+                  ),
+                  Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4, left: 12),
+                      child: Text(largo >= 12
+                          ? '$largo caracteres: largo suficiente.'
+                          : '$largo de 12 caracteres.'),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  CampoPassword(
+                    controller: _repetir,
+                    focusNode: _focoRepetir,
+                    etiqueta: 'Repite la contraseña nueva',
+                    readOnly: _enviando,
+                    autofillHints: const [AutofillHints.newPassword],
+                    validator: _validarRepetir,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: _guardar,
+                  ),
+                ]),
           ),
         ),
         const SizedBox(height: 16),
@@ -210,12 +226,15 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
         ),
         if (widget.obligatorio)
           TextButton(
-            onPressed: _enviando ? null : () => confirmarYCerrarSesion(context, ref),
+            onPressed:
+                _enviando ? null : () => confirmarYCerrarSesion(context, ref),
             child: const Text('Cerrar sesión'),
           ),
       ],
     );
-    return widget.obligatorio ? PopScope(canPop: false, child: contenido) : contenido;
+    return widget.obligatorio
+        ? PopScope(canPop: false, child: contenido)
+        : contenido;
   }
 
   /// Muestra el error del servidor sobre el campo "actual".
@@ -228,13 +247,18 @@ class _CambiarPasswordPageState extends ConsumerState<CambiarPasswordPage> {
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(top: 6, left: 12),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.error_outline, size: 18, color: Theme.of(context).colorScheme.error),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(_errorActual!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ),
-                ]),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.error_outline,
+                          size: 18, color: Theme.of(context).colorScheme.error),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(_errorActual!,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
+                      ),
+                    ]),
               ),
             ),
         ],

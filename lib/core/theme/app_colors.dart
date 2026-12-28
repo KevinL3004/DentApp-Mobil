@@ -81,9 +81,22 @@ class DentappColors extends ThemeExtension<DentappColors> {
 
   @override
   DentappColors copyWith({
-    Color? bg, Color? surface, Color? surfaceAlt, Color? text, Color? textMuted, Color? border,
-    Color? divider, Color? primary, Color? onPrimary, Color? success, Color? successBg,
-    Color? warning, Color? warningBg, Color? error, Color? errorBg, Color? focus,
+    Color? bg,
+    Color? surface,
+    Color? surfaceAlt,
+    Color? text,
+    Color? textMuted,
+    Color? border,
+    Color? divider,
+    Color? primary,
+    Color? onPrimary,
+    Color? success,
+    Color? successBg,
+    Color? warning,
+    Color? warningBg,
+    Color? error,
+    Color? errorBg,
+    Color? focus,
   }) {
     return DentappColors(
       bg: bg ?? this.bg,
@@ -132,5 +145,6 @@ class DentappColors extends ThemeExtension<DentappColors> {
 
 extension DentappColorsContexto on BuildContext {
   /// Tokens del tema activo. Sin la extensión (un `MaterialApp` de prueba) cae al claro.
-  DentappColors get dc => Theme.of(this).extension<DentappColors>() ?? DentappColors.light;
+  DentappColors get dc =>
+      Theme.of(this).extension<DentappColors>() ?? DentappColors.light;
 }

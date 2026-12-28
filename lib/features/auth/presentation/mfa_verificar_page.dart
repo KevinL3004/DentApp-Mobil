@@ -64,7 +64,9 @@ class _MfaVerificarPageState extends ConsumerState<MfaVerificarPage> {
       final texto = manejarFalloMfa(
         ref,
         f,
-        textoCodigoInvalido: _modoRecuperacion ? Textos.codigoRecuperacion : Textos.codigoMfaVerificar,
+        textoCodigoInvalido: _modoRecuperacion
+            ? Textos.codigoRecuperacion
+            : Textos.codigoMfaVerificar,
       );
       if (texto == null) return;
       setState(() {
@@ -79,7 +81,9 @@ class _MfaVerificarPageState extends ConsumerState<MfaVerificarPage> {
   Widget build(BuildContext context) {
     return AuthScaffold(
       children: [
-        Titulo(_modoRecuperacion ? 'Usa un código de recuperación' : 'Verifica que eres tú'),
+        Titulo(_modoRecuperacion
+            ? 'Usa un código de recuperación'
+            : 'Verifica que eres tú'),
         const SizedBox(height: 8),
         Text(_modoRecuperacion
             ? 'Escribe uno de los códigos de recuperación que guardaste.'
@@ -103,7 +107,8 @@ class _MfaVerificarPageState extends ConsumerState<MfaVerificarPage> {
                   onFieldSubmitted: (_) => _verificar(),
                   decoration: InputDecoration(
                     labelText: 'Código de recuperación',
-                    helperText: 'Ejemplo: 7K2M-9QXD-4PTR-8VWB. Sirve con o sin guiones.',
+                    helperText:
+                        'Ejemplo: 7K2M-9QXD-4PTR-8VWB. Sirve con o sin guiones.',
                     helperMaxLines: 3,
                     errorText: _error,
                     errorMaxLines: 3,
@@ -119,11 +124,17 @@ class _MfaVerificarPageState extends ConsumerState<MfaVerificarPage> {
                 ),
         ),
         const SizedBox(height: 8),
-        BotonEnvio(texto: 'Verificar', textoEnviando: 'Verificando…', enviando: _enviando, onPressed: _verificar),
+        BotonEnvio(
+            texto: 'Verificar',
+            textoEnviando: 'Verificando…',
+            enviando: _enviando,
+            onPressed: _verificar),
         const SizedBox(height: 8),
         TextButton(
           onPressed: _enviando ? null : _cambiarModo,
-          child: Text(_modoRecuperacion ? 'Volver al código de 6 dígitos' : 'Usar un código de recuperación'),
+          child: Text(_modoRecuperacion
+              ? 'Volver al código de 6 dígitos'
+              : 'Usar un código de recuperación'),
         ),
         if (_modoRecuperacion)
           const Text(
@@ -131,7 +142,9 @@ class _MfaVerificarPageState extends ConsumerState<MfaVerificarPage> {
             textAlign: TextAlign.center,
           ),
         TextButton(
-          onPressed: _enviando ? null : () => ref.read(mfaFlowProvider.notifier).volverALogin(),
+          onPressed: _enviando
+              ? null
+              : () => ref.read(mfaFlowProvider.notifier).volverALogin(),
           child: const Text('Volver a iniciar sesión'),
         ),
       ],

@@ -13,7 +13,8 @@ import 'sync_service.dart';
 
 /// Quién actúa (el rol sale de la sesión; el servidor lo revalida siempre, AG-91).
 class ContextoComando {
-  const ContextoComando({required this.usuarioId, required this.rol, required this.clinicaId});
+  const ContextoComando(
+      {required this.usuarioId, required this.rol, required this.clinicaId});
   final String usuarioId;
   final Rol rol;
   final String clinicaId;
@@ -40,7 +41,11 @@ class ResultadoComando {
   final ResultadoOp? resultadoOp;
 
   bool get ok => estado != EstadoComando.rechazada;
-  String? get codigo => resultadoOp?.codigo ?? (resultadoOp?.resultado == 'CONFLICTO_VERSION' ? 'VERSION_DESACTUALIZADA' : null);
+  String? get codigo =>
+      resultadoOp?.codigo ??
+      (resultadoOp?.resultado == 'CONFLICTO_VERSION'
+          ? 'VERSION_DESACTUALIZADA'
+          : null);
 }
 
 /// Rechazo local antes de encolar (p. ej. una asistente que manda una bandera de gestor).
@@ -53,7 +58,8 @@ class ComandoInvalido implements Exception {
 
 /// Resultado de rehacer un cambio en conflicto.
 class ResultadoReaplicar {
-  const ResultadoReaplicar({required this.aplicadas, this.error, this.noReaplicables = const []});
+  const ResultadoReaplicar(
+      {required this.aplicadas, this.error, this.noReaplicables = const []});
   final int aplicadas;
 
   /// Código del primer fallo (p. ej. `ACCION_NO_PERMITIDA`, `SOLAPE_DOCTOR`); `null` si todo se rehízo.
@@ -101,16 +107,21 @@ class AgendaComandos {
 
   /// Citas y bloqueos a más de 2 años: el servidor responde 422 `FECHA_FUERA_DE_RANGO`; se evita ir.
   void _validarHorizonte(DateTime d) {
-    if (d.toUtc().isAfter(_ahoraUtc.add(const Duration(days: 730)))) throw const ComandoInvalido('FECHA_FUERA_DE_RANGO');
+    if (d.toUtc().isAfter(_ahoraUtc.add(const Duration(days: 730)))) {
+      throw const ComandoInvalido('FECHA_FUERA_DE_RANGO');
+    }
   }
 
-  Doc _copia(Doc d) => Map<String, dynamic>.from(d)..removeWhere((k, _) => k.startsWith('_'));
+  Doc _copia(Doc d) =>
+      Map<String, dynamic>.from(d)..removeWhere((k, _) => k.startsWith('_'));
 
   Doc _sube(Doc d, Map<String, dynamic> cambios) =>
       {..._copia(d), ...cambios, 'version': ((d['version'] as int?) ?? 0) + 1};
 
   void _exigirGestor() {
-    if (!contexto().rol.esGestor) throw const ComandoInvalido('ACCION_NO_PERMITIDA');
+    if (!contexto().rol.esGestor) {
+      throw const ComandoInvalido('ACCION_NO_PERMITIDA');
+    }
   }
 
   Future<ResultadoComando> _ejecutar({
@@ -124,12 +135,14 @@ class AgendaComandos {
     // Con los datos locales en borrado (cierre de sesión, baja) no se acepta nada: no decir "guardado".
     if (!almacen.disponible) throw const ComandoInvalido('DATOS_BORRADOS');
     final opId = nuevoId();
-    final nuevos = cambios(opId); // clave "col:id" -> documento nuevo (null = se elimina)
+    final nuevos =
+        cambios(opId); // clave "col:id" -> documento nuevo (null = se elimina)
     final antes = <String, Doc?>{
       for (final k in nuevos.keys)
         k: () {
           final i = k.indexOf(':');
-          final d = almacen.leer(Col.values.byName(k.substring(0, i)), k.substring(i + 1));
+          final d = almacen.leer(
+              Col.values.byName(k.substring(0, i)), k.substring(i + 1));
           return d == null ? null : _copia(d);
         }(),
     };
@@ -180,7 +193,9 @@ class AgendaComandos {
       default:
         // En línea el rechazo se muestra en el formulario: no queda alerta en la campana.
         for (final c in almacen.conflictos()) {
-          if (c.tuCambio.any((t) => t['opId'] == opId)) almacen.quitarConflicto(c.id);
+          if (c.tuCambio.any((t) => t['opId'] == opId)) {
+            almacen.quitarConflicto(c.id);
+          }
         }
         return ResultadoComando(opId, EstadoComando.rechazada, r);
     }
@@ -188,14 +203,18 @@ class AgendaComandos {
 
   Doc? _ver(Col c, String id) => almacen.leer(c, id);
 
-  Cita _cita(String id) => Cita(_ver(Col.cita, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+  Cita _cita(String id) => Cita(
+      _ver(Col.cita, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
 
-  List<Cargo> _cargosDeCita(String citaId) =>
-      [for (final c in almacen.listar(Col.cargo)) if (c['citaId'] == citaId) Cargo(c)];
+  List<Cargo> _cargosDeCita(String citaId) => [
+        for (final c in almacen.listar(Col.cargo))
+          if (c['citaId'] == citaId) Cargo(c)
+      ];
 
   List<Pago> _pagos() => [for (final p in almacen.listar(Col.pago)) Pago(p)];
 
-  ClinicaCfg get _clinica => ClinicaCfg(almacen.leer(Col.clinica, 'clinica') ?? const {});
+  ClinicaCfg get _clinica =>
+      ClinicaCfg(almacen.leer(Col.clinica, 'clinica') ?? const {});
 
   Doc _cargoNuevo({
     required String id,
@@ -226,15 +245,19 @@ class AgendaComandos {
   /// ANTICIPO o RESERVA vivo y devuelve si hay que generar el cargo CANCELACION normal.
   /// Lo anulado por perder la cita lleva `anuladoPorCita` (no el texto del motivo) para poder
   /// restaurarlo al corregir el estado.
-  bool _perderReserva(String citaId, CausaPerdida causa, Map<String, Doc?> cambios) {
+  bool _perderReserva(
+      String citaId, CausaPerdida causa, Map<String, Doc?> cambios) {
     final pagos = _pagos();
     final viva = reservaVivaDeCita(_cargosDeCita(citaId));
-    final regla = reglaPerdidaCita(causa, tipo: viva?.tipo, conPagoVigente: viva != null && pagado(pagos, viva.id) > 0);
+    final regla = reglaPerdidaCita(causa,
+        tipo: viva?.tipo,
+        conPagoVigente: viva != null && pagado(pagos, viva.id) > 0);
     if (viva != null) {
       final k = claveDoc(Col.cargo, viva.id);
       switch (regla.reserva) {
         case AccionReserva.anular:
-          cambios[k] = _sube(viva.j, {'estado': 'ANULADO', 'anuladoPorCita': true});
+          cambios[k] =
+              _sube(viva.j, {'estado': 'ANULADO', 'anuladoPorCita': true});
         case AccionReserva.retener:
           cambios[k] = _sube(viva.j, {'estado': 'RETENIDO'});
         case AccionReserva.aplicarComoAbono:
@@ -269,7 +292,8 @@ class AgendaComandos {
       'origenId': origenId,
       if (origenTexto != null) 'origenTexto': origenTexto.trim(),
       if (fechaNacimiento != null) 'fechaNacimiento': fechaNacimiento,
-      if (campanaOrigen != null && campanaOrigen.trim().isNotEmpty) 'campanaOrigen': campanaOrigen.trim(),
+      if (campanaOrigen != null && campanaOrigen.trim().isNotEmpty)
+        'campanaOrigen': campanaOrigen.trim(),
       if (aceptaWhatsapp != null) 'aceptaWhatsapp': aceptaWhatsapp,
       if (nota != null && nota.trim().isNotEmpty) 'nota': nota.trim(),
       if (confirmarNoDuplicado) 'confirmarNoDuplicado': true,
@@ -293,8 +317,10 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> editarPaciente(String id, Map<String, dynamic> campos) {
-    final p = _ver(Col.paciente, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO'));
+  Future<ResultadoComando> editarPaciente(
+      String id, Map<String, dynamic> campos) {
+    final p = _ver(Col.paciente, id) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO'));
     return _ejecutar(
       tipo: 'PACIENTE_EDITAR',
       col: Col.paciente,
@@ -321,14 +347,22 @@ class AgendaComandos {
     bool registroTardio = false,
     String? reprogramadaDesdeId,
   }) {
-    if (!contexto().rol.esGestor && (confirmarFueraDeHorario || sobrecupoMotivo != null || registroTardio)) {
+    if (!contexto().rol.esGestor &&
+        (confirmarFueraDeHorario ||
+            sobrecupoMotivo != null ||
+            registroTardio)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
     inicio = _redondeado(inicio);
     _validarHorizonte(inicio);
-    final paciente = Paciente(_ver(Col.paciente, pacienteId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
-    final cargosPaciente = [for (final c in almacen.listar(Col.cargo)) if (c['pacienteId'] == pacienteId) Cargo(c)];
-    final pideAnticipo = requiereAnticipo(pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
+    final paciente = Paciente(_ver(Col.paciente, pacienteId) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final cargosPaciente = [
+      for (final c in almacen.listar(Col.cargo))
+        if (c['pacienteId'] == pacienteId) Cargo(c)
+    ];
+    final pideAnticipo = requiereAnticipo(
+        pacienteNuevo: paciente.esNuevo, cargosDelPaciente: cargosPaciente);
     final datos = {
       'pacienteId': pacienteId,
       'doctorId': doctorId,
@@ -339,7 +373,8 @@ class AgendaComandos {
       if (confirmarFueraDeHorario) 'confirmarFueraDeHorario': true,
       if (sobrecupoMotivo != null) 'sobrecupo': {'motivo': sobrecupoMotivo},
       if (registroTardio) 'registroTardio': true,
-      if (reprogramadaDesdeId != null) 'reprogramadaDesdeId': reprogramadaDesdeId,
+      if (reprogramadaDesdeId != null)
+        'reprogramadaDesdeId': reprogramadaDesdeId,
     };
     return _ejecutar(
       tipo: 'CITA_CREAR',
@@ -359,7 +394,9 @@ class AgendaComandos {
             'inicio': _iso(inicio),
             'fin': _iso(inicio.add(Duration(minutes: duracionMin))),
             'duracionMin': duracionMin,
-            'motivo': motivo != null && motivo.trim().isNotEmpty ? motivo.trim() : null,
+            'motivo': motivo != null && motivo.trim().isNotEmpty
+                ? motivo.trim()
+                : null,
             'estado': registroTardio ? 'ATENDIDA' : 'AGENDADA',
             'estadoCambiadoEn': _iso(ahora),
             'canal': 'MOVIL',
@@ -381,8 +418,12 @@ class AgendaComandos {
         if (pideAnticipo) {
           final cid = cargoIdDe(opId);
           c[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-            id: cid, pacienteId: pacienteId, citaId: id, tipo: 'ANTICIPO',
-            origen: 'PACIENTE_NUEVO', monto: _clinica.montoAnticipo,
+            id: cid,
+            pacienteId: pacienteId,
+            citaId: id,
+            tipo: 'ANTICIPO',
+            origen: 'PACIENTE_NUEVO',
+            monto: _clinica.montoAnticipo,
           );
         }
         if (registroTardio) {
@@ -406,7 +447,8 @@ class AgendaComandos {
     bool confirmarFueraDeHorario = false,
     String? sobrecupoMotivo,
   }) {
-    if (!contexto().rol.esGestor && (confirmarFueraDeHorario || sobrecupoMotivo != null)) {
+    if (!contexto().rol.esGestor &&
+        (confirmarFueraDeHorario || sobrecupoMotivo != null)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
     final c = _cita(id);
@@ -431,14 +473,20 @@ class AgendaComandos {
         claveDoc(Col.cita, id): _sube(c.j, {
           if (pacienteId != null) 'pacienteId': pacienteId,
           if (doctorId != null) 'doctorId': doctorId,
-          if (sillonId != null || quitarSillon) 'sillonId': quitarSillon ? null : sillonId,
-          if (motivo != null) 'motivo': motivo.trim().isEmpty ? null : motivo.trim(),
+          if (sillonId != null || quitarSillon)
+            'sillonId': quitarSillon ? null : sillonId,
+          if (motivo != null)
+            'motivo': motivo.trim().isEmpty ? null : motivo.trim(),
           if (duracionMin != null) ...{
             'duracionMin': duracionMin,
             'fin': _iso(c.inicio.add(Duration(minutes: duracionMin))),
           },
           if (confirmarFueraDeHorario) 'fueraDeHorario': true,
-          if (sobrecupoMotivo != null) ...{'sobrecupo': true, 'sobrecupoMotivo': sobrecupoMotivo, 'conflicto': null},
+          if (sobrecupoMotivo != null) ...{
+            'sobrecupo': true,
+            'sobrecupoMotivo': sobrecupoMotivo,
+            'conflicto': null
+          },
         }),
       },
     );
@@ -454,7 +502,8 @@ class AgendaComandos {
     bool confirmarFueraDeHorario = false,
     String? sobrecupoMotivo,
   }) {
-    if (!contexto().rol.esGestor && (confirmarFueraDeHorario || sobrecupoMotivo != null)) {
+    if (!contexto().rol.esGestor &&
+        (confirmarFueraDeHorario || sobrecupoMotivo != null)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
     inicio = _redondeado(inicio);
@@ -495,14 +544,22 @@ class AgendaComandos {
             'avisoEn': null,
             'conflicto': null,
             if (confirmarFueraDeHorario) 'fueraDeHorario': true,
-            if (sobrecupoMotivo != null) ...{'sobrecupo': true, 'sobrecupoMotivo': sobrecupoMotivo},
+            if (sobrecupoMotivo != null) ...{
+              'sobrecupo': true,
+              'sobrecupoMotivo': sobrecupoMotivo
+            },
           }),
         };
-        if (cuentaComoCancelacion && _perderReserva(id, CausaPerdida.reprogramacionComoCancelacion, r)) {
+        if (cuentaComoCancelacion &&
+            _perderReserva(id, CausaPerdida.reprogramacionComoCancelacion, r)) {
           final cid = cargoIdDe(opId);
           r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-            origen: 'REPROGRAMACION_COMO_CANCELACION', monto: _clinica.montoCancelacion,
+            id: cid,
+            pacienteId: c.pacienteId,
+            citaId: id,
+            tipo: 'CANCELACION',
+            origen: 'REPROGRAMACION_COMO_CANCELACION',
+            monto: _clinica.montoCancelacion,
           );
         }
         return r;
@@ -510,7 +567,8 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> confirmarCita(String id, {required bool asistira, required String medio, String? justificacion}) {
+  Future<ResultadoComando> confirmarCita(String id,
+      {required bool asistira, required String medio, String? justificacion}) {
     final c = _cita(id);
     return _ejecutar(
       tipo: 'CITA_CONFIRMAR',
@@ -520,7 +578,8 @@ class AgendaComandos {
       datos: {
         'respuesta': asistira ? 'ASISTIRA' : 'NO_ASISTIRA',
         'medio': medio,
-        if (justificacion != null && justificacion.trim().isNotEmpty) 'justificacion': justificacion.trim(),
+        if (justificacion != null && justificacion.trim().isNotEmpty)
+          'justificacion': justificacion.trim(),
       },
       cambios: (_) => {
         claveDoc(Col.cita, id): _sube(c.j, {
@@ -529,7 +588,10 @@ class AgendaComandos {
           'confirmacionMedio': medio,
           'confirmacionEn': _iso(_ahoraUtc),
           'confirmacionPorId': contexto().usuarioId,
-          'confirmacionJustificacion': justificacion != null && justificacion.trim().isNotEmpty ? justificacion.trim() : null,
+          'confirmacionJustificacion':
+              justificacion != null && justificacion.trim().isNotEmpty
+                  ? justificacion.trim()
+                  : null,
         }),
       },
     );
@@ -545,9 +607,14 @@ class AgendaComandos {
       versionEsperada: c.version,
       datos: const {},
       cambios: (_) => {
-        claveDoc(Col.cita, id): _sube(c.j, {'estado': 'ATENDIDA', 'estadoCambiadoEn': _iso(_ahoraUtc), 'conflicto': null}),
+        claveDoc(Col.cita, id): _sube(c.j, {
+          'estado': 'ATENDIDA',
+          'estadoCambiadoEn': _iso(_ahoraUtc),
+          'conflicto': null
+        }),
         if (p != null && p['primeraAtencionEn'] == null)
-          claveDoc(Col.paciente, c.pacienteId): _sube(p, {'primeraAtencionEn': _iso(_ahoraUtc)}),
+          claveDoc(Col.paciente, c.pacienteId):
+              _sube(p, {'primeraAtencionEn': _iso(_ahoraUtc)}),
       },
     );
   }
@@ -559,21 +626,32 @@ class AgendaComandos {
       col: Col.cita,
       entidadId: id,
       versionEsperada: c.version,
-      datos: {if (justificacion != null && justificacion.trim().isNotEmpty) 'justificacion': justificacion.trim()},
+      datos: {
+        if (justificacion != null && justificacion.trim().isNotEmpty)
+          'justificacion': justificacion.trim()
+      },
       cambios: (opId) {
         final r = <String, Doc?>{
           claveDoc(Col.cita, id): _sube(c.j, {
             'estado': 'NO_ASISTIO',
-            'conflicto': null, // cancelar, atender o no asistir resuelve el conflicto
+            'conflicto':
+                null, // cancelar, atender o no asistir resuelve el conflicto
             'estadoCambiadoEn': _iso(_ahoraUtc),
-            'noAsistioJustificacion': justificacion != null && justificacion.trim().isNotEmpty ? justificacion.trim() : null,
+            'noAsistioJustificacion':
+                justificacion != null && justificacion.trim().isNotEmpty
+                    ? justificacion.trim()
+                    : null,
           }),
         };
         if (_perderReserva(id, CausaPerdida.noAsistio, r)) {
           final cid = cargoIdDe(opId);
           r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-            origen: 'NO_ASISTIO', monto: _clinica.montoCancelacion,
+            id: cid,
+            pacienteId: c.pacienteId,
+            citaId: id,
+            tipo: 'CANCELACION',
+            origen: 'NO_ASISTIO',
+            monto: _clinica.montoCancelacion,
           );
         }
         return r;
@@ -589,7 +667,8 @@ class AgendaComandos {
     String? motivoTexto,
     String? sinCobroMotivo,
   }) {
-    if (!contexto().rol.esGestor && (canceladaPorClinica || sinCobroMotivo != null)) {
+    if (!contexto().rol.esGestor &&
+        (canceladaPorClinica || sinCobroMotivo != null)) {
       throw const ComandoInvalido('ACCION_NO_PERMITIDA');
     }
     final c = _cita(id);
@@ -602,8 +681,10 @@ class AgendaComandos {
       datos: {
         'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
         'motivoCancelacionId': motivoCancelacionId,
-        if (motivoTexto != null && motivoTexto.trim().isNotEmpty) 'motivoTexto': motivoTexto.trim(),
-        if (sinCobroMotivo != null) 'sinCobro': {'motivo': sinCobroMotivo.trim()},
+        if (motivoTexto != null && motivoTexto.trim().isNotEmpty)
+          'motivoTexto': motivoTexto.trim(),
+        if (sinCobroMotivo != null)
+          'sinCobro': {'motivo': sinCobroMotivo.trim()},
       },
       cambios: (opId) {
         final r = <String, Doc?>{
@@ -613,7 +694,10 @@ class AgendaComandos {
             'estadoCambiadoEn': _iso(ahora),
             'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
             'motivoCancelacionId': motivoCancelacionId,
-            'motivoCancelacionTexto': motivoTexto != null && motivoTexto.trim().isNotEmpty ? motivoTexto.trim() : null,
+            'motivoCancelacionTexto':
+                motivoTexto != null && motivoTexto.trim().isNotEmpty
+                    ? motivoTexto.trim()
+                    : null,
             'canceladaEn': _iso(ahora),
             'anticipacionHoras': c.inicio.difference(ahora).inHours,
             'avisoEstado': 'PENDIENTE',
@@ -624,12 +708,19 @@ class AgendaComandos {
         };
         // Si cancela la clínica el anticipo no cambia (sirve para la siguiente cita del paciente nuevo);
         // una RESERVA sin pagar se anula y una pagada queda como saldo a favor.
-        final genera = _perderReserva(id, canceladaPorClinica ? CausaPerdida.clinica : CausaPerdida.paciente, r);
+        final genera = _perderReserva(
+            id,
+            canceladaPorClinica ? CausaPerdida.clinica : CausaPerdida.paciente,
+            r);
         if (genera) {
           final cid = cargoIdDe(opId);
           r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-            id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-            origen: 'CANCELACION_PACIENTE', monto: _clinica.montoCancelacion,
+            id: cid,
+            pacienteId: c.pacienteId,
+            citaId: id,
+            tipo: 'CANCELACION',
+            origen: 'CANCELACION_PACIENTE',
+            monto: _clinica.montoCancelacion,
             estado: sinCobroMotivo != null ? 'EXONERADO' : 'PENDIENTE',
             exoneradoMotivo: sinCobroMotivo?.trim(),
           );
@@ -641,7 +732,10 @@ class AgendaComandos {
 
   /// Al pasar a CANCELADA hay que decir quién canceló (`canceladaPor`, contrato §5.2): si es la clínica
   /// no hay cobro y el anticipo no cambia (igual que `cancelarCita`).
-  Future<ResultadoComando> corregirEstado(String id, {required String estadoNuevo, required String motivo, bool canceladaPorClinica = false}) {
+  Future<ResultadoComando> corregirEstado(String id,
+      {required String estadoNuevo,
+      required String motivo,
+      bool canceladaPorClinica = false}) {
     _exigirGestor();
     final c = _cita(id);
     return _ejecutar(
@@ -652,7 +746,8 @@ class AgendaComandos {
       datos: {
         'estadoNuevo': estadoNuevo,
         'motivo': motivo.trim(),
-        if (estadoNuevo == 'CANCELADA') 'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
+        if (estadoNuevo == 'CANCELADA')
+          'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
       },
       cambios: (opId) {
         final r = <String, Doc?>{
@@ -660,33 +755,44 @@ class AgendaComandos {
             'estado': estadoNuevo,
             'estadoCambiadoEn': _iso(_ahoraUtc),
             'correccionMotivo': motivo.trim(),
-            if (estadoNuevo == 'CANCELADA') 'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
+            if (estadoNuevo == 'CANCELADA')
+              'canceladaPor': canceladaPorClinica ? 'CLINICA' : 'PACIENTE',
           }),
         };
         // Salir de NO_ASISTIO o CANCELADA anula el cobro de cancelación pendiente (S8) y devuelve la
         // reserva o el anticipo perdidos por la cita a PAGADO/PENDIENTE (contrato §6; lo anulado por
         // perder la cita se reconoce por `anuladoPorCita`, nunca por el texto del motivo).
-        final vuelveActiva = estadoNuevo == 'AGENDADA' || estadoNuevo == 'CONFIRMADA' || estadoNuevo == 'ATENDIDA';
+        final vuelveActiva = estadoNuevo == 'AGENDADA' ||
+            estadoNuevo == 'CONFIRMADA' ||
+            estadoNuevo == 'ATENDIDA';
         if (c.estado == 'NO_ASISTIO' || c.estado == 'CANCELADA') {
           final pagos = _pagos();
           for (final g in _cargosDeCita(id)) {
             if (g.tipo == 'CANCELACION' && g.estado == 'PENDIENTE') {
-              r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': 'ANULADO', 'anuladoMotivo': motivo.trim()});
+              r[claveDoc(Col.cargo, g.id)] = _sube(
+                  g.j, {'estado': 'ANULADO', 'anuladoMotivo': motivo.trim()});
             }
             if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') && vuelveActiva) {
               if (g.estado == 'RETENIDO') {
-                r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': estadoSegunPagos(Cargo({...g.j, 'estado': 'PENDIENTE'}), pagos)});
+                r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {
+                  'estado': estadoSegunPagos(
+                      Cargo({...g.j, 'estado': 'PENDIENTE'}), pagos)
+                });
               } else if (g.estado == 'ANULADO' && g.anuladoPorCita) {
-                r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'estado': 'PENDIENTE', 'anuladoPorCita': false});
+                r[claveDoc(Col.cargo, g.id)] = _sube(
+                    g.j, {'estado': 'PENDIENTE', 'anuladoPorCita': false});
               }
             }
           }
         }
         // Salir de ATENDIDA o de CANCELADA limpia el «aplicado como abono» (contrato §5).
-        if ((c.estado == 'ATENDIDA' || c.estado == 'CANCELADA') && estadoNuevo != c.estado) {
+        if ((c.estado == 'ATENDIDA' || c.estado == 'CANCELADA') &&
+            estadoNuevo != c.estado) {
           for (final g in _cargosDeCita(id)) {
-            if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') && g.aplicadoComoAbono) {
-              r[claveDoc(Col.cargo, g.id)] = _sube(g.j, {'aplicadoComoAbonoEn': null});
+            if ((g.tipo == 'ANTICIPO' || g.tipo == 'RESERVA') &&
+                g.aplicadoComoAbono) {
+              r[claveDoc(Col.cargo, g.id)] =
+                  _sube(g.j, {'aplicadoComoAbonoEn': null});
             }
           }
         }
@@ -694,12 +800,20 @@ class AgendaComandos {
         if (estadoNuevo == 'NO_ASISTIO' || estadoNuevo == 'CANCELADA') {
           final causa = estadoNuevo == 'NO_ASISTIO'
               ? CausaPerdida.noAsistio
-              : canceladaPorClinica ? CausaPerdida.clinica : CausaPerdida.paciente;
+              : canceladaPorClinica
+                  ? CausaPerdida.clinica
+                  : CausaPerdida.paciente;
           if (_perderReserva(id, causa, r)) {
             final cid = cargoIdDe(opId);
             r[claveDoc(Col.cargo, cid)] = _cargoNuevo(
-              id: cid, pacienteId: c.pacienteId, citaId: id, tipo: 'CANCELACION',
-              origen: estadoNuevo == 'NO_ASISTIO' ? 'NO_ASISTIO' : 'CANCELACION_PACIENTE', monto: _clinica.montoCancelacion,
+              id: cid,
+              pacienteId: c.pacienteId,
+              citaId: id,
+              tipo: 'CANCELACION',
+              origen: estadoNuevo == 'NO_ASISTIO'
+                  ? 'NO_ASISTIO'
+                  : 'CANCELACION_PACIENTE',
+              monto: _clinica.montoCancelacion,
             );
           }
         }
@@ -708,14 +822,18 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> avisarCita(String id, {required String medio, bool sinConsentimientoWhatsapp = false}) {
+  Future<ResultadoComando> avisarCita(String id,
+      {required String medio, bool sinConsentimientoWhatsapp = false}) {
     final c = _cita(id);
     return _ejecutar(
       tipo: 'CITA_AVISO',
       col: Col.cita,
       entidadId: id,
       versionEsperada: c.version,
-      datos: {'medio': medio, if (sinConsentimientoWhatsapp) 'sinConsentimientoWhatsapp': true},
+      datos: {
+        'medio': medio,
+        if (sinConsentimientoWhatsapp) 'sinConsentimientoWhatsapp': true
+      },
       cambios: (_) => {
         claveDoc(Col.cita, id): _sube(c.j, {
           'avisoEstado': 'NOTIFICADO',
@@ -729,7 +847,8 @@ class AgendaComandos {
   }
 
   /// Resuelve o aprueba un conflicto guardado (S1). El servidor recalcula los choques.
-  Future<ResultadoComando> revalidarCita(String id, {String? sobrecupoMotivo, bool confirmarFueraDeHorario = false}) {
+  Future<ResultadoComando> revalidarCita(String id,
+      {String? sobrecupoMotivo, bool confirmarFueraDeHorario = false}) {
     if (sobrecupoMotivo != null || confirmarFueraDeHorario) _exigirGestor();
     final c = _cita(id);
     return _ejecutar(
@@ -743,8 +862,15 @@ class AgendaComandos {
       },
       cambios: (_) => {
         claveDoc(Col.cita, id): _sube(c.j, {
-          if (sobrecupoMotivo != null) ...{'sobrecupo': true, 'sobrecupoMotivo': sobrecupoMotivo, 'conflicto': null},
-          if (confirmarFueraDeHorario) ...{'fueraDeHorario': true, 'conflicto': null},
+          if (sobrecupoMotivo != null) ...{
+            'sobrecupo': true,
+            'sobrecupoMotivo': sobrecupoMotivo,
+            'conflicto': null
+          },
+          if (confirmarFueraDeHorario) ...{
+            'fueraDeHorario': true,
+            'conflicto': null
+          },
         }),
       },
     );
@@ -759,9 +885,14 @@ class AgendaComandos {
     String? referencia,
     required DateTime pagadoEn,
   }) {
-    final cargo = Cargo(_ver(Col.cargo, cargoId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final cargo = Cargo(_ver(Col.cargo, cargoId) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     final error = validarPago(
-        monto: montoCentavos, medio: medio, referencia: referencia, pagadoEn: pagadoEn, ahora: _ahoraUtc);
+        monto: montoCentavos,
+        medio: medio,
+        referencia: referencia,
+        pagadoEn: pagadoEn,
+        ahora: _ahoraUtc);
     if (error != null) throw ComandoInvalido(error);
     final pagos = _pagos();
     // Una asistente no puede pagar más de lo que falta (el servidor también lo rechaza).
@@ -769,9 +900,12 @@ class AgendaComandos {
       throw const ComandoInvalido('MONTO_EXCEDE_SALDO');
     }
     final id = nuevoId();
-    final ref = referencia == null || referencia.trim().isEmpty ? null : normalizarReferencia(referencia);
+    final ref = referencia == null || referencia.trim().isEmpty
+        ? null
+        : normalizarReferencia(referencia);
     final datos = {
-      'cargoId': cargoId, // la ruta REST lo lleva en la URL; el push, en `datos`
+      'cargoId':
+          cargoId, // la ruta REST lo lleva en la URL; el push, en `datos`
       'monto': montoApi(montoCentavos),
       'pagadoEn': _iso(pagadoEn),
       'medio': medio,
@@ -797,7 +931,8 @@ class AgendaComandos {
         final estado = estadoSegunPagos(nuevoCargo, [...pagos, Pago(pago)]);
         return {
           claveDoc(Col.pago, id): pago,
-          if (estado != cargo.estado) claveDoc(Col.cargo, cargoId): _sube(cargo.j, {'estado': estado}),
+          if (estado != cargo.estado)
+            claveDoc(Col.cargo, cargoId): _sube(cargo.j, {'estado': estado}),
         };
       },
     );
@@ -805,7 +940,8 @@ class AgendaComandos {
 
   Future<ResultadoComando> anularPago(String pagoId, {required String motivo}) {
     _exigirGestor();
-    final p = Pago(_ver(Col.pago, pagoId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final p = Pago(_ver(Col.pago, pagoId) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     final cargoDoc = _ver(Col.cargo, p.cargoId);
     return _ejecutar(
       tipo: 'PAGO_ANULAR',
@@ -814,22 +950,32 @@ class AgendaComandos {
       versionEsperada: p.version,
       datos: {'motivo': motivo.trim()},
       cambios: (_) {
-        final anulado = _sube(p.j, {'anuladoEn': _iso(_ahoraUtc), 'anuladoMotivo': motivo.trim()});
+        final anulado = _sube(p.j,
+            {'anuladoEn': _iso(_ahoraUtc), 'anuladoMotivo': motivo.trim()});
         final r = <String, Doc?>{claveDoc(Col.pago, pagoId): anulado};
         if (cargoDoc != null) {
           final cargo = Cargo(cargoDoc);
-          final otros = [for (final x in _pagos()) if (x.id != pagoId) x, Pago(anulado)];
+          final otros = [
+            for (final x in _pagos())
+              if (x.id != pagoId) x,
+            Pago(anulado)
+          ];
           final estado = estadoSegunPagos(cargo, otros);
-          if (estado != cargo.estado) r[claveDoc(Col.cargo, cargo.id)] = _sube(cargo.j, {'estado': estado});
+          if (estado != cargo.estado) {
+            r[claveDoc(Col.cargo, cargo.id)] =
+                _sube(cargo.j, {'estado': estado});
+          }
         }
         return r;
       },
     );
   }
 
-  Future<ResultadoComando> ajustarCargo(String cargoId, {required int montoCentavos, required String motivo}) {
+  Future<ResultadoComando> ajustarCargo(String cargoId,
+      {required int montoCentavos, required String motivo}) {
     _exigirGestor();
-    final c = Cargo(_ver(Col.cargo, cargoId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final c = Cargo(_ver(Col.cargo, cargoId) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     return _ejecutar(
       tipo: 'CARGO_AJUSTAR',
       col: Col.cargo,
@@ -849,10 +995,14 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> exonerarCargo(String cargoId, {required String motivo}) {
+  Future<ResultadoComando> exonerarCargo(String cargoId,
+      {required String motivo}) {
     _exigirGestor();
-    final c = Cargo(_ver(Col.cargo, cargoId) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
-    if (pagado(_pagos(), cargoId) > 0) throw const ComandoInvalido('CARGO_NO_EDITABLE');
+    final c = Cargo(_ver(Col.cargo, cargoId) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
+    if (pagado(_pagos(), cargoId) > 0) {
+      throw const ComandoInvalido('CARGO_NO_EDITABLE');
+    }
     return _ejecutar(
       tipo: 'CARGO_EXONERAR',
       col: Col.cargo,
@@ -889,7 +1039,8 @@ class AgendaComandos {
       'inicio': _iso(inicio),
       'fin': _iso(fin),
       'tipo': tipo,
-      if (motivoTexto != null && motivoTexto.trim().isNotEmpty) 'motivoTexto': motivoTexto.trim(),
+      if (motivoTexto != null && motivoTexto.trim().isNotEmpty)
+        'motivoTexto': motivoTexto.trim(),
     };
     return _ejecutar(
       tipo: 'BLOQUEO_CREAR',
@@ -910,15 +1061,19 @@ class AgendaComandos {
     );
   }
 
-  Future<ResultadoComando> editarBloqueo(String id, Map<String, dynamic> campos) {
+  Future<ResultadoComando> editarBloqueo(
+      String id, Map<String, dynamic> campos) {
     _exigirGestor();
-    final b = Bloqueo(_ver(Col.bloqueo, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final b = Bloqueo(_ver(Col.bloqueo, id) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     campos = {...campos};
     for (final k in const ['inicio', 'fin']) {
       final v = campos[k];
       if (v is String) campos[k] = _iso(_redondeado(DateTime.parse(v)));
     }
-    if (campos['fin'] is String) _validarHorizonte(DateTime.parse(campos['fin'] as String));
+    if (campos['fin'] is String) {
+      _validarHorizonte(DateTime.parse(campos['fin'] as String));
+    }
     return _ejecutar(
       tipo: 'BLOQUEO_EDITAR',
       col: Col.bloqueo,
@@ -931,7 +1086,8 @@ class AgendaComandos {
 
   Future<ResultadoComando> eliminarBloqueo(String id) {
     _exigirGestor();
-    final b = Bloqueo(_ver(Col.bloqueo, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final b = Bloqueo(_ver(Col.bloqueo, id) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     return _ejecutar(
       tipo: 'BLOQUEO_ELIMINAR',
       col: Col.bloqueo,
@@ -944,7 +1100,8 @@ class AgendaComandos {
 
   Future<ResultadoComando> revalidarBloqueo(String id) {
     _exigirGestor();
-    final b = Bloqueo(_ver(Col.bloqueo, id) ?? (throw const ComandoInvalido('NO_ENCONTRADO')));
+    final b = Bloqueo(_ver(Col.bloqueo, id) ??
+        (throw const ComandoInvalido('NO_ENCONTRADO')));
     return _ejecutar(
       tipo: 'BLOQUEO_REVALIDAR',
       col: Col.bloqueo,
@@ -958,8 +1115,15 @@ class AgendaComandos {
   // ---------------------------------------------------------------- conflictos de sincronización
 
   static const _reaplicables = {
-    'CITA_REPROGRAMAR', 'CITA_CONFIRMAR', 'CITA_ATENDER', 'CITA_NO_ASISTIO', 'CITA_EDITAR',
-    'CITA_CANCELAR', 'CITA_AVISO', 'CITA_CORREGIR_ESTADO', 'CITA_REVALIDAR',
+    'CITA_REPROGRAMAR',
+    'CITA_CONFIRMAR',
+    'CITA_ATENDER',
+    'CITA_NO_ASISTIO',
+    'CITA_EDITAR',
+    'CITA_CANCELAR',
+    'CITA_AVISO',
+    'CITA_CORREGIR_ESTADO',
+    'CITA_REVALIDAR',
   };
 
   /// ¿Se puede rehacer el cambio con un toque? Solo operaciones sobre una cita que sigue existiendo;
@@ -972,15 +1136,22 @@ class AgendaComandos {
   /// "Aplicar mi cambio otra vez": rehace **toda** la lista en orden con la versión actual, conserva
   /// las banderas (fuera de horario, sobrecupo, quitar sillón) y avisa de lo que no puede rehacer.
   Future<ResultadoReaplicar> reaplicar(ConflictoSync c) async {
-    final no = [for (final t in c.tuCambio) if (!_reaplicables.contains(t['tipo'])) t['tipo'] as String];
+    final no = [
+      for (final t in c.tuCambio)
+        if (!_reaplicables.contains(t['tipo'])) t['tipo'] as String
+    ];
     if (no.isNotEmpty || !esReaplicable(c)) {
-      return ResultadoReaplicar(aplicadas: 0, noReaplicables: no, error: no.isEmpty ? 'NO_ENCONTRADO' : null);
+      return ResultadoReaplicar(
+          aplicadas: 0,
+          noReaplicables: no,
+          error: no.isEmpty ? 'NO_ENCONTRADO' : null);
     }
     var aplicadas = 0;
     String? error;
     try {
       for (final t in c.tuCambio) {
-        final r = await _reaplicarUna(c.entidadId, t['tipo'] as String, Map<String, dynamic>.from(t['datos'] as Map));
+        final r = await _reaplicarUna(c.entidadId, t['tipo'] as String,
+            Map<String, dynamic>.from(t['datos'] as Map));
         if (r.estado == EstadoComando.rechazada) {
           error = r.codigo ?? 'RECHAZADA';
           break;
@@ -995,14 +1166,20 @@ class AgendaComandos {
     } else if (aplicadas > 0) {
       // Lo ya rehecho sale del conflicto; queda solo lo pendiente por resolver.
       almacen.guardarConflicto(ConflictoSync(
-        id: c.id, entidadCol: c.entidadCol, entidadId: c.entidadId, codigo: c.codigo, creadoEn: c.creadoEn,
-        tuCambio: c.tuCambio.sublist(aplicadas), detalle: c.detalle,
+        id: c.id,
+        entidadCol: c.entidadCol,
+        entidadId: c.entidadId,
+        codigo: c.codigo,
+        creadoEn: c.creadoEn,
+        tuCambio: c.tuCambio.sublist(aplicadas),
+        detalle: c.detalle,
       ));
     }
     return ResultadoReaplicar(aplicadas: aplicadas, error: error);
   }
 
-  Future<ResultadoComando> _reaplicarUna(String id, String tipo, Map<String, dynamic> d) {
+  Future<ResultadoComando> _reaplicarUna(
+      String id, String tipo, Map<String, dynamic> d) {
     final sobrecupo = (d['sobrecupo'] as Map?)?['motivo'] as String?;
     final fuera = d['confirmarFueraDeHorario'] == true;
     switch (tipo) {
@@ -1016,7 +1193,10 @@ class AgendaComandos {
             confirmarFueraDeHorario: fuera,
             sobrecupoMotivo: sobrecupo);
       case 'CITA_CONFIRMAR':
-        return confirmarCita(id, asistira: d['respuesta'] == 'ASISTIRA', medio: d['medio'] as String, justificacion: d['justificacion'] as String?);
+        return confirmarCita(id,
+            asistira: d['respuesta'] == 'ASISTIRA',
+            medio: d['medio'] as String,
+            justificacion: d['justificacion'] as String?);
       case 'CITA_ATENDER':
         return atenderCita(id);
       case 'CITA_NO_ASISTIO':
@@ -1038,11 +1218,17 @@ class AgendaComandos {
             motivoTexto: d['motivoTexto'] as String?,
             sinCobroMotivo: (d['sinCobro'] as Map?)?['motivo'] as String?);
       case 'CITA_AVISO':
-        return avisarCita(id, medio: d['medio'] as String, sinConsentimientoWhatsapp: d['sinConsentimientoWhatsapp'] == true);
+        return avisarCita(id,
+            medio: d['medio'] as String,
+            sinConsentimientoWhatsapp: d['sinConsentimientoWhatsapp'] == true);
       case 'CITA_CORREGIR_ESTADO':
-        return corregirEstado(id, estadoNuevo: d['estadoNuevo'] as String, motivo: d['motivo'] as String, canceladaPorClinica: d['canceladaPor'] == 'CLINICA');
+        return corregirEstado(id,
+            estadoNuevo: d['estadoNuevo'] as String,
+            motivo: d['motivo'] as String,
+            canceladaPorClinica: d['canceladaPor'] == 'CLINICA');
       case 'CITA_REVALIDAR':
-        return revalidarCita(id, sobrecupoMotivo: sobrecupo, confirmarFueraDeHorario: fuera);
+        return revalidarCita(id,
+            sobrecupoMotivo: sobrecupo, confirmarFueraDeHorario: fuera);
     }
     throw const ComandoInvalido('TIPO_NO_REAPLICABLE');
   }

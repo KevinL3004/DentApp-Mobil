@@ -182,7 +182,9 @@ class _Contenido extends ConsumerWidget {
 
 class _TarjetaMovimiento extends ConsumerWidget {
   const _TarjetaMovimiento(
-      {required this.pacienteId, required this.movimiento, required this.fecha});
+      {required this.pacienteId,
+      required this.movimiento,
+      required this.fecha});
   final String pacienteId;
   final MovimientoCuenta movimiento;
   final String fecha;
@@ -227,8 +229,10 @@ class _TarjetaMovimiento extends ConsumerWidget {
     final saldo = etiquetaSaldo(m.saldoAcumulado, quetzales);
     // Acciones por fila de pago (contrato §5): ver y adjuntar, cualquier rol; reemplazar y anular, solo gestores.
     final puedeVer = m.esPago && m.comprobanteArchivoId != null;
-    final puedeAdjuntar = m.esPago && !m.pagoAnulado && (!m.tieneComprobante || rol.esGestor);
-    final puedeAnular = m.esPago && !m.pagoAnulado && m.pagoVersion != null && rol.esGestor;
+    final puedeAdjuntar =
+        m.esPago && !m.pagoAnulado && (!m.tieneComprobante || rol.esGestor);
+    final puedeAnular =
+        m.esPago && !m.pagoAnulado && m.pagoVersion != null && rol.esGestor;
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: c.surface,
@@ -244,47 +248,46 @@ class _TarjetaMovimiento extends ConsumerWidget {
             label:
                 '$fecha. $concepto. $estado.${m.tieneComprobante ? ' Con comprobante.' : ''} ${m.esCobro ? '' : 'Menos '}${quetzales(m.monto)}. Saldo acumulado: $saldo.',
             excludeSemantics: true,
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Expanded(
-                        child: Text('$fecha · $concepto',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                decoration: tachado))),
-                    Text(monto,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                    child: Text('$fecha · $concepto',
                         style: TextStyle(
-                            decoration: tachado,
-                            fontFeatures: const [FontFeature.tabularFigures()])),
-                  ]),
-                  const SizedBox(height: 2),
-                  Text(estado, style: TextStyle(color: c.textMuted)),
-                  if (m.esPago && m.tieneComprobante)
-                    Text('Con comprobante',
-                        style: TextStyle(color: c.textMuted)),
-                  if (cubierto != null && cubierto > 0)
-                    Text('Cubierto con abono: ${quetzales(cubierto)}',
-                        style: TextStyle(color: c.textMuted)),
-                  for (final e in m.motivos.entries)
-                    Text('${etiquetaMotivo(e.key)}: ${e.value}',
-                        style: TextStyle(color: c.textMuted)),
-                  const SizedBox(height: 4),
-                  Text('Saldo acumulado: $saldo',
-                      style: TextStyle(color: c.textMuted)),
-                ]),
+                            fontWeight: FontWeight.w600, decoration: tachado))),
+                Text(monto,
+                    style: TextStyle(
+                        decoration: tachado,
+                        fontFeatures: const [FontFeature.tabularFigures()])),
+              ]),
+              const SizedBox(height: 2),
+              Text(estado, style: TextStyle(color: c.textMuted)),
+              if (m.esPago && m.tieneComprobante)
+                Text('Con comprobante', style: TextStyle(color: c.textMuted)),
+              if (cubierto != null && cubierto > 0)
+                Text('Cubierto con abono: ${quetzales(cubierto)}',
+                    style: TextStyle(color: c.textMuted)),
+              for (final e in m.motivos.entries)
+                Text('${etiquetaMotivo(e.key)}: ${e.value}',
+                    style: TextStyle(color: c.textMuted)),
+              const SizedBox(height: 4),
+              Text('Saldo acumulado: $saldo',
+                  style: TextStyle(color: c.textMuted)),
+            ]),
           ),
           if (puedeVer || puedeAdjuntar || puedeAnular)
             Wrap(spacing: 8, children: [
               if (puedeVer)
                 TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    style:
+                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
                     onPressed: () => context.push(
                         '/pacientes/$pacienteId/cuenta/comprobante/${m.comprobanteArchivoId}'),
                     child: const Text('Ver comprobante')),
               if (puedeAdjuntar)
                 TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    style:
+                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
                     onPressed: () => _adjuntar(context, ref),
                     child: Text(m.tieneComprobante
                         ? 'Reemplazar comprobante'

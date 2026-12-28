@@ -18,7 +18,8 @@ bool vencidaSinRed(DateTime? ultimaRenovacion, DateTime ahora) {
 /// (alguien lo atrasó para estirar el tope). Mitigación parcial: no detecta un reinicio
 /// con el reloj atrasado antes de que la app vuelva a correr.
 bool relojAtrasado(DateTime? ultimoRelojVisto, DateTime ahora) =>
-    ultimoRelojVisto != null && ahora.isBefore(ultimoRelojVisto.subtract(toleranciaReloj));
+    ultimoRelojVisto != null &&
+    ahora.isBefore(ultimoRelojVisto.subtract(toleranciaReloj));
 
 /// Tope vencido por tiempo transcurrido o por reloj atrasado. No usa la hora del servidor.
 bool topeVencido({
@@ -26,4 +27,5 @@ bool topeVencido({
   required DateTime? ultimoRelojVisto,
   required DateTime ahora,
 }) =>
-    vencidaSinRed(ultimaRenovacion, ahora) || relojAtrasado(ultimoRelojVisto, ahora);
+    vencidaSinRed(ultimaRenovacion, ahora) ||
+    relojAtrasado(ultimoRelojVisto, ahora);

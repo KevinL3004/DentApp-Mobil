@@ -5,7 +5,8 @@
 abstract final class Env {
   static const apiUrl = String.fromEnvironment(
     'API_URL',
-    defaultValue: 'http://10.0.2.2:3001/api/v1', // emulador Android; en iOS pasa localhost
+    defaultValue:
+        'http://10.0.2.2:3001/api/v1', // emulador Android; en iOS pasa localhost
   );
 
   /// URLs públicas de la política de privacidad y los términos. Vacías por defecto: sin URL válida

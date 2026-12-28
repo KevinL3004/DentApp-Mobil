@@ -45,12 +45,18 @@ const rutaCambiarPassword = '/cambiar-password-temporal';
 /// Decide a dónde ir según la sesión y el paso de MFA (UX-2: con sesión guardada
 /// se abre la agenda aunque no haya red; solo `SESION_INVALIDA` lleva a login).
 String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
-    [BloqueoState? bloqueo, PortalAuthState? portal, TipoSesion tipoSesion = TipoSesion.personal]) {
+    [BloqueoState? bloqueo,
+    PortalAuthState? portal,
+    TipoSesion tipoSesion = TipoSesion.personal]) {
   // El bloqueo va antes que todo lo demás (también antes del chequeo del tope, sin red).
-  if (bloqueo != null && (auth.autenticada || auth.estado == EstadoSesion.iniciando)) {
-    if (bloqueo.estado == EstadoBloqueo.bloqueada) return ruta == '/bloqueo' ? null : '/bloqueo';
+  if (bloqueo != null &&
+      (auth.autenticada || auth.estado == EstadoSesion.iniciando)) {
+    if (bloqueo.estado == EstadoBloqueo.bloqueada) {
+      return ruta == '/bloqueo' ? null : '/bloqueo';
+    }
   }
-  if (bloqueo?.estado == EstadoBloqueo.desconocido || auth.estado == EstadoSesion.iniciando) {
+  if (bloqueo?.estado == EstadoBloqueo.desconocido ||
+      auth.estado == EstadoSesion.iniciando) {
     return ruta == '/cargando' ? null : '/cargando';
   }
   // Portal del paciente: sesión propia, sin PIN ni sincronización. Con sesión de paciente solo se
@@ -59,16 +65,22 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
   if (portal != null && portal.autenticada && !auth.autenticada) {
     if (!enPortal) return rutaPortal;
     if (portal.debeCambiarPassword) {
-      return ruta == rutaPortalCambiarPassword ? null : rutaPortalCambiarPassword;
+      return ruta == rutaPortalCambiarPassword
+          ? null
+          : rutaPortalCambiarPassword;
     }
-    if (ruta == rutaPortalCambiarPassword || ruta == rutaPortalEntrar || ruta == rutaPortalRegistro) {
+    if (ruta == rutaPortalCambiarPassword ||
+        ruta == rutaPortalEntrar ||
+        ruta == rutaPortalRegistro) {
       return rutaPortal;
     }
     return null;
   }
   if (!auth.autenticada) {
     if (ruta == rutaPortalEntrar || ruta == rutaPortalRegistro) return null;
-    if (enPortal) return tipoSesion == TipoSesion.paciente ? rutaPortalEntrar : '/login';
+    if (enPortal) {
+      return tipoSesion == TipoSesion.paciente ? rutaPortalEntrar : '/login';
+    }
     switch (ruta) {
       case '/login':
         return null;
@@ -90,9 +102,13 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
     }
     if (ruta.startsWith('/bloqueo')) return '/agenda';
   }
-  if (auth.debeCambiarPassword) return ruta == rutaCambiarPassword ? null : rutaCambiarPassword;
+  if (auth.debeCambiarPassword) {
+    return ruta == rutaCambiarPassword ? null : rutaCambiarPassword;
+  }
   const soloSinSesion = ['/login', '/cargando', rutaCambiarPassword];
-  if (soloSinSesion.contains(ruta) || ruta.startsWith('/mfa/')) return '/agenda';
+  if (soloSinSesion.contains(ruta) || ruta.startsWith('/mfa/')) {
+    return '/agenda';
+  }
   return null;
 }
 
@@ -110,7 +126,8 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: cambios,
     // Navegar cuenta como actividad del portal (cierre a los 30 min sin uso).
     observers: [
-      ObservadorActividadPortal(() => ref.read(inactividadPortalProvider.notifier).registrarActividad()),
+      ObservadorActividadPortal(() =>
+          ref.read(inactividadPortalProvider.notifier).registrarActividad()),
     ],
     redirect: (context, state) => decidirRedireccion(
       state.matchedLocation,
@@ -123,95 +140,207 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/cargando', builder: (_, __) => const _Cargando()),
       GoRoute(path: '/login', builder: (_, __) => const LoginPage()),
-      GoRoute(path: '/mfa/configurar', builder: (_, __) => const MfaConfigurarPage()),
-      GoRoute(path: '/mfa/codigos', builder: (_, __) => const CodigosRecuperacionPage()),
-      GoRoute(path: '/mfa/verificar', builder: (_, __) => const MfaVerificarPage()),
+      GoRoute(
+          path: '/mfa/configurar',
+          builder: (_, __) => const MfaConfigurarPage()),
+      GoRoute(
+          path: '/mfa/codigos',
+          builder: (_, __) => const CodigosRecuperacionPage()),
+      GoRoute(
+          path: '/mfa/verificar', builder: (_, __) => const MfaVerificarPage()),
       GoRoute(
         path: rutaCambiarPassword,
         builder: (_, __) => const CambiarPasswordPage(obligatorio: true),
       ),
       ...rutasPortal,
       GoRoute(path: '/bloqueo', builder: (_, __) => const DesbloqueoPage()),
-      GoRoute(path: '/bloqueo/configurar', builder: (_, __) => const ConfigurarPinPage()),
+      GoRoute(
+          path: '/bloqueo/configurar',
+          builder: (_, __) => const ConfigurarPinPage()),
       GoRoute(
         path: '/agenda',
         builder: (_, __) => const AgendaPage(),
         routes: [
-          GoRoute(path: 'buscar', builder: (_, st) => BuscadorPage(elegir: st.uri.queryParameters['modo'] == 'elegir')),
+          GoRoute(
+              path: 'buscar',
+              builder: (_, st) => BuscadorPage(
+                  elegir: st.uri.queryParameters['modo'] == 'elegir')),
           GoRoute(path: 'alertas', builder: (_, __) => const AlertasPage()),
-          GoRoute(path: 'portal', builder: (_, __) => const PortalBandejaPage(), routes: [
-            GoRoute(path: 'comprobantes/:id', builder: (_, st) => RevisarComprobantePage(comprobanteId: st.pathParameters['id']!)),
-          ]),
+          GoRoute(
+              path: 'portal',
+              builder: (_, __) => const PortalBandejaPage(),
+              routes: [
+                GoRoute(
+                    path: 'comprobantes/:id',
+                    builder: (_, st) => RevisarComprobantePage(
+                        comprobanteId: st.pathParameters['id']!)),
+              ]),
           GoRoute(
             path: 'citas/nueva',
             builder: (_, st) => CitaFormPage(
               modo: ModoCita.nueva,
-              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')?.toUtc(),
+              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')
+                  ?.toUtc(),
               doctorId: st.uri.queryParameters['doctor'],
               fecha: fechaDeParametro(st.uri.queryParameters['fecha']),
               pacienteId: st.uri.queryParameters['pacienteId'],
             ),
           ),
-          GoRoute(path: 'citas/:id', builder: (_, st) => CitaDetallePage(citaId: st.pathParameters['id']!), routes: [
-            GoRoute(path: 'editar', builder: (_, st) => CitaFormPage(modo: ModoCita.editar, citaId: st.pathParameters['id'])),
-            GoRoute(path: 'reprogramar', builder: (_, st) => CitaFormPage(modo: ModoCita.reprogramar, citaId: st.pathParameters['id'])),
-            GoRoute(path: 'conflicto', builder: (_, st) => ConflictoCitaPage(citaId: st.pathParameters['id']!)),
-            GoRoute(path: 'avisar', builder: (_, st) => AvisarPage(citaId: st.pathParameters['id']!)),
-          ]),
-          GoRoute(path: 'cambios/:id', builder: (_, st) => ConflictoSyncPage(conflictoId: st.pathParameters['id']!)),
+          GoRoute(
+              path: 'citas/:id',
+              builder: (_, st) =>
+                  CitaDetallePage(citaId: st.pathParameters['id']!),
+              routes: [
+                GoRoute(
+                    path: 'editar',
+                    builder: (_, st) => CitaFormPage(
+                        modo: ModoCita.editar,
+                        citaId: st.pathParameters['id'])),
+                GoRoute(
+                    path: 'reprogramar',
+                    builder: (_, st) => CitaFormPage(
+                        modo: ModoCita.reprogramar,
+                        citaId: st.pathParameters['id'])),
+                GoRoute(
+                    path: 'conflicto',
+                    builder: (_, st) =>
+                        ConflictoCitaPage(citaId: st.pathParameters['id']!)),
+                GoRoute(
+                    path: 'avisar',
+                    builder: (_, st) =>
+                        AvisarPage(citaId: st.pathParameters['id']!)),
+              ]),
+          GoRoute(
+              path: 'cambios/:id',
+              builder: (_, st) =>
+                  ConflictoSyncPage(conflictoId: st.pathParameters['id']!)),
           GoRoute(
             path: 'bloqueos/nuevo',
             builder: (_, st) => BloqueoPage(
-              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')?.toUtc(),
-              fin: DateTime.tryParse(st.uri.queryParameters['fin'] ?? '')?.toUtc(),
+              inicio: DateTime.tryParse(st.uri.queryParameters['inicio'] ?? '')
+                  ?.toUtc(),
+              fin: DateTime.tryParse(st.uri.queryParameters['fin'] ?? '')
+                  ?.toUtc(),
               fecha: fechaDeParametro(st.uri.queryParameters['fecha']),
             ),
           ),
-          GoRoute(path: 'bloqueos/:id', builder: (_, st) => BloqueoPage(bloqueoId: st.pathParameters['id'])),
+          GoRoute(
+              path: 'bloqueos/:id',
+              builder: (_, st) =>
+                  BloqueoPage(bloqueoId: st.pathParameters['id'])),
         ],
       ),
-      GoRoute(path: '/pacientes/nuevo', builder: (_, __) => const PacienteFormPage()),
-      GoRoute(path: '/pacientes/:id', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!), routes: [
-        GoRoute(path: 'editar', builder: (_, st) => PacienteFormPage(pacienteId: st.pathParameters['id'])),
-        // Pestañas del expediente: la ruta solo decide cuál se abre primero.
-        for (final t in const ['datos', 'citas'])
-          GoRoute(path: t, builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: t)),
-        GoRoute(path: 'plan', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'plan'), routes: [
-          GoRoute(path: ':planId', builder: (_, st) => PlanPage(pacienteId: st.pathParameters['id']!, planId: st.pathParameters['planId']!)),
-        ]),
-        GoRoute(path: 'cuenta', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'cuenta'), routes: [
-          GoRoute(path: 'abono', builder: (_, st) => AbonoPage(pacienteId: st.pathParameters['id']!)),
-          GoRoute(path: 'comprobante/:archivoId', builder: (_, st) => ComprobantePagoPage(archivoId: st.pathParameters['archivoId']!)),
-          GoRoute(path: 'pagos/:pagoId/comprobante', builder: (_, st) => AdjuntarComprobantePage(pacienteId: st.pathParameters['id']!, pagoId: st.pathParameters['pagoId']!)),
-        ]),
-        GoRoute(path: 'perfil/editar', builder: (_, st) => EditarPerfilPage(pacienteId: st.pathParameters['id']!)),
-        GoRoute(path: 'tutores', builder: (_, st) => TutoresPage(pacienteId: st.pathParameters['id']!)),
-        GoRoute(path: 'historia', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'historia'), routes: [
-          GoRoute(path: 'editar', builder: (_, st) => HistoriaFormPage(pacienteId: st.pathParameters['id']!)),
-          GoRoute(path: 'versiones', builder: (_, st) => VersionesHistoriaPage(pacienteId: st.pathParameters['id']!), routes: [
+      GoRoute(
+          path: '/pacientes/nuevo',
+          builder: (_, __) => const PacienteFormPage()),
+      GoRoute(
+          path: '/pacientes/:id',
+          builder: (_, st) =>
+              ExpedientePage(pacienteId: st.pathParameters['id']!),
+          routes: [
             GoRoute(
-              path: ':v',
-              builder: (_, st) => VersionHistoriaPage(pacienteId: st.pathParameters['id']!, version: int.tryParse(st.pathParameters['v'] ?? '') ?? 0),
-            ),
+                path: 'editar',
+                builder: (_, st) =>
+                    PacienteFormPage(pacienteId: st.pathParameters['id'])),
+            // Pestañas del expediente: la ruta solo decide cuál se abre primero.
+            for (final t in const ['datos', 'citas'])
+              GoRoute(
+                  path: t,
+                  builder: (_, st) => ExpedientePage(
+                      pacienteId: st.pathParameters['id']!, pestana: t)),
+            GoRoute(
+                path: 'plan',
+                builder: (_, st) => ExpedientePage(
+                    pacienteId: st.pathParameters['id']!, pestana: 'plan'),
+                routes: [
+                  GoRoute(
+                      path: ':planId',
+                      builder: (_, st) => PlanPage(
+                          pacienteId: st.pathParameters['id']!,
+                          planId: st.pathParameters['planId']!)),
+                ]),
+            GoRoute(
+                path: 'cuenta',
+                builder: (_, st) => ExpedientePage(
+                    pacienteId: st.pathParameters['id']!, pestana: 'cuenta'),
+                routes: [
+                  GoRoute(
+                      path: 'abono',
+                      builder: (_, st) =>
+                          AbonoPage(pacienteId: st.pathParameters['id']!)),
+                  GoRoute(
+                      path: 'comprobante/:archivoId',
+                      builder: (_, st) => ComprobantePagoPage(
+                          archivoId: st.pathParameters['archivoId']!)),
+                  GoRoute(
+                      path: 'pagos/:pagoId/comprobante',
+                      builder: (_, st) => AdjuntarComprobantePage(
+                          pacienteId: st.pathParameters['id']!,
+                          pagoId: st.pathParameters['pagoId']!)),
+                ]),
+            GoRoute(
+                path: 'perfil/editar',
+                builder: (_, st) =>
+                    EditarPerfilPage(pacienteId: st.pathParameters['id']!)),
+            GoRoute(
+                path: 'tutores',
+                builder: (_, st) =>
+                    TutoresPage(pacienteId: st.pathParameters['id']!)),
+            GoRoute(
+                path: 'historia',
+                builder: (_, st) => ExpedientePage(
+                    pacienteId: st.pathParameters['id']!, pestana: 'historia'),
+                routes: [
+                  GoRoute(
+                      path: 'editar',
+                      builder: (_, st) => HistoriaFormPage(
+                          pacienteId: st.pathParameters['id']!)),
+                  GoRoute(
+                      path: 'versiones',
+                      builder: (_, st) => VersionesHistoriaPage(
+                          pacienteId: st.pathParameters['id']!),
+                      routes: [
+                        GoRoute(
+                          path: ':v',
+                          builder: (_, st) => VersionHistoriaPage(
+                              pacienteId: st.pathParameters['id']!,
+                              version:
+                                  int.tryParse(st.pathParameters['v'] ?? '') ??
+                                      0),
+                        ),
+                      ]),
+                ]),
+            GoRoute(
+                path: 'notas',
+                builder: (_, st) => ExpedientePage(
+                    pacienteId: st.pathParameters['id']!, pestana: 'notas'),
+                routes: [
+                  GoRoute(
+                      path: 'nueva',
+                      builder: (_, st) =>
+                          NotaFormPage(pacienteId: st.pathParameters['id']!)),
+                  GoRoute(
+                    path: 'editar',
+                    // Sin la nota en `extra` (restauración o deep link) no se abre «Nueva nota».
+                    redirect: (_, st) => st.extra is Nota
+                        ? null
+                        : '/pacientes/${st.pathParameters['id']}/notas',
+                    builder: (_, st) => NotaFormPage(
+                        pacienteId: st.pathParameters['id']!,
+                        nota: st.extra as Nota),
+                  ),
+                ]),
           ]),
-        ]),
-        GoRoute(path: 'notas', builder: (_, st) => ExpedientePage(pacienteId: st.pathParameters['id']!, pestana: 'notas'), routes: [
-          GoRoute(path: 'nueva', builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!)),
-          GoRoute(
-            path: 'editar',
-            // Sin la nota en `extra` (restauración o deep link) no se abre «Nueva nota».
-            redirect: (_, st) => st.extra is Nota ? null : '/pacientes/${st.pathParameters['id']}/notas',
-            builder: (_, st) => NotaFormPage(pacienteId: st.pathParameters['id']!, nota: st.extra as Nota),
-          ),
-        ]),
-      ]),
       GoRoute(path: '/cuenta', builder: (_, __) => const CuentaPage()),
       GoRoute(
         path: '/cuenta/password',
         builder: (_, __) => const CambiarPasswordPage(obligatorio: false),
       ),
-      GoRoute(path: '/cuenta/apariencia', builder: (_, __) => const AparienciaPage()),
-      GoRoute(path: '/cuenta/sesiones', builder: (_, __) => const SesionesPage()),
+      GoRoute(
+          path: '/cuenta/apariencia',
+          builder: (_, __) => const AparienciaPage()),
+      GoRoute(
+          path: '/cuenta/sesiones', builder: (_, __) => const SesionesPage()),
     ],
   );
   ref.onDispose(router.dispose);
@@ -223,7 +352,8 @@ class _Cargando extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final comprobando = ref.watch(authControllerProvider.select((s) => s.comprobandoConexion));
+    final comprobando =
+        ref.watch(authControllerProvider.select((s) => s.comprobandoConexion));
     return Scaffold(
       body: Center(
         child: Semantics(

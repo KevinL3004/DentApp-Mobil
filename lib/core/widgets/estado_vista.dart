@@ -11,7 +11,7 @@ class EstadoVista extends StatelessWidget {
     this.icono = Icons.inbox_outlined,
     this.textoAccion,
     this.alAccion,
-  })  : _tipo = _Tipo.vacio;
+  }) : _tipo = _Tipo.vacio;
 
   const EstadoVista.cargando({super.key, this.mensaje = 'Cargando…'})
       : _tipo = _Tipo.carga,
@@ -38,7 +38,10 @@ class EstadoVista extends StatelessWidget {
     final c = context.dc;
     final esError = _tipo == _Tipo.error;
     final Widget grafico = switch (_tipo) {
-      _Tipo.carga => SizedBox(width: 32, height: 32, child: CircularProgressIndicator(strokeWidth: 3, color: c.primary)),
+      _Tipo.carga => SizedBox(
+          width: 32,
+          height: 32,
+          child: CircularProgressIndicator(strokeWidth: 3, color: c.primary)),
       _ => Icon(icono, size: 40, color: esError ? c.error : c.textMuted),
     };
     final cuerpo = Padding(
@@ -48,7 +51,9 @@ class EstadoVista extends StatelessWidget {
         children: [
           ExcludeSemantics(child: grafico),
           const SizedBox(height: 16),
-          Text(mensaje, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: c.text)),
+          Text(mensaje,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: c.text)),
           if (alAccion != null && textoAccion != null) ...[
             const SizedBox(height: 16),
             // Acción normal de la pantalla: outline (el relleno es de la acción principal).

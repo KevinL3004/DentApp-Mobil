@@ -26,9 +26,9 @@ class Zona {
   DateTime inicioDelDiaUtc(DateTime fecha) => aUtc(fecha, 0);
 
   /// Hora de pared local `minutos` desde medianoche de [fecha], en UTC.
-  DateTime aUtc(DateTime fecha, int minutos) =>
-      tz.TZDateTime(location, fecha.year, fecha.month, fecha.day, minutos ~/ 60, minutos % 60)
-          .toUtc();
+  DateTime aUtc(DateTime fecha, int minutos) => tz.TZDateTime(location,
+          fecha.year, fecha.month, fecha.day, minutos ~/ 60, minutos % 60)
+      .toUtc();
 
   /// Fecha local (sin hora) de un instante.
   DateTime fechaLocal(DateTime instante) {
