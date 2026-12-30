@@ -19,6 +19,7 @@ import '../domain/formato.dart';
 import '../domain/lista_dia.dart';
 import '../domain/modelos.dart';
 import '../../portal_admin/data/portal_admin_providers.dart';
+import 'celda_dia.dart';
 import 'widgets_agenda.dart';
 
 const _claveVista = 'agenda_vista';
@@ -171,24 +172,36 @@ class _AgendaPageState extends ConsumerState<AgendaPage>
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      // 12 + 4: el calendario usa 12 a cada lado (casilla de 48 dp en 360 dp de ancho,
+                      // área táctil mínima); el resto del encabezado conserva sus 16.
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                       child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _BuscadorFalso(
-                                onTap: () => context.push('/agenda/buscar')),
-                            const SizedBox(height: 8),
-                            _BarraEnvio(
-                                sinConexion: sinConexion,
-                                pendientes: pend.operaciones),
-                            _AvisoDispositivos(),
-                            _selector(),
-                            _encabezado(
-                                zona.fechaLocal(_enfocado) == _enfocado
-                                    ? _enfocado
-                                    : _soloFecha(_enfocado),
-                                hoy),
-                            _chipDoctor(datos, usuario?.id, rol),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _BuscadorFalso(
+                                        onTap: () =>
+                                            context.push('/agenda/buscar')),
+                                    const SizedBox(height: 8),
+                                    _BarraEnvio(
+                                        sinConexion: sinConexion,
+                                        pendientes: pend.operaciones),
+                                    _AvisoDispositivos(),
+                                    _selector(),
+                                    _encabezado(
+                                        zona.fechaLocal(_enfocado) == _enfocado
+                                            ? _enfocado
+                                            : _soloFecha(_enfocado),
+                                        hoy),
+                                    _chipDoctor(datos, usuario?.id, rol),
+                                  ]),
+                            ),
                             _calendario(datos, hoy, sel, ahora),
                           ]),
                     ),
@@ -418,38 +431,15 @@ class _AgendaPageState extends ConsumerState<AgendaPage>
 
   Widget _celda(
       DateTime d, DateTime hoy, DateTime sel, DiaVista v, bool fuera) {
-    final esHoy =
-        d.year == hoy.year && d.month == hoy.month && d.day == hoy.day;
-    final esSel =
-        d.year == sel.year && d.month == sel.month && d.day == sel.day;
-    final (icono, _) = _simbolo(v);
-    final n = v.citasActivas;
-    final etiqueta = etiquetaDia(d, hoy, v);
-    final colorTexto = esSel
-        ? context.dc.onPrimary
-        : (fuera ? context.dc.textMuted : context.dc.text);
-    return Semantics(
-      label: etiqueta,
-      button: true,
-      selected: esSel,
-      excludeSemantics: true,
-      child: Container(
-        margin: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: esSel ? context.dc.primary : null,
-          shape: BoxShape.circle,
-          border:
-              esHoy ? Border.all(color: context.dc.primary, width: 2) : null,
-        ),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Text('${d.day}', style: TextStyle(fontSize: 14, color: colorTexto)),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            if (n > 0 && MediaQuery.textScalerOf(context).scale(1) < 1.6)
-              Text('$n', style: TextStyle(fontSize: 11, color: colorTexto)),
-            Icon(icono, size: 10, color: colorTexto),
-          ]),
-        ]),
-      ),
+    return CeldaDia(
+      dia: d.day,
+      etiqueta: etiquetaDia(d, hoy, v),
+      icono: _simbolo(v).$1,
+      citas: v.citasActivas,
+      esHoy: d.year == hoy.year && d.month == hoy.month && d.day == hoy.day,
+      seleccionado:
+          d.year == sel.year && d.month == sel.month && d.day == sel.day,
+      fuera: fuera,
     );
   }
 
@@ -540,9 +530,11 @@ class _AgendaPageState extends ConsumerState<AgendaPage>
                   Icon(Icons.free_breakfast_outlined,
                       color: context.dc.textMuted, size: 20),
                   const SizedBox(width: 8),
-                  Text(
-                      'Pausa de ${rangoHoras(z.local(tramo.inicio), z.local(tramo.fin)).replaceFirst(' a ', ' a ')}',
-                      style: TextStyle(color: context.dc.textMuted)),
+                  Expanded(
+                    child: Text(
+                        'Pausa de ${rangoHoras(z.local(tramo.inicio), z.local(tramo.fin)).replaceFirst(' a ', ' a ')}',
+                        style: TextStyle(color: context.dc.textMuted)),
+                  ),
                 ]),
               ),
           },
