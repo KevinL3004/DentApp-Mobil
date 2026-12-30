@@ -250,7 +250,7 @@ void main() {
           ProviderScope(overrides: e.overrides, child: const DentApp()));
       await tester.pumpAndSettle();
       final c = ProviderScope.containerOf(tester.element(find.byType(DentApp)));
-      expect(find.text('Agenda'), findsOneWidget);
+      expect(find.text('Inicio'), findsOneWidget);
       await avanzar(tester, const Duration(minutes: 45));
       expect(find.text(_titulo), findsNothing);
       expect(c.read(inactividadPortalProvider).aviso, isFalse);

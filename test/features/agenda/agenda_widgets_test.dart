@@ -94,12 +94,10 @@ Future<void> abrir(WidgetTester tester, Entorno env,
   await tester.pumpWidget(
       ProviderScope(overrides: env.overrides, child: const DentApp()));
   await tester.pumpAndSettle();
-  if (ruta != null) {
-    final c =
-        ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
-    c.read(routerProvider).go(ruta);
-    await tester.pumpAndSettle();
-  }
+  // La entrada del personal es `/inicio`; estas pruebas son de la agenda y van a ella.
+  final c = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+  c.read(routerProvider).go(ruta ?? '/agenda');
+  await tester.pumpAndSettle();
 }
 
 void main() {

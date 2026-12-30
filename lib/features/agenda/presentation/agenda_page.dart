@@ -126,6 +126,11 @@ class _AgendaPageState extends ConsumerState<AgendaPage>
         title: const Text('Agenda'),
         actions: [
           IconButton(
+            tooltip: 'Inicio',
+            icon: const Icon(Icons.home_outlined),
+            onPressed: () => context.go('/inicio'),
+          ),
+          IconButton(
             tooltip:
                 'Alertas, ${alertas.isEmpty ? 'ninguna sin atender' : '${alertas.length} sin atender'}',
             icon: Badge(
