@@ -22,6 +22,7 @@ void main() {
       'pin_fallos': '3',
       'pin_espera_hasta': 'x',
       'pin_biometria': '1',
+      'dispositivo_confianza': '{"correo":"a@b.gt","token":"t"}',
       'dispositivo_id': 'disp',
     });
     final store = TokenStore(almacen);
@@ -35,7 +36,8 @@ void main() {
       'pin_iter',
       'pin_fallos',
       'pin_espera_hasta',
-      'pin_biometria'
+      'pin_biometria',
+      'dispositivo_confianza'
     ]) {
       expect(almacen.datos.containsKey(k), isFalse, reason: k);
     }

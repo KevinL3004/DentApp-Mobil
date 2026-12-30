@@ -14,6 +14,24 @@ abstract final class Env {
   static const privacidadUrl = String.fromEnvironment('PRIVACIDAD_URL');
   static const terminosUrl = String.fromEnvironment('TERMINOS_URL');
 
+  /// Web de la clínica (donde el personal restablece su contraseña). Por defecto la de producción;
+  /// para pruebas locales: `--dart-define=WEB_URL=http://localhost:4200` (solo en depuración).
+  static const webUrl = String.fromEnvironment('WEB_URL',
+      defaultValue: 'https://dentapp.estratok11.com');
+
+  /// `<web>/recuperar-password` si [base] es una URL válida (https; http solo en depuración).
+  /// Se descarta cualquier ruta, parámetro o fragmento de [base]: nunca viaja el correo.
+  static Uri? urlRecuperarPassword(
+      {String base = webUrl, required bool depuracion}) {
+    final u = urlLegalValida(base, depuracion: depuracion);
+    if (u == null) return null;
+    return Uri(
+        scheme: u.scheme,
+        host: u.host,
+        port: u.hasPort ? u.port : null,
+        path: '/recuperar-password');
+  }
+
   /// Un enlace legal solo se abre si es una URL absoluta con host y `https`; en depuración se
   /// admite también `http` para probar contra un servidor local. Nunca otros esquemas.
   static Uri? urlLegalValida(String url, {required bool depuracion}) {

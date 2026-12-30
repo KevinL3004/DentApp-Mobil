@@ -229,6 +229,8 @@ class AuthController extends Notifier<AuthState> {
         await ref.read(sesionManagerProvider).borrarLocal();
         await ref.read(tokenStoreProvider).marcarDuenoDatos(null);
       } catch (_) {}
+      // Cuenta dada de baja: el teléfono deja de ser de confianza para ella.
+      await ref.read(authRepositoryProvider).olvidarDispositivoConfianza();
     } finally {
       _olvidarDatosEnMemoria();
       ref.read(avisoLoginProvider.notifier).state = borrado
@@ -248,6 +250,8 @@ class AuthController extends Notifier<AuthState> {
       try {
         await ref.read(sesionManagerProvider).borrarLocal();
       } catch (_) {}
+      // No se pudo comprobar quién es: el próximo ingreso exige también el código de verificación.
+      await ref.read(authRepositoryProvider).olvidarDispositivoConfianza();
     } finally {
       ref.read(avisoLoginProvider.notifier).state = AvisoLogin.pinAgotado;
       state = const AuthState(estado: EstadoSesion.sinSesion);

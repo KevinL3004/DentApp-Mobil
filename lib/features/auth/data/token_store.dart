@@ -19,6 +19,7 @@ class TokenStore {
   static const _kDueno = 'dueno_datos_id';
   static const _kUltimaRenovacion = 'ultima_renovacion';
   static const _kRelojVisto = 'ultimo_reloj_visto';
+  static const _kConfianza = 'dispositivo_confianza';
 
   String? _accessEnMemoria;
 
@@ -82,6 +83,29 @@ class TokenStore {
     await _almacen.delete(_kUltimaRenovacion);
     await _almacen.delete(_kRelojVisto);
   }
+
+  /// Token de «dispositivo de confianza» (salta el MFA hasta 90 días). Misma protección que el
+  /// refresh token y ligado al correo con el que se obtuvo: con otro correo no se envía. Se conserva
+  /// al cerrar sesión; no viaja a ningún sitio salvo al `login` del propio servidor.
+  Future<String?> dispositivoConfianza(String correo) async {
+    try {
+      final raw = await _almacen.read(_kConfianza);
+      if (raw == null) return null;
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      final token = j['token'];
+      return j['correo'] == correo.trim().toLowerCase() && token is String
+          ? token
+          : null;
+    } catch (_) {
+      return null; // ilegible: se pide el código, nunca se bloquea el login
+    }
+  }
+
+  Future<void> guardarDispositivoConfianza(String correo, String token) =>
+      _almacen.write(_kConfianza,
+          jsonEncode({'correo': correo.trim().toLowerCase(), 'token': token}));
+
+  Future<void> borrarDispositivoConfianza() => _almacen.delete(_kConfianza);
 
   /// Persona dueña de los datos locales (UX-3: si entra otra, se borran).
   Future<String?> duenoDatos() => _almacen.read(_kDueno);

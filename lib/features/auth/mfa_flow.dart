@@ -36,10 +36,15 @@ class MfaFlow extends Notifier<MfaFlowState> {
   /// Paso 1. Lanza [ApiFallo] si falla.
   Future<void> iniciarSesion(String correo, String password) async {
     final r = await ref.read(authRepositoryProvider).login(correo, password);
-    state = MfaFlowState(
-        correo: correo.trim().toLowerCase(),
-        mfaToken: r.mfaToken,
-        paso: r.paso);
+    final correoN = correo.trim().toLowerCase();
+    final sesion = r.sesion;
+    if (sesion != null) {
+      // Dispositivo de confianza: entra directo, sin MFA (el router lleva a /inicio).
+      await ref.read(authControllerProvider.notifier).establecerSesion(sesion);
+      state = MfaFlowState(correo: correoN);
+      return;
+    }
+    state = MfaFlowState(correo: correoN, mfaToken: r.mfaToken, paso: r.paso);
   }
 
   /// Pide la clave del MFA. No se guarda en el estado: vive en la pantalla.
@@ -58,6 +63,9 @@ class MfaFlow extends Notifier<MfaFlowState> {
     final a = state.activacion;
     if (a == null) return;
     await ref.read(authControllerProvider.notifier).establecerSesion(a.sesion);
+    await ref
+        .read(authRepositoryProvider)
+        .recordarDispositivo(state.correo, a.sesion.dispositivoConfianza);
     state = const MfaFlowState();
   }
 
@@ -68,6 +76,9 @@ class MfaFlow extends Notifier<MfaFlowState> {
           codigoRecuperacion: codigoRecuperacion,
         );
     await ref.read(authControllerProvider.notifier).establecerSesion(sesion);
+    await ref
+        .read(authRepositoryProvider)
+        .recordarDispositivo(state.correo, sesion.dispositivoConfianza);
     state = const MfaFlowState();
   }
 
