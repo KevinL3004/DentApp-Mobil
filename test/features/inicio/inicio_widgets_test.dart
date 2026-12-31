@@ -148,12 +148,13 @@ void main() {
     testWidgets('pantalla protegida: FLAG_SECURE al entrar y se quita al salir',
         (tester) async {
       await abrir(tester);
-      expect(flags, contains('activar'));
+      expect(flags, ['activar'],
+          reason: '/inicio activa FLAG_SECURE una sola vez al abrirse');
       flags.clear();
       await tester.tap(find.byTooltip('Agenda'));
       await tester.pumpAndSettle();
       expect(find.byType(AgendaPage), findsOneWidget);
-      expect(flags, contains('desactivar'));
+      expect(flags, ['desactivar']);
     });
 
     testWidgets('no guarda el resumen: ni almacén seguro ni réplica local',

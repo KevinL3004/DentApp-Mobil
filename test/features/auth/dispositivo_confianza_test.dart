@@ -193,6 +193,24 @@ void main() {
       expect(env.almacen.datos.containsKey(_clave), isFalse);
     });
 
+    test(
+        'quitar el actual borra el token local aunque el DELETE dé 404 o falle',
+        () async {
+      final repo = contenedor().read(authRepositoryProvider);
+      for (final respuesta in [404, 500]) {
+        env.almacen.datos[_clave] =
+            jsonEncode(_guardado('ana@clinica.gt', _tok));
+        env.adapter.rutas['DELETE /auth/dispositivos/d9'] =
+            (_) => json(respuesta, errorJson(respuesta, 'X'));
+        await expectLater(
+            repo.quitarDispositivoConfianza(DispositivoConfianza.fromJson(
+                _dispositivo('d9', actual: true))),
+            throwsA(isA<ApiFallo>()));
+        expect(env.almacen.datos.containsKey(_clave), isFalse,
+            reason: 'DELETE $respuesta');
+      }
+    });
+
     test('lista y quita dispositivos; quitar el actual borra el token local',
         () async {
       env.almacen.datos[_clave] = jsonEncode(_guardado('ana@clinica.gt', _tok));
@@ -218,10 +236,12 @@ void main() {
       expect(env.almacen.datos[_clave], isNotNull, reason: 'otro dispositivo');
       await expectLater(
           repo.quitarDispositivoConfianza(
-              DispositivoConfianza.fromJson(_dispositivo('d3', actual: true))),
+              DispositivoConfianza.fromJson(_dispositivo('d3'))),
           throwsA(isA<ApiFallo>()
               .having((f) => f.tipo, 'tipo', FalloTipo.noEncontrado)));
-      expect(env.almacen.datos[_clave], isNotNull, reason: '404: no se borra');
+      expect(env.almacen.datos[_clave], isNotNull,
+          reason:
+              '404 de un dispositivo que no es el de este teléfono: no se toca');
       await repo.quitarDispositivoConfianza(lista.first);
       expect(env.almacen.datos.containsKey(_clave), isFalse);
     });

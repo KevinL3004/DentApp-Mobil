@@ -549,7 +549,7 @@ void main() {
       expect(env.datos.borrados, 0);
     });
 
-    testWidgets('tope: 47 h sin red abre la agenda con aviso', (tester) async {
+    testWidgets('tope: 47 h sin red abre el inicio con aviso', (tester) async {
       env.sesionGuardada(hace: const Duration(hours: 47));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       env.adapter.rutas['GET /inicio/resumen'] = (o) => sinRed(o);

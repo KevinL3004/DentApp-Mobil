@@ -132,11 +132,16 @@ class AuthRepository {
       });
 
   /// `DELETE /auth/dispositivos/:id` (204; 404 si ya no existe). Si era el de este teléfono,
-  /// se borra también el token local.
+  /// se borra también el token local (incluso con 404 o error: ver abajo).
   Future<void> quitarDispositivoConfianza(DispositivoConfianza d) =>
       _llamar(() async {
-        await dio.delete<void>('/auth/dispositivos/${d.id}');
-        if (d.actual) await _olvidarConfianza();
+        try {
+          await dio.delete<void>('/auth/dispositivos/${d.id}');
+        } finally {
+          // Si era el de este teléfono, el token local ya no sirve aunque el servidor responda 404
+          // (otra pantalla ya lo había quitado) o falle: se pide el código la próxima vez.
+          if (d.actual) await _olvidarConfianza();
+        }
       });
 
   Future<List<SesionInfo>> listarSesiones() => _llamar(() async {
