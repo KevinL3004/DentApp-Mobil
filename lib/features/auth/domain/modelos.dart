@@ -50,27 +50,34 @@ class SesionIniciada {
     required this.accessToken,
     required this.refreshToken,
     required this.usuario,
+    this.dispositivoConfianza,
   });
 
   final String accessToken;
   final String refreshToken;
   final Usuario usuario;
 
+  /// Solo tras activar/verificar el MFA: token para no repetir el código en 90 días (43 caracteres).
+  final String? dispositivoConfianza;
+
   factory SesionIniciada.fromJson(Map<String, dynamic> j) => SesionIniciada(
         accessToken: j['accessToken'] as String,
         refreshToken: j['refreshToken'] as String,
         usuario: Usuario.fromJson(j['usuario'] as Map<String, dynamic>),
+        dispositivoConfianza: j['dispositivoConfianza'] as String?,
       );
 }
 
 enum PasoMfa { configurar, verificar }
 
-/// Respuesta del paso 1 del login. El `mfaToken` solo vive en memoria.
+/// Respuesta del paso 1 del login: o hay que pasar por el MFA (`mfaToken` y `paso`, solo en
+/// memoria) o el dispositivo de confianza lo saltó y ya viene la [sesion] completa.
 class ResultadoLogin {
-  const ResultadoLogin({required this.mfaToken, required this.paso});
+  const ResultadoLogin({this.mfaToken, this.paso, this.sesion});
 
-  final String mfaToken;
-  final PasoMfa paso;
+  final String? mfaToken;
+  final PasoMfa? paso;
+  final SesionIniciada? sesion;
 }
 
 /// Datos para registrar la app autenticadora.
@@ -93,6 +100,40 @@ class ActivacionMfa {
 
   final SesionIniciada sesion;
   final List<String> codigosRecuperacion;
+}
+
+/// Dispositivo de confianza del propio usuario (`GET /auth/dispositivos`).
+class DispositivoConfianza {
+  const DispositivoConfianza({
+    required this.id,
+    required this.cliente,
+    required this.descripcion,
+    required this.creadoEn,
+    required this.ultimoUsoEn,
+    required this.expiraEn,
+    required this.actual,
+  });
+
+  final String id;
+  final String cliente; // WEB | MOVIL
+  final String? descripcion;
+  final DateTime creadoEn;
+  final DateTime? ultimoUsoEn;
+  final DateTime expiraEn;
+  final bool actual;
+
+  factory DispositivoConfianza.fromJson(Map<String, dynamic> j) =>
+      DispositivoConfianza(
+        id: j['id'] as String,
+        cliente: j['cliente'] as String,
+        descripcion: j['descripcion'] as String?,
+        creadoEn: DateTime.parse(j['creadoEn'] as String),
+        ultimoUsoEn: j['ultimoUsoEn'] == null
+            ? null
+            : DateTime.parse(j['ultimoUsoEn'] as String),
+        expiraEn: DateTime.parse(j['expiraEn'] as String),
+        actual: j['actual'] as bool? ?? false,
+      );
 }
 
 class SesionInfo {

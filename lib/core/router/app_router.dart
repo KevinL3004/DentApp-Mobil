@@ -27,6 +27,7 @@ import '../../features/historia_clinica/domain/nota.dart';
 import '../../features/historia_clinica/presentation/historia_form_page.dart';
 import '../../features/historia_clinica/presentation/historia_tab.dart';
 import '../../features/historia_clinica/presentation/nota_form_page.dart';
+import '../../features/inicio/presentation/inicio_page.dart';
 import '../../features/pacientes/presentation/editar_perfil_page.dart';
 import '../../features/pacientes/presentation/expediente_page.dart';
 import '../../features/pagos/presentation/abono_page.dart';
@@ -43,7 +44,7 @@ import '../../features/portal/portal_rutas.dart';
 const rutaCambiarPassword = '/cambiar-password-temporal';
 
 /// Decide a dónde ir según la sesión y el paso de MFA (UX-2: con sesión guardada
-/// se abre la agenda aunque no haya red; solo `SESION_INVALIDA` lleva a login).
+/// se abre el inicio aunque no haya red, y desde él la agenda local; solo `SESION_INVALIDA` lleva a login).
 String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
     [BloqueoState? bloqueo,
     PortalAuthState? portal,
@@ -95,19 +96,19 @@ String? decidirRedireccion(String ruta, AuthState auth, MfaFlowState flujo,
         return tipoSesion == TipoSesion.paciente ? rutaPortalEntrar : '/login';
     }
   }
-  if (enPortal) return '/agenda'; // el personal no abre el portal del paciente
+  if (enPortal) return '/inicio'; // el personal no abre el portal del paciente
   if (bloqueo != null) {
     if (bloqueo.estado == EstadoBloqueo.configurarPin) {
       return ruta == '/bloqueo/configurar' ? null : '/bloqueo/configurar';
     }
-    if (ruta.startsWith('/bloqueo')) return '/agenda';
+    if (ruta.startsWith('/bloqueo')) return '/inicio';
   }
   if (auth.debeCambiarPassword) {
     return ruta == rutaCambiarPassword ? null : rutaCambiarPassword;
   }
   const soloSinSesion = ['/login', '/cargando', rutaCambiarPassword];
   if (soloSinSesion.contains(ruta) || ruta.startsWith('/mfa/')) {
-    return '/agenda';
+    return '/inicio';
   }
   return null;
 }
@@ -157,6 +158,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
           path: '/bloqueo/configurar',
           builder: (_, __) => const ConfigurarPinPage()),
+      GoRoute(path: '/inicio', builder: (_, __) => const InicioPage()),
       GoRoute(
         path: '/agenda',
         builder: (_, __) => const AgendaPage(),

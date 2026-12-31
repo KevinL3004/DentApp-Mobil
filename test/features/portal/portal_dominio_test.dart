@@ -193,8 +193,8 @@ void main() {
     test('el personal no abre el portal del paciente', () {
       final staff =
           AuthState(estado: EstadoSesion.autenticada, usuario: _usuario());
-      expect(ir('/portal', auth: staff), '/agenda');
-      expect(ir('/portal/citas', auth: staff), '/agenda');
+      expect(ir('/portal', auth: staff), '/inicio');
+      expect(ir('/portal/citas', auth: staff), '/inicio');
     });
 
     test('las llamadas antiguas (sin portal) siguen funcionando', () {

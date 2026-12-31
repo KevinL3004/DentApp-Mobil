@@ -1,6 +1,6 @@
 import 'package:dentapp_mobile/app.dart';
 import 'package:dentapp_mobile/core/router/app_router.dart';
-import 'package:dentapp_mobile/features/agenda/presentation/agenda_page.dart';
+import 'package:dentapp_mobile/features/inicio/presentation/inicio_page.dart';
 import 'package:dentapp_mobile/features/auth/auth_controller.dart';
 import 'package:dentapp_mobile/features/auth/domain/textos.dart';
 import 'package:dentapp_mobile/features/auth/mfa_flow.dart';
@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fakes.dart';
+import '../inicio/inicio_dominio_test.dart' show resumenJson;
 
 class _PortapapelesFalso {
   String? texto;
@@ -225,7 +226,7 @@ void main() {
       await tester.enterText(campo('Código de 6 dígitos'), '123456');
       await tester.tap(boton('Verificar'));
       await tester.pumpAndSettle();
-      expect(find.text('Agenda'), findsOneWidget);
+      expect(find.text('Inicio'), findsOneWidget);
       expect(find.byTooltip('Mi cuenta'), findsOneWidget);
     });
 
@@ -274,7 +275,7 @@ void main() {
             'actual': 'Temporal-12345',
             'nueva': 'una frase muy larga y propia'
           });
-      expect(find.text('Agenda'), findsOneWidget);
+      expect(find.text('Inicio'), findsOneWidget);
     });
   });
 
@@ -343,7 +344,7 @@ void main() {
           tester.widget<FilledButton>(boton('Continuar')).onPressed, isNotNull);
       await tester.tap(boton('Continuar'));
       await tester.pumpAndSettle();
-      expect(find.text('Agenda'), findsOneWidget);
+      expect(find.text('Inicio'), findsOneWidget);
       expect(env.almacen.datos['refresh_token'], 'refresh-1');
     });
 
@@ -438,6 +439,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(boton('Continuar'));
       await tester.pumpAndSettle();
+      // Entra al inicio, que también es pantalla protegida: sin hueco entre ambas.
+      expect(llamadas, ['activar']);
+      await tester.tap(find.byTooltip('Agenda'));
+      await tester.pumpAndSettle();
       expect(llamadas, ['activar', 'desactivar']);
     });
 
@@ -476,12 +481,13 @@ void main() {
   });
 
   group('sesión guardada al abrir', () {
-    testWidgets('sin red abre la agenda con aviso de modo sin conexión (UX-2)',
+    testWidgets('sin red abre el inicio con aviso de modo sin conexión (UX-2)',
         (tester) async {
       env.sesionGuardada();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      env.adapter.rutas['GET /inicio/resumen'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.byType(AgendaPage), findsOneWidget);
+      expect(find.byType(InicioPage), findsOneWidget);
       expect(find.textContaining('Sin conexión'), findsOneWidget);
     });
 
@@ -513,11 +519,11 @@ void main() {
       // Mientras se decide: spinner y texto de estado, nada de agenda ni de login.
       expect(find.text('Comprobando la conexión…'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.byType(AgendaPage), findsNothing);
-      expect(find.text('Agenda'), findsNothing);
+      expect(find.byType(InicioPage), findsNothing);
+      expect(find.text('Inicio'), findsNothing);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.pumpAndSettle();
-      expect(find.byType(AgendaPage), findsOneWidget);
+      expect(find.byType(InicioPage), findsOneWidget);
     });
 
     testWidgets(
@@ -527,7 +533,7 @@ void main() {
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
       expect(find.text('Comprobando la conexión…'), findsNothing);
-      expect(find.byType(AgendaPage), findsOneWidget);
+      expect(find.byType(InicioPage), findsOneWidget);
     });
 
     testWidgets(
@@ -543,11 +549,12 @@ void main() {
       expect(env.datos.borrados, 0);
     });
 
-    testWidgets('tope: 47 h sin red abre la agenda con aviso', (tester) async {
+    testWidgets('tope: 47 h sin red abre el inicio con aviso', (tester) async {
       env.sesionGuardada(hace: const Duration(hours: 47));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      env.adapter.rutas['GET /inicio/resumen'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.byType(AgendaPage), findsOneWidget);
+      expect(find.byType(InicioPage), findsOneWidget);
       expect(find.textContaining('Sin conexión'), findsOneWidget);
     });
 
@@ -556,7 +563,7 @@ void main() {
       env.sesionGuardada(hace: const Duration(hours: 1));
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
       await abrir(tester, env);
-      expect(find.byType(AgendaPage), findsOneWidget);
+      expect(find.byType(InicioPage), findsOneWidget);
       env.ahora = env.ahora.add(const Duration(hours: 49));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -572,11 +579,14 @@ void main() {
         (tester) async {
       env.sesionGuardada();
       env.adapter.rutas['POST /auth/refresh'] = (o) => sinRed(o);
+      env.adapter.rutas['GET /inicio/resumen'] = (o) => sinRed(o);
       await abrir(tester, env);
       expect(find.textContaining('Sin conexión'), findsOneWidget);
 
       env.adapter.rutas['POST /auth/refresh'] =
           (_) => json(200, sesionJson(access: 'a2', refresh: 'r2'));
+      env.adapter.rutas['GET /inicio/resumen'] =
+          (_) => json(200, resumenJson());
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -584,6 +594,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(env.adapter.contar('POST /auth/refresh'), 2);
       expect(find.textContaining('Sin conexión'), findsNothing);
+      expect(find.text('Buenos días, Ana López'), findsOneWidget,
+          reason: 'al volver la red el inicio se recarga solo');
     });
 
     testWidgets('el cambio obligatorio de contraseña ofrece cerrar sesión',
@@ -794,10 +806,10 @@ void main() {
     });
 
     test('con sesión no se vuelve a login ni a los pasos MFA', () {
-      expect(decidirRedireccion('/login', ok, flujoVacio), '/agenda');
-      expect(decidirRedireccion('/mfa/codigos', ok, flujoVacio), '/agenda');
+      expect(decidirRedireccion('/login', ok, flujoVacio), '/inicio');
+      expect(decidirRedireccion('/mfa/codigos', ok, flujoVacio), '/inicio');
       expect(
-          decidirRedireccion(rutaCambiarPassword, ok, flujoVacio), '/agenda');
+          decidirRedireccion(rutaCambiarPassword, ok, flujoVacio), '/inicio');
       expect(decidirRedireccion('/agenda', ok, flujoVacio), isNull);
     });
 

@@ -16,6 +16,7 @@ const clavesDeReinstalacion = [
   'pin_espera_desde',
   'pin_biometria',
   'borrado_pendiente',
+  'dispositivo_confianza', // una reinstalación vuelve a pedir el código de verificación
 ];
 
 /// Variante para `main()`: si el almacén seguro falla, intenta borrar la sesión y

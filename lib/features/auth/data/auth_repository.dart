@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../../../core/network/api_error.dart';
 import '../domain/modelos.dart';
@@ -23,15 +24,24 @@ class AuthRepository {
     }
   }
 
-  /// Paso 1: correo + contraseña. Devuelve el `mfaToken` (solo en memoria).
+  /// Paso 1: correo + contraseña. Devuelve el `mfaToken` (solo en memoria) o, si este teléfono es
+  /// de confianza para ese correo y el servidor lo acepta, la sesión completa (sin MFA).
   Future<ResultadoLogin> login(String correo, String password) =>
       _llamar(() async {
+        final correoN = correo.trim().toLowerCase();
+        final confianza = await store.dispositivoConfianza(correoN);
         final r = await dio.post<Map<String, dynamic>>('/auth/login', data: {
-          'correo': correo.trim().toLowerCase(),
+          'correo': correoN,
           'password': password,
           'cliente': 'MOVIL',
           'dispositivoId': await store.dispositivoId(),
+          if (confianza != null) 'dispositivoConfianza': confianza,
         });
+        if (r.data!['siguientePaso'] == 'COMPLETADO') {
+          return ResultadoLogin(sesion: SesionIniciada.fromJson(r.data!));
+        }
+        // El servidor pide MFA pese al token: ya no vale (vencido, revocado); se reemplaza al verificar.
+        if (confianza != null) await _olvidarConfianza();
         final paso = r.data!['siguientePaso'] == 'VERIFICAR'
             ? PasoMfa.verificar
             : PasoMfa.configurar;
@@ -79,11 +89,59 @@ class AuthRepository {
 
   Future<void> guardarSesion(SesionIniciada s) => sesiones.establecer(s);
 
+  /// Guarda el token de dispositivo de confianza recibido tras el MFA. Un fallo al guardarlo solo
+  /// significa que la próxima vez se pedirá el código: no rompe el ingreso.
+  Future<void> recordarDispositivo(String correo, String? token) async {
+    if (token == null) return;
+    try {
+      await store.guardarDispositivoConfianza(correo, token);
+    } catch (e) {
+      debugPrint(
+          'No se pudo guardar el dispositivo de confianza: ${e.runtimeType}');
+    }
+  }
+
+  Future<void> _olvidarConfianza() async {
+    try {
+      await store.borrarDispositivoConfianza();
+    } catch (e) {
+      debugPrint(
+          'No se pudo borrar el dispositivo de confianza: ${e.runtimeType}');
+    }
+  }
+
+  /// Quita el token local (cambio de contraseña, olvido del PIN, baja de la cuenta, reinstalación).
+  Future<void> olvidarDispositivoConfianza() => _olvidarConfianza();
+
   Future<void> cambiarPassword(
           {required String actual, required String nueva}) =>
       _llamar(() async {
         await dio.post<void>('/auth/password',
             data: {'actual': actual, 'nueva': nueva});
+        // Cambiar la contraseña invalida los dispositivos de confianza: el token guardado ya no sirve.
+        await _olvidarConfianza();
+      });
+
+  Future<List<DispositivoConfianza>> listarDispositivosConfianza() =>
+      _llamar(() async {
+        final r = await dio.get<List<dynamic>>('/auth/dispositivos');
+        return r.data!
+            .map(
+                (e) => DispositivoConfianza.fromJson(e as Map<String, dynamic>))
+            .toList();
+      });
+
+  /// `DELETE /auth/dispositivos/:id` (204; 404 si ya no existe). Si era el de este teléfono,
+  /// se borra también el token local (incluso con 404 o error: ver abajo).
+  Future<void> quitarDispositivoConfianza(DispositivoConfianza d) =>
+      _llamar(() async {
+        try {
+          await dio.delete<void>('/auth/dispositivos/${d.id}');
+        } finally {
+          // Si era el de este teléfono, el token local ya no sirve aunque el servidor responda 404
+          // (otra pantalla ya lo había quitado) o falle: se pide el código la próxima vez.
+          if (d.actual) await _olvidarConfianza();
+        }
       });
 
   Future<List<SesionInfo>> listarSesiones() => _llamar(() async {

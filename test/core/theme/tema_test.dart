@@ -119,8 +119,8 @@ void main() {
         child: const DentApp(),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('Agenda'), findsOneWidget);
-      return Theme.of(tester.element(find.text('Agenda'))).brightness;
+      expect(find.text('Inicio'), findsOneWidget);
+      return Theme.of(tester.element(find.text('Inicio'))).brightness;
     }
 
     testWidgets(
